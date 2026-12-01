@@ -129,6 +129,11 @@ export async function signInAccount({
     throw new Error("Firebase is not configured yet.");
   }
   const credential = await signInWithEmailAndPassword(auth, email, password);
+  const registered = await loadAccountRecord(credential.user.uid);
+  if (!registered) {
+    await signOut(auth);
+    throw new Error('Create your Farad account first, then sign in.');
+  }
   return credential.user;
 }
 export async function loadAccountRecord(uid) {
@@ -186,7 +191,12 @@ export async function requestPasswordReset(email) {
     throw new Error("Firebase is not configured yet.");
   }
 
-  await sendPasswordResetEmail(auth, email);
+  try {
+    await sendPasswordResetEmail(auth, String(email).trim());
+  } catch (error) {
+    // Keep the same public response for an unknown email address.
+    if (error?.code !== 'auth/user-not-found') throw error;
+  }
 }
 export function subscribeToAuth(callback) {
   if (!auth) {
@@ -234,20 +244,22 @@ export async function waitForCurrentAuthUser(timeoutMs=5000) {
  if(!auth)return null;await ensureAuthPersistence();if(auth.currentUser)return auth.currentUser;
  return new Promise(resolve=>{let stop=()=>{};let done=false;const finish=user=>{if(done)return;done=true;clearTimeout(timer);stop();resolve(user);};const timer=setTimeout(()=>finish(auth.currentUser),Math.min(Math.max(Number(timeoutMs)||5000,100),10000));stop=onAuthStateChanged(auth,user=>finish(user),()=>finish(null));if(done)stop();});
 }
-export async function ensureGoogleAccountRecord(user) {
+export async function ensureGoogleAccountRecord(user, {intent='login'}={}) {
  if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
- const existing=await loadAccountRecord(user.uid);if(existing)return existing;
- const role=readPreferredRole();const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+ const role=readPreferredRole();
+ const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(own.exists())return {id:own.id,...own.data()};
+ if(intent!=='signup'){const existing=await loadAccountRecord(user.uid);if(existing)return existing;await signOut(auth);throw new Error('Create your Farad account with Google first, then sign in.');}
+ const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  const extra=role==='driver'?{status:'pending_profile',verification:{approved:false,state:'not_started'},pricing:{currency:'USD',baseFeeUsd:0,perKmUsd:0},contact:{phone:user.phoneNumber||'',country:'',countryCode:''}}:{subscription_status:'inactive',premium_access:{farad:false,praehire:false}};
  await setDoc(doc(db,role==='driver'?'drivers':'users',user.uid),{...record,...extra});return {...record,...extra};
 }
 export async function signInWithGoogleFlow({role='user',intent='login'}={}) {
  if(!auth||!db)throw Error('Firebase is not configured yet.');await ensureAuthPersistence();rememberPreferredRole(role);const flow={role:roleValue(role),intent:intent==='signup'?'signup':'login'};local.set(GOOGLE_FLOW_KEY,JSON.stringify(flow));const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
- try {const credential=await signInWithPopup(auth,provider);await ensureGoogleAccountRecord(credential.user);local.remove(GOOGLE_FLOW_KEY);return {user:credential.user,...flow};}
+ try {const credential=await signInWithPopup(auth,provider);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});local.remove(GOOGLE_FLOW_KEY);return {user:credential.user,...flow};}
  catch(error){if(error?.code!=='auth/popup-blocked')throw error;await signInWithRedirect(auth,provider);return null;}
 }
 export async function resolveGoogleRedirectFlow() {
- if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user);return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
+ if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
 }
 export async function loadAccessApprovalByEmail(email) {
  if(!auth?.currentUser||auth.currentUser.email?.toLowerCase()!==String(email).trim().toLowerCase())return null;

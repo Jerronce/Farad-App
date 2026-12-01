@@ -105,7 +105,7 @@ if (!host) {
     denied(await put('trips/trip-a/notifications/forged',rider,{type:'confirmed'}));
   });
   test('payment intents, audit records and unknown collections remain inaccessible to clients',async()=>{
-    for(const doc of ['paymentIntents/test-intent','faradAudit/test-event','unknown/test']) for(const actor of [rider,admin]) {
+    for(const doc of ['paymentIntents/test-intent','faradAudit/test-event','unknown/test','farad_lifetime_usage/test','farad_monthly_usage/test']) for(const actor of [rider,admin]) {
       denied(await get(doc,actor));denied(await put(doc,actor,{status:'paid'}));
     }
   });

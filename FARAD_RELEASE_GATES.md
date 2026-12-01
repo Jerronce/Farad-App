@@ -8,7 +8,7 @@ current Farad site. Merging source does not authorize activating payments.
 The reviewed website builds with Node 22 and `npm run build`. The existing
 Worker and optional Netlify Node adapter reuse the same business/security core.
 Keep the existing Firebase Spark database, accounts, USD 29/USD 39 plans and
-monthly Free 10/6/2 and paid 300/150/60 limits. Do not reset records or usage.
+one-time Free 10/6/2 and monthly paid 300/150/60 limits. Do not reset records or usage.
 
 Before any production release, verify all of the following:
 
@@ -35,3 +35,5 @@ Synthetic payment fixtures never prove real provider success. Prompt replies
 are presentation: they cannot authorize a booking, charge, driver approval or
 subscription. Plain conversation and both themes are available to customer and
 driver flows without introducing a paid model dependency.
+
+Exact private GPS lookup requires a suitable configured geocoder. Public Nominatim is disabled by default, rate limited across all instances and must never receive private GPS points. Its policy is https://operations.osmfoundation.org/policies/nominatim/ (no personal/confidential material, no autocomplete, limited aggregate capacity). Use a provider permitted for this workload; no tracking reverse-geocoding loop is implemented.

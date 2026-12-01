@@ -650,3 +650,10 @@ html[data-theme="light"],html[data-theme="light"] body{background:radial-gradien
 @media(forced-colors:active){.theme-control select{border:1px solid ButtonText;}}
 
 [data-theme="light"] .tab.active{background:linear-gradient(130deg,#5ce5e3,#7bb8ff);color:#061225;border-color:#397795;box-shadow:0 0 0 1px #397795;}
+
+/* Password and reset controls follow the selected theme. */
+.password-field{position:relative}.password-field input{padding-right:5rem}.password-toggle{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);min-height:40px;border:0;border-radius:.5rem;background:var(--panel);color:var(--text);padding:.4rem .7rem;cursor:pointer}.reset-dialog{width:min(440px,calc(100vw - 2rem));max-height:90dvh;overflow:auto;padding:1.5rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel);color:var(--text)}.reset-dialog::backdrop{background:rgba(6,12,24,.65)}.reset-dialog input{width:100%}.reset-dialog [data-reset-status]{min-height:1.5em}
+
+.transport-art{margin:1.5rem 0;grid-column:1/-1}.transport-art img{display:block;width:100%;height:auto;border-radius:1.5rem}.transport-art figcaption{margin-top:.65rem;color:var(--muted);font-size:.9rem}.location-choice .button,.location-choice .text-button{margin:.25rem .25rem .25rem 0}.location-choice p{overflow-wrap:anywhere}
+
+.trip-position-view{margin:1rem 0}.trip-position-view svg{display:block;width:100%;height:auto}.trip-position-view figcaption{color:var(--muted);font-size:.85rem;line-height:1.6}

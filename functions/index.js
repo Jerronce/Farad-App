@@ -25,7 +25,8 @@ const faradService = createService({
   store: faradStore,
   geocoder: nominatim({
     store: faradStore,
-    enabled: process.env.FARAD_NOMINATIM_ENABLED === 'true'
+    enabled: process.env.FARAD_NOMINATIM_ENABLED === 'true',
+    baseUrl: process.env.FARAD_GEOCODER_BASE_URL || 'https://nominatim.openstreetmap.org'
   }),
   payments: flutterwave({
     secret: () => flutterwaveSecret.value()
@@ -89,7 +90,7 @@ async function callGemini(secretValue, model, payload) {
   return response.json();
 }
 function getAiInstruction() {
-  return ["You are Farad Fleet AI, an AI-assisted trip planning system.", "Speak warmly and intelligently.", "Always ask for missing operational details before dispatch if required.", "When enough data exists, return a practical route summary, clarifying questions, route logic, dispatch readiness, and fleet note.", "Driver prices are estimates. Never claim booking, dispatch or payment succeeded; only trusted services and assigned drivers can confirm those actions."].join(" ");
+  return ["You are Farad Fleet AI, an AI-assisted trip planning system.", "Speak warmly and intelligently.", "Always ask for missing operational details before dispatch if required.", "Use simple conversational English. Do not use emoji, hashtags, markdown headings, numbered lists or robotic report labels. Ask one useful question at a time. When the details are ready, invite the person to review real estimates.", "Driver prices are estimates. Never claim booking, dispatch or payment succeeded; only trusted services and assigned drivers can confirm those actions."].join(" ");
 }
 exports.fleetAiCommand = onRequest({
   secrets: [geminiKey],

@@ -1,115 +1,81 @@
-# Farad AI secure prompt-first release candidate
+# Farad AI transportation and delivery release candidate
 
-Updated 1 December 2026. Local candidate only: NOT deployed or pushed. The current public deployment must remain in place until the critical gates below pass.
+Updated 1 December 2026. Reviewed source is published on the release/farad-secure-logistics branch of https://github.com/Jerronce/Farad-App (draft PR #1). Production is not deployed. The current live version and rollback remain unchanged until the external release gates pass.
 
-## Scope and preservation
+## Product and preservation
 
-The recovered working copy is C:/Users/Jeremiah Adedurin/Documents/Farad-Production-Recovery/app, outside OneDrive. Its verified remote is https://github.com/Jerronce/Farad-App, with local release branch release/farad-secure-logistics based on main 68058dca057379b5277a0896378f42379937073e. No release commit has been made.
+Farad supports planning rides, transport and deliveries through conversation. It does not claim to be a world first, an autonomous cab, an emergency service or globally operational. Current configured service coverage is Nigeria and requires real approved available drivers. No driver, fare, booking or payment success is invented.
 
-All 19 original upgraded files are preserved under ../preserved/upgraded and match the original source-manifest hashes. The richer saved frontend and existing production assets are preserved separately. The existing production rollback target is recorded outside the repository. Other Prae products, credentials, customer records and subscriptions have not been changed.
+The existing logo, Light/Dark/System themes, email/Google accounts, Flutterwave integration contracts and USD 29/USD 39 prices remain. Other Prae products and merchant Live settings are unchanged. The original 19 upgraded files remain privately backed up. The working copy is partial; never stage absent unrelated files or use git add -A.
 
-## Infrastructure decision
+## Prices and allowances
 
-Existing Vite, Firebase authentication/database/hosting and logistics business modules are retained. Functions implementations remain in source and are tested locally, but the default firebase.json intentionally does not deploy billable Functions or Storage. Firebase must remain Spark.
+functions/logistics/plans.json remains the single source of numeric prices and limits.
 
-A small Cloudflare Worker adapter reuses the logistics core and provider contracts. It replaces only trusted Farad API execution for a candidate zero-paid-infrastructure deployment. No database or user-account migration is implemented or required. The authenticated Cloudflare dashboard confirmed Workers Free at USD 0; its runtime limits still require actual staging measurements.
+| Plan | Price | Messages / driver searches / trip requests | Renewal |
+| --- | --- | --- | --- |
+| Free | USD 0 | 10 / 6 / 2 | Once per account; never resets |
+| Farad AI Enterprise | USD 29 | 300 / 150 / 60 | UTC calendar month while verified paid access remains active |
+| Prae Ecosystem Pass | USD 39 | 300 / 150 / 60 | UTC calendar month while verified paid access remains active |
 
-The existing Vercel team and shared backend were inspected read-only on 1 December. Protected production variable names confirm the existing Farad/PraeHire/PraChat service-account and Flutterwave configuration is in project vercel-ai-proxy, whose public alias is https://vercel-ai-proxy-omega.vercel.app. The similarly named vercel-ai-proxy-omega project is a different deployment and must not be confused with it. No dedicated Farad or PraeHire Vercel project appeared in the accessible five-project inventory.
+Drivers do not pay a subscription. Trip fares are separate. Paid access lasts 30 days per verified payment. This candidate does not introduce automatic recurring debits or cancel provider subscriptions.
 
-The authenticated Vercel account is Hobby. Its current Terms restrict Hobby to personal or non-commercial use: https://vercel.com/legal/terms#hobby-plan. Therefore Vercel Hobby is not an eligible release choice for Farad's paid subscriptions under the current requirements. No upgrade, account change, secret transfer or new Worker has been performed. Existing shared deployments remain untouched.
+The server transacts a separate farad_lifetime_usage ledger for free use. Paid use continues to use the existing farad_monthly_usage ledger. A month boundary, expiry or downgrade does not grant another free allowance. Earlier trusted monthly usage is carried forward once, without changing historical rows. Older monthly records lack a reliable free/paid split, so initial carry-forward is conservative and includes all earlier trusted counts; later paid use does not consume the free balance. Invalid data or 50-plus historical rows fail closed for support review. Client-local counters are not proof of authoritative historical usage.
 
-Cloudflare Free is not yet confirmed eligible for the complete Flutterwave payment path. Self-Serve Subscription Agreement section 2.2.1(h) restricts credit-card information on Free Services; provider verification/webhook examples can contain card metadata and tokens. Hosted checkout alone does not resolve that server-side data path. The Worker now blocks payment routes until FARAD_PAYMENT_POLICY_CONFIRMED=true after documented clearance. No payment credential has been uploaded. See workers/ENVIRONMENT.md.
+## Conversation and accounts
 
-## Pricing and quotas
+Customer and driver conversations use simple plain English without markdown headings, numbered lists, hashtags, emoji or smileys. Numeric prices, weights and addresses remain intact. Proposed actions require approval; conversation cannot grant driver approval, access, payment or a booking.
 
-functions/logistics/plans.json is the single source for prices and limits:
+Customer/driver signup password fields are wired to their own forms. Both forms support accessible Show/Hide controls. Google signup and login use distinct intents; login cannot silently create a platform profile. Driver signup creates a pending profile only. Password reset has a separate email dialog and a generic response to avoid disclosing registration status. Firebase handles reset delivery. Actual production email/Google providers and Farad authorized domains were inspected read-only and are enabled. Real Google OAuth and email inbox delivery still need final production smoke checks; emulator tests are not claims about Google servers.
 
-| Plan | USD per 30-day verified access period | AI commands / searches / dispatches per UTC calendar month |
-| --- | --- | --- |
-| Free | 0 | 10 / 6 / 2 |
-| Farad AI Enterprise | 29 | 300 / 150 / 60 |
-| Prae Ecosystem Pass | 39 | 300 / 150 / 60 |
+## Location, driver notifications and tracking
 
-Drivers do not pay a subscription fee. Existing plans are not cancelled. New checkout remains Flutterwave-hosted; Farad does not collect card credentials. A browser callback or AI text never activates access. Automatic recurring debits are not implemented by this candidate; no existing provider-side recurring plan is changed.
+No location request happens automatically. The customer may ask the browser for a point, review it and choose it, or type another pickup. A selected point is proposed trip data, not a confirmed booking.
 
-The monthly counter is persisted and transacted on the server. Upgrade, downgrade and expiry do not erase prior monthly usage. Paid access requires a valid server-owned entitlement. Existing legacy records need verified compatibility reconciliation before rollout; their unverified fields are not silently trusted or deleted.
+Authenticated Firestore listeners constrain both queries to the signed-in rider/driver UID. Only participants can read trips and notifications. Drivers receive in-app updates for real assigned requests. Optional browser alerts depend on permission and an open connected app; there is no background push service.
 
-## Modules
+The assigned driver may explicitly start live sharing for a confirmed active trip. Browser samples are throttled to at most one per 15 seconds, validated and authorized by the server. Only participants can read them. Sharing stops on hiding/closing/navigation, account change, terminal trip state, permission failure or failed save; it also has an explicit Stop control. Last-sample time is shown and stale samples are identified. No always-on tracking or fabricated ETA is claimed.
 
-- functions/logistics/core.cjs: validated intent, real driver quotes, consent, idempotency, pending holds, driver acceptance receipts, ordered tracking/status, payment verification and review-only refunds.
-- functions/logistics/usage.cjs: atomic monthly quotas from the shared plan configuration.
-- functions/logistics/providers.cjs: replaceable geocoding/Flutterwave/legacy inference contracts with bounded failure behavior.
-- functions/logistics/http.cjs: Firebase-token boundary, per-user rate reservations, validation, CORS and secret-safe logs.
-- workers/google.cjs: server-only Google service-account OAuth, signed Firebase JWT verification, account disable/revocation and current admin-claim checks.
-- workers/firestore.cjs: typed Firestore REST adapter and atomic commits with version preconditions. Concurrent changes trigger bounded retries. Conditional no-op dependencies retain original wire fields; an absent-document condition cannot delete an existing document. Large integers, coordinates, references, byte values and precise timestamps are retained when updating an existing profile.
-- workers/ecosystem.cjs: matches verified email to the actual foreign project UID, preserves unrelated fields and uses a unique transaction ledger to prevent duplicate extensions. Requires privately configured credentials and real compatibility validation.
-- workers/index.mjs: 16 KB streamed input limit, safe errors, CORS, optional free Workers AI binding and optional cached/rate-limited Nominatim. These upstream options stay off until verified.
-- src/prompt/: customer and driver conversation views/controllers, explicit action review, optional quiet sound/voice/spoken replies and lazy WebXR visualization with a 2D alternative.
-- scripts/stage-worker.mjs: optional dependency-free configuration check and test-key-only candidate uploader. It never creates credentials, upgrades plans or replaces Firebase Hosting. No candidate upload has been run.
+Private GPS points are never forwarded to public Nominatim. Exact pickup reverse lookup needs a suitable configured private provider through FARAD_GEOCODER_BASE_URL; until then the app asks for a public landmark instead. The public provider remains disabled by default. Its aggregate rate reservation, cache and identifying User-Agent remain; no autocomplete or tracking reverse-geocoding loop is implemented. Read https://operations.osmfoundation.org/policies/nominatim/ before enabling any public usage. Its restrictions include personal/confidential data, aggregate capacity and specific geocoding/tracking workloads. Attribution is displayed. Reverse lookup may return a nearby object, not an exact street address: https://nominatim.org/release-docs/latest/api/Reverse/.
 
-## Workflow and authority
+## Accessibility and optional media
 
-Customer prompt → proposed fields and missing questions → explicit search → validated precise locations and real approved available drivers → driver-rate/straight-line estimate → explicit quote approval → server pending request → assigned driver acceptance → server receipt → ordered journey status and optional one-time location sample.
+Theme preference persists and follows system changes in System mode. Keyboard navigation, skip link, focus restoration, password labels and reduced motion are retained. Responsive browser checks cover 320, 390, 768, 1440 and 1920 px in both themes.
 
-AI cannot invent driver records, approve a driver, book automatically, settle payment or grant subscriptions. Drivers can submit a pending profile, inspect their own assigned requests, review availability changes and accept/reject or update their own trips. Unknown explicit trip identifiers require clarification. A failed profile submission produces an error rather than a success claim.
+The original lightweight transport illustration is local SVG, not an image of a real Farad fleet. Sounds and spoken replies are off by default. The short two-note chime uses Web Audio only when supported and allowed by the browser. Voice uses browser speech recognition and retains typing as a fallback. Lightweight VR is an optional route visualization; no physical headset or microphone hardware compatibility is claimed.
 
-Only real authenticated actors may operate the API. Firestore client rules deny changes to payment, subscription, trip lifecycle, role and driver approval fields. Administrative access requires a signed current claim. Transaction IDs are independently verified with Flutterwave against the server-owned plan/amount/currency/reference/customer and recorded once. Authenticated webhooks also require independent provider verification. Safe verification GETs can retry within bounds; uncertain checkout creation POSTs are not blindly retried.
+## Infrastructure and payment gates
 
-## Available and unavailable integrations
+Keep Firebase Spark Hosting/Auth/Firestore. Firebase Functions and Storage implementations are retained and tested locally, not deployed through a paid plan. The Node Netlify adapter and Cloudflare Worker reuse the same security core. Netlify credit-based Free is the preferred commercially permitted candidate; its exact payment-data eligibility and actual deployed runtime remain unverified. Cloudflare is a conditional alternative. The existing shared Vercel Hobby backend stays untouched.
 
-The credential-free parser and local/emulated workflow are tested. Actual Workers AI inference, production geocoding, external logistics suppliers, driver onboarding operations, driver payouts and push notifications are not verified or connected by this release. Estimates are not road/traffic prices. No continuous GPS data or completed bookings are invented.
+FARAD_PAYMENT_POLICY_CONFIRMED remains false until documented clearance for the exact Flutterwave V3 verification/webhook payload. A flag alone is not clearance. No exposed credentials are used. No payment key is placed in frontend variables. Browser callbacks do not activate subscriptions. The backend verifies transaction status, owner, reference, amount and USD currency, authenticates webhooks, prevents duplicates and preserves subscription fields.
 
-New private document uploads remain disabled under the zero-Blaze constraint. The separately preserved Storage policy passed actual emulator tests, including overwrite denial, but is not deployed to the shared production project. Existing stored files are not deleted. A real review/approved-driver onboarding process is still required.
+Private Firebase replacement credentials for the existing accounts were separately approved, created and verified outside Git. No old key was revoked, IAM grant changed or existing consumer updated. Any consumer rotation needs verified mapping to avoid outages.
 
-See workers/ENVIRONMENT.md for exact private configuration names and staging requirements. Never commit or print secret values. A variable name/presence is not proof that its credential is valid or entitled to a free provider quota.
+No real Flutterwave TEST verification/delivery/replay has passed yet. Synthetic tests cannot satisfy that gate. The exposed TEST credentials need controlled TEST-only rotation and private sandbox configuration. PraeHire's Live webhook must not be overwritten. Existing provider-side renewals/legacy entitlements require reconciliation before release.
 
-## Validation evidence
+## Validation
 
-Outside-repository evidence: ../evidence/free-tier-phase-2026-12-01/.
+132 tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Auth/Functions/Firestore/Storage integrations and 34 additional theme/conversation/Google-contract/lifetime/location/Netlify/synthetic compatibility tests. All use isolated sandbox fixtures; no real customer record, booking, notification or charge is created.
 
-- 71 business/security groups passed with the actual Firestore emulator; zero skipped.
-- 9 actual Firebase Auth/Functions/Firestore/Storage integration groups passed with local sandbox identities.
-- 18 Worker/prompt/media regression groups passed, including real REST emulator concurrency, data preservation, cross-project UID mapping, replay, RSA verification/revocation and bounded input streaming.
-- Production frontend build and Worker bundle passed using cached dependencies.
-- Actual built frontend browser checks passed at 320, 390, 768, 1440 and 1920 px without horizontal overflow. Customer/driver login, server quota, no automatic booking, explicit availability approval, truthful earnings, keyboard skip navigation and reduced motion were checked. No external requests were permitted during browser QA.
-- First-contentful-paint measurement is recorded in PROMPT_BROWSER_QA.json for this loopback desktop test only; it is not a slow-mobile-network or production measurement.
-- No real upstream sandbox payment was verified: required dedicated test credential/transaction metadata are absent from the local test process. Provider mocks do not pass this release gate.
-- WebXR is an optional progressive implementation; no physical-headset test is claimed.
+Frontend, Worker and Netlify bundles pass with cached Node 22 dependencies. Built Chrome QA covers customer/driver registration and login, password visibility/reset, local voice callbacks, themes, one-time quota, pickup consent, actual sandbox request notification, prompt acceptance, customer receipt, participant location and Stop control. Real payment, physical hardware and production browser smoke checks remain external gates.
 
-## Exact local commands
+Private evidence and manual actions are kept outside this production repository. Never publish credentials, logs or private audit files.
 
-Use the cached Node 22 executable at ../tools/node22/node.exe from this app directory. No package installation is required for the current local working copy.
+## Run locally
+
+Use Node 22. The existing working copy already has cached dependencies.
 
 ~~~powershell
-$faradNode = 'C:/Users/Jeremiah Adedurin/Documents/Farad-Production-Recovery/tools/node22/node.exe'
-Set-Location 'C:/Users/Jeremiah Adedurin/Documents/Farad-Production-Recovery/app'
-& $faradNode node_modules/vite/bin/vite.js build
-& $faradNode scripts/build-worker.cjs
-$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:18080'
-& $faradNode scripts/test-offline.cjs --with-emulator
-& $faradNode --test tests/worker-adapters.test.cjs
-& $faradNode --test ../evidence/firebase.integration.test.cjs
-& $faradNode ../evidence/free-tier-phase-2026-12-01/prompt_full_browser_qa.cjs
-& $faradNode scripts/stage-worker.mjs
+npm run build
+npm run build:worker
+npm run build:netlify
+$env:GCLOUD_PROJECT='demo-farad-security'
+$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:18080'
+$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:19099'
+node scripts/test-offline.cjs --with-emulator
+npm run test:worker
+npm run test:release-local
 ~~~
 
-These tests require the already cached local emulator suite, started with demo-farad-security and firebase.emulator.json. Never deploy that emulator configuration or QA fixture. The configuration check prints missing names only. Its candidate-upload mode must not be run until approved credentials, a separately confirmed Free account, explicit isolated-staging approval and payment-data eligibility clearance are available.
-
-## Critical release gates still blocking publication
-
-1. Resolve Cloudflare Free payment-data eligibility, obtain separate explicit approval for candidate staging, then privately configure an eligible free server backend using reviewed least-privilege Firebase service accounts and Flutterwave verification/webhook secrets. Do not expose credentials, create broader permissions silently or migrate other products.
-2. Verify a real Flutterwave test transaction, authenticated webhook delivery, duplicate handling and cross-product subscription behavior in sandbox mode without charges or real bookings.
-3. Verify existing customer/legacy subscription compatibility and preserve access using trusted records. Aggregate counts of a few fields are not sufficient evidence.
-4. Verify actual Worker CPU/subrequest limits, provider free quotas, geocoding, enabled AI behavior and real approved-driver staging flow.
-5. Set the frontend to the verified API origin and narrowly update the existing CSP; rerun full staging checks. A compile-successful frontend with an unconfigured API must not replace production.
-6. Review only the Farad allowlist and secret scan, create a reviewable release commit, then push/deploy only after these gates pass. The partial checkout must never be staged with git add -A: unrelated tracked files are intentionally absent from this working copy.
-
-Current decision: STOP before production publication. No paid hosting, billing account, card charge, production booking, notification, data deletion, GitHub push or production deployment has occurred.
-
-## Restart and optional media follow-up
-
-On 1 December 2026, all 49 reviewed files and 19 preserved originals matched the saved checkpoint before further edits. The original 94 tests remain covered; four new optional-media regression groups bring the current verified total to 98 (71 business/rules + 18 Worker/prompt/media + 9 actual Firebase integration groups), with no failures or skips. Frontend/Worker builds and actual-built-browser checks pass.
-
-Voice now has an explicit Stop control, handles denied startup without breaking typing, ignores stale transcripts and cancels recording on navigation/hidden pages or sign-out. Optional sound/spoken settings remain off by default and preserve keyboard focus when toggled. VR exits through Escape or its exit button, removes overlays, stops frames, releases graphics resources and restores focus. Browser speech was simulated for lifecycle tests; no physical microphone service or VR headset validation is claimed.
-
-Farad is the only product modified. Read-only inspection confirms the authenticated Praehire merchant, matching Live public checkout key and V3 Live webhook contract. Both displayed webhook URL fields are blank; Live retries and metadata delivery are off. The settled Test form has no explicit version label. No setting, hash or key was changed. Actual signed delivery, server-secret validity, legacy renewals and customer compatibility remain unverified. Keep all existing PraeHire Live/Test webhook settings unchanged. A shared router is a conditional design, not a verified deployed feature. Detailed private evidence and exact manual actions are outside this repository.
+Start the actual local demo emulator suite with firebase.emulator.json first. Never deploy that configuration or an offline fixture. The reviewed backend must be deployed and verified on an eligible Free host before setting the frontend API origin/CSP and publishing Hosting. Current decision: stop before production deployment until all payment, runtime, provider and compatibility gates pass.

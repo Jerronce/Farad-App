@@ -146,6 +146,10 @@ function nominatim({
   return {
     async resolve(query, country) {
       if (!enabled) fail(503, 'GEOCODING_UNCONFIGURED', 'Location resolution is disabled until the service and usage policy are configured.');
+      const gps=String(query).match(/^GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/i);
+      if(/^GPS:/i.test(query)&&(!gps||Math.abs(Number(gps[1]))>90||Math.abs(Number(gps[2]))>180))fail(400,'INVALID_LOCATION','Please choose a valid pickup or type an address.');
+      // The public OSM service must not receive private GPS points.
+      if(gps&&new URL(baseUrl).hostname==='nominatim.openstreetmap.org')fail(503,'PRIVATE_LOCATION_UNAVAILABLE','Exact pickup lookup is not available yet. Please type a public pickup landmark instead.');
       const key = digest([query.trim().toLowerCase(), country]);
       const cached = await store.get('farad_geocode_cache', key);
       if (cached?.expiresAt > clock()) return cached.result;
@@ -160,9 +164,9 @@ function nominatim({
         return at;
       });
       if (scheduled > clock()) await wait(scheduled - clock());
-      const url = new URL('/search', baseUrl);
+      const url = new URL(gps?'/reverse':'/search', baseUrl);
       if (url.protocol !== 'https:') fail(503, 'GEOCODING_UNCONFIGURED', 'A secure geocoding service is required.');
-      url.searchParams.set('q', query);
+      if(gps){url.searchParams.set('lat',gps[1]);url.searchParams.set('lon',gps[2]);url.searchParams.set('zoom','18');}else url.searchParams.set('q', query);
       url.searchParams.set('countrycodes', country.toLowerCase());
       url.searchParams.set('format', 'jsonv2');
       url.searchParams.set('addressdetails', '1');
@@ -173,12 +177,12 @@ function nominatim({
           'User-Agent': 'FaradAI/1.0 (https://farad.web.app)'
         }
       }, fetchImpl);
-      const row = Array.isArray(rows) ? rows[0] : null;
+      const row = gps && rows && !Array.isArray(rows) ? rows : Array.isArray(rows) ? rows[0] : null;
       if (!row) return null;
       const result = {
-        lat: Number(row.lat),
-        lon: Number(row.lon),
-        label: clean(row.display_name, 400),
+        lat: gps?Number(gps[1]):Number(row.lat),
+        lon: gps?Number(gps[2]):Number(row.lon),
+        label: (gps?"Shared pickup point near ":"")+clean(row.display_name, 360),
         country: String(row.address?.country_code || '').toUpperCase(),
         precise: Number(row.place_rank) >= 26 || ['house', 'building', 'road', 'amenity', 'office', 'shop', 'industrial'].includes(row.addresstype),
         attribution: '© OpenStreetMap contributors'

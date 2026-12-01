@@ -23,7 +23,7 @@ Private server secret names:
 
 Project defaults remain `farad-5bc61` and `praehire-ai`. Optional public settings
 are `FARAD_ALLOWED_ORIGINS` (exact HTTPS origins), `FARAD_RELEASE_ID` (reviewed
-artifact SHA-256) and `FARAD_NOMINATIM_ENABLED` (off by default). Keep provider
+artifact SHA-256) `FARAD_GEOCODER_BASE_URL` (reviewed private HTTPS provider), and `FARAD_NOMINATIM_ENABLED` (off by default). Keep provider
 secrets out of frontend configuration and logs. This adapter does not expose
 Cloudflare Workers AI; the credential-free prompt parser remains available.
 

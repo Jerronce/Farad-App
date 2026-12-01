@@ -244,6 +244,7 @@ function createService({
   }
   async function book(actor, b) {
     actorOf(actor);
+    await usage.prepare(actor);
     if (b.approved !== true) fail(400, 'APPROVAL_REQUIRED', 'Approve the displayed quote before requesting a driver.');
     id(b.quoteId);
     id(b.idempotencyKey);

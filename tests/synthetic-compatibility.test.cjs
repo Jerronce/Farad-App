@@ -23,7 +23,7 @@ test('isolated plan fixtures retain exact prices, free/paid limits and consumed 
   assert.equal(plans.farad_enterprise.priceUsd,29);assert.equal(plans.ecosystem_pass.priceUsd,39);
   assert.deepEqual((await usage.summary(f.actors.free)).limits,{aiCommands:10,driverSearches:6,dispatches:2});
   for(const name of ['paid29','paid39','legacy']){const value=await usage.summary(f.actors[name]);assert.deepEqual(value.limits,{aiCommands:300,driverSearches:150,dispatches:60});assert.deepEqual(value.usage,{aiCommands:4,driverSearches:2,dispatches:1});}
-  await usage.consume(f.actors.free,'dispatches');await assert.rejects(usage.consume(f.actors.free,'dispatches'),e=>e.code==='MONTHLY_LIMIT_REACHED');
+  await usage.consume(f.actors.free,'dispatches');await assert.rejects(usage.consume(f.actors.free,'dispatches'),e=>e.code==='FREE_LIMIT_REACHED');
 });
 test('synthetic $29 renewal preserves later expiry, other product flags, nested fields and usage; replay cannot extend',async()=>{
   const f=scenario(),actor=f.actors.legacy;const intent=await purchase(f,actor,'farad_enterprise','29001');

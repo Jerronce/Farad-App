@@ -4,7 +4,7 @@ Prepared candidate only. Production hosting remains unchanged until all release 
 
 ## Existing customer plans
 
-The only pricing/limit source is functions/logistics/plans.json. Farad AI Enterprise stays USD 29 per 30 days; the Prae Ecosystem Pass stays USD 39 per 30 days. Free customers keep 10 AI commands, 6 driver searches and 2 dispatches per UTC calendar month. Drivers have no subscription fee. Do not cancel, erase or silently migrate existing subscriptions.
+The only pricing/limit source is functions/logistics/plans.json. Farad AI Enterprise stays USD 29 per 30 days; the Prae Ecosystem Pass stays USD 39 per 30 days. Free customers keep 10 messages, 6 driver searches and 2 trip requests once per account; this allowance never resets. Drivers have no subscription fee. Do not cancel, erase or silently migrate existing subscriptions.
 
 ## Payment-data eligibility gate
 
@@ -30,6 +30,7 @@ For API upload without installing Wrangler, the optional scripts/stage-worker.mj
 - FARAD_FIREBASE_PROJECT_ID=farad-5bc61
 - PRAEHIRE_FIREBASE_PROJECT_ID=praehire-ai
 - FARAD_ALLOWED_ORIGINS: optional comma-separated reviewed HTTPS frontend origins; the two existing Farad Firebase origins are already allowed.
+- FARAD_GEOCODER_BASE_URL: optional reviewed HTTPS private Nominatim-compatible provider. Private GPS lookup is rejected on the public OSM host.
 - FARAD_NOMINATIM_ENABLED=false until the shared cache/rate limiter, identifying User-Agent and OpenStreetMap attribution are verified in staging. No key is needed for this provider.
 - FARAD_AI_ENABLED=false until the account's free AI binding and its limits are verified. An optional Workers AI binding named AI uses the model configured in workers/index.mjs. No paid AI fallback is allowed.
 - FARAD_INFRA_TIER=free. Never upgrade the Cloudflare plan or attach Firebase billing.
