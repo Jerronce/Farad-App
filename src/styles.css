@@ -648,3 +648,5 @@ html[data-theme="light"],html[data-theme="light"] body{background:radial-gradien
 [data-theme="light"] .lock-overlay{background:#f4f8fcea;color:#142b43;}
 @media(max-width:780px){.theme-control{grid-column:1/-1;justify-content:flex-end;margin-top:8px;}.theme-control select{min-width:118px;}#site-nav{grid-row:3;}}
 @media(forced-colors:active){.theme-control select{border:1px solid ButtonText;}}
+
+[data-theme="light"] .tab.active{background:linear-gradient(130deg,#5ce5e3,#7bb8ff);color:#061225;border-color:#397795;box-shadow:0 0 0 1px #397795;}

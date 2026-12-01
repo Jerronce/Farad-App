@@ -27,7 +27,7 @@ const {
   updateDoc,
   serverTimestamp
 } = firebaseHelpers;
-const assistantUI={portal:null,homePrompt:'',pendingPrompt:'',showAuth:false,showPlans:false,mapExpanded:false,driverPrompt:'',driverMessages:[{role:'ai',content:'Hi. Tell me about your vehicle, ask for your assigned jobs, or tell me what you want to do on an active trip.',time:new Date()}],pendingAction:null,onboarding:false,onboardingMissing:[]};
+const assistantUI={portal:window.location.hash==='#driver-portal'?'driver':null,homePrompt:'',pendingPrompt:'',showAuth:false,showPlans:false,mapExpanded:false,driverPrompt:'',driverMessages:[{role:'ai',content:'Hi. Tell me about your vehicle, ask for your assigned jobs, or tell me what you want to do on an active trip.',time:new Date()}],pendingAction:null,onboarding:false,onboardingMissing:[]};
 let promptController;
 const app = document.querySelector("#app");
 const landingPage = () => window.location.hash.replace("#", "") || "home";
@@ -141,7 +141,7 @@ const driverQuestions = [{
 const state = {
   authUser: null,
   account: null,
-  roleView: "user-login",
+  roleView: window.location.hash==='#driver-portal'?'driver-login':'user-login',
   alert: null,
   loading: true,
   authForms: {
@@ -247,7 +247,7 @@ const state = {
   commandInput: "",
   conversation: [{
     role: "ai",
-    content: "Mission Summary\nFarad AI is online.\n\nClarifying Questions\n- Tell me your movement goal and I will guide the route intake.\n\nRoute Logic\n- Every trip is optimized for lower fuel waste and better timing.\n\nDispatch Readiness\n- Once your details are complete, verified driver bids will appear in USD.\n\nFleet Note\n- Driver settlement opens only after arrival is confirmed.",
+    content: "Hi. Where would you like to go, or what do you need to move? I can help with the details, and you can review everything before sending a request to a driver.",
     source: "system",
     time: new Date()
   }],
@@ -1181,7 +1181,7 @@ async function hydrateSession(user) {
     state.mapEmbedUrl = '';
     state.conversation = [{
       role: 'ai',
-      content: 'Describe your trip. No booking is confirmed until the assigned driver accepts.',
+      content: "Hi. Where would you like to go, or what do you need to move? We can work through the details together. You'll review any request before sending it to a driver.",
       source: 'system',
       time: new Date()
     }];
@@ -1438,7 +1438,7 @@ function renderAuth() {
         </div>
         ${renderAuthAlert()}
         <div class="tab-row">
-          ${[["user-login", "User Login"], ["driver-login", "Driver Login"]].map(([value, label]) => `<button class="tab ${mode === value ? "active" : ""}" data-mode="${value}" type="button">${label}</button>`).join("")}
+          ${[["user-login", "User Login"], ["driver-login", "Driver Login"]].map(([value, label]) => `<button class="tab ${mode === value ? "active" : ""}" data-mode="${value}" aria-pressed="${mode === value}" type="button">${label}</button>`).join("")}
         </div>
         <form id="auth-form" class="stack-form">
           <label><span>Active Email</span><input type="email" data-auth-key="email" value="${escapeHtml(form.email || "")}" placeholder="name@example.com" required></label>
@@ -1496,7 +1496,7 @@ function renderAuth() {
       <article class="auth-side panel-soft">
         <div class="section-heading">
           <h2>${isDriverPortal ? "Driver Portal" : "User Command Access"}</h2>
-          <p>${isDriverPortal ? "Drivers must pass AI vehicle verification, publish their own USD pricing, and manage live rider requests." : "Users can command trips in natural language, compare exact USD driver bids, and settle only after arrival."}</p>
+          <p>${isDriverPortal ? "Your vehicle profile is reviewed before you receive requests. You set your own USD rates and choose which assigned trips to accept." : "Describe your trip in your own words, review available driver estimates and decide whether to send a request."}</p>
         </div>
         <div class="detail-card danger-soft">
           <strong>Access requirements</strong>
@@ -1894,6 +1894,9 @@ function wireEvents() {
   document.querySelectorAll("[data-mode]").forEach(button => {
     button.addEventListener("click", () => {
       state.roleView = button.getAttribute("data-mode");
+      assistantUI.portal = state.roleView.startsWith("driver") ? "driver" : "user";
+      rememberPreferredRole(assistantUI.portal);
+      window.location.hash = assistantUI.portal === "driver" ? "driver-portal" : "home";
       clearAlert();
       render();
     });
@@ -2349,12 +2352,18 @@ function render() {
   renderApp();
 }
 window.addEventListener('farad-usage',event=>{state.subscription={...state.subscription,...event.detail};});
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  if (landingPage() === "driver-portal") {
+    assistantUI.portal = "driver";
+    if (!state.authUser) state.roleView = "driver-login";
+  }
+  render();
+});
 if (!firebaseReady) {
   state.loading = false;
   state.alert = {
     type: "error",
-    message: "Farad is still connecting its private access systems. Refresh shortly and try again."
+    message: "Farad is having trouble connecting. Please try again in a moment."
   };
 }
 capturePraeHireTransitFromUrl();

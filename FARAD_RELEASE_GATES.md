@@ -1,0 +1,37 @@
+# Farad production release gates
+
+The old Flutter publishers in `.github/workflows/` are retired. They are
+manual-only and their jobs are explicitly disabled. Their original settings are
+retained for comparison; they must not publish the older Flutter build over the
+current Farad site. Merging source does not authorize activating payments.
+
+The reviewed website builds with Node 22 and `npm run build`. The existing
+Worker and optional Netlify Node adapter reuse the same business/security core.
+Keep the existing Firebase Spark database, accounts, USD 29/USD 39 plans and
+monthly Free 10/6/2 and paid 300/150/60 limits. Do not reset records or usage.
+
+Before any production release, verify all of the following:
+
+- A commercially permitted Free host with no card, paid plan, trial or paid
+  fallback; actual runtime and capacity checks, not only a local build.
+- Authorized private server configuration, project identity and permissions.
+  Credentials must never appear in frontend variables, Git or logs.
+- Authoritative payment-data eligibility for the exact provider verification
+  and webhook responses. Keep `FARAD_PAYMENT_POLICY_CONFIRMED=false` until then.
+- Real Flutterwave TEST verification and authenticated webhook/replay checks,
+  independently matching owner, amount, USD currency, intent and reference.
+- Existing account/entitlement/renewal compatibility, plus the isolated fixture,
+  rules, authentication, driver, conversational UI and responsive theme checks.
+- Correct verified API origin/CSP, exact production artifacts, preserved current
+  Firebase Hosting rollback and an explicit release decision.
+
+Deploy the verified backend before connecting a new frontend to it. Use only
+the existing Firebase site/project configuration after the backend is proven.
+Do not deploy an offline fixture or a frontend that disables working checkout
+because its new backend is incomplete. Do not modify PraeHire/PraChat or the
+merchant's Live credentials, webhook or existing subscriptions as a shortcut.
+
+Synthetic payment fixtures never prove real provider success. Prompt replies
+are presentation: they cannot authorize a booking, charge, driver approval or
+subscription. Plain conversation and both themes are available to customer and
+driver flows without introducing a paid model dependency.
