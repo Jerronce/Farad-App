@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function admin() { return request.auth != null && request.auth.token.get('admin', false) == true; }
+    match /driver_vehicles/{uid}/{filename} {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid) && resource == null && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update: if false;
+      allow delete: if owner(uid) || admin();
+    }
+    match /{object=**} { allow read, write: if false; }
+  }
+}

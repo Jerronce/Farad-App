@@ -1,0 +1,42 @@
+{
+  "farad_enterprise": {
+    "name": "Farad AI Enterprise",
+    "priceUsd": 29,
+    "accessDays": 30,
+    "purchasable": true,
+    "limits": {
+      "aiCommands": 300,
+      "driverSearches": 150,
+      "dispatches": 60
+    },
+    "products": [
+      "farad"
+    ]
+  },
+  "ecosystem_pass": {
+    "name": "Prae Ecosystem Pass",
+    "priceUsd": 39,
+    "accessDays": 30,
+    "purchasable": true,
+    "limits": {
+      "aiCommands": 300,
+      "driverSearches": 150,
+      "dispatches": 60
+    },
+    "products": [
+      "farad",
+      "praehire",
+      "prachat"
+    ]
+  },
+  "free": {
+    "name": "Free Farad access",
+    "priceUsd": 0,
+    "purchasable": false,
+    "limits": {
+      "aiCommands": 10,
+      "driverSearches": 6,
+      "dispatches": 2
+    }
+  }
+}

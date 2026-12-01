@@ -1,17 +1,5 @@
-﻿import { initializeApp } from "firebase/app";
-import {
-  browserLocalPersistence,
-  createUserWithEmailAndPassword,
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  setPersistence,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updateProfile
-} from "firebase/auth";
+import { initializeApp } from "firebase/app";
+import { browserLocalPersistence, connectAuthEmulator, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import {
   addDoc,
   collection,
@@ -19,65 +7,68 @@ import {
   getDoc,
   getDocs,
   getFirestore,
-  limit,
+  connectFirestoreEmulator,
   onSnapshot,
+  limit,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where
 } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
-
+import { getStorage, connectStorageEmulator, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 const runtimeEnv = typeof window !== "undefined" && window.env ? window.env : {};
-
 const readEnv = (key, fallback = "") => {
   if (typeof import.meta !== "undefined" && import.meta.env && import.meta.env[key]) {
     return import.meta.env[key];
   }
   return runtimeEnv[key] || fallback;
 };
-
-export const ROOT_ADMIN_EMAILS = new Set([
-  "jerronce101@gmail.com",
-  "jerronc101@gmail.com"
-]);
-
+export const ROOT_ADMIN_EMAILS = new Set(); // UI compatibility only; signed custom claims grant authority.
 export const firebaseConfig = {
-  apiKey: readEnv("VITE_FIREBASE_API_KEY", "AIzaSyD_sta6wEcwnynCwU-PoWCCywBQJdnV1VY"),
+  apiKey: readEnv("VITE_FIREBASE_API_KEY"),
   authDomain: readEnv("VITE_FIREBASE_AUTH_DOMAIN", "farad-5bc61.firebaseapp.com"),
   projectId: readEnv("VITE_FIREBASE_PROJECT_ID", "farad-5bc61"),
   storageBucket: readEnv("VITE_FIREBASE_STORAGE_BUCKET", "farad-5bc61.firebasestorage.app"),
-  messagingSenderId: readEnv("VITE_FIREBASE_MESSAGING_SENDER_ID", "541862121948"),
-  appId: readEnv("VITE_FIREBASE_APP_ID", "1:541862121948:web:5f67b6a8899696e714ff19"),
-  measurementId: readEnv("VITE_FIREBASE_MEASUREMENT_ID", "G-E2NCYPPT1M")
+  messagingSenderId: readEnv("VITE_FIREBASE_MESSAGING_SENDER_ID"),
+  appId: readEnv("VITE_FIREBASE_APP_ID"),
+  measurementId: readEnv("VITE_FIREBASE_MEASUREMENT_ID")
 };
-
 export const firebaseReady = Boolean(
   firebaseConfig.apiKey &&
     firebaseConfig.authDomain &&
     firebaseConfig.projectId &&
     firebaseConfig.appId
 );
-
 export const firebaseApp = firebaseReady ? initializeApp(firebaseConfig) : null;
 export const auth = firebaseReady ? getAuth(firebaseApp) : null;
 export const db = firebaseReady ? getFirestore(firebaseApp) : null;
 export const storage = firebaseReady ? getStorage(firebaseApp) : null;
-const googleProvider = firebaseReady ? new GoogleAuthProvider() : null;
-
-if (auth) {
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
+// Isolated local QA only: this guard cannot switch a production-origin session to emulators.
+if (firebaseReady && /^demo-/.test(firebaseConfig.projectId) && ['127.0.0.1','localhost'].includes(window.location.hostname) && runtimeEnv.FARAD_USE_LOCAL_EMULATORS === true) {
+ connectAuthEmulator(auth,'http://127.0.0.1:19099',{disableWarnings:true});
+ connectFirestoreEmulator(db,'127.0.0.1',18080);
+ connectStorageEmulator(storage,'127.0.0.1',19199);
 }
 
-export async function signUpAccount({ role, fullName, email, phone, password }) {
+let persistenceReady = Promise.resolve();
+if (auth) {
+  persistenceReady = setPersistence(auth, browserLocalPersistence).catch(() => null);
+}
+export async function signUpAccount({
+  role,
+  fullName,
+  email,
+  phone,
+  password
+}) {
   if (!auth || !db) {
     throw new Error("Firebase is not configured yet.");
   }
-
   const credential = await createUserWithEmailAndPassword(auth, email, password);
-  await updateProfile(credential.user, { displayName: fullName });
-
+  await updateProfile(credential.user, {
+    displayName: fullName
+  });
   const emailLower = email.trim().toLowerCase();
   const baseRecord = {
     uid: credential.user.uid,
@@ -87,10 +78,8 @@ export async function signUpAccount({ role, fullName, email, phone, password }) 
     emailLower,
     phone,
     createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    isAdmin: ROOT_ADMIN_EMAILS.has(emailLower)
+    updatedAt: serverTimestamp()
   };
-
   if (role === "driver") {
     await setDoc(doc(db, "drivers", credential.user.uid), {
       ...baseRecord,
@@ -117,141 +106,33 @@ export async function signUpAccount({ role, fullName, email, phone, password }) 
       premium_access: {
         farad: false,
         praehire: false
-      },
-      root_admin: ROOT_ADMIN_EMAILS.has(emailLower)
+      }
     });
   }
-
   return credential.user;
 }
-
 export async function ensureAccountExistsBeforeLogin(role, email) {
   if (!db) {
     throw new Error("Firebase is not configured yet.");
   }
-
-  const emailLower = email.trim().toLowerCase();
-  const targetCollection = role === "driver" ? "drivers" : "users";
-  const snapshot = await getDocs(query(collection(db, targetCollection), where("emailLower", "==", emailLower), limit(1)));
-
-  if (snapshot.empty) {
-    throw new Error("No verified account record was found for this email. Please complete sign-up first.");
-  }
-
-  return snapshot.docs[0].data();
+  if (!auth?.currentUser) throw new Error('Sign in before loading account records.');
+  const record = await loadAccountRecord(auth.currentUser.uid);
+  if (!record || record.role !== role || record.emailLower !== email.trim().toLowerCase()) throw new Error('No matching account record.');
+  return record;
 }
-
-async function findAccountRecordByRole(role, email) {
-  if (!db) {
-    throw new Error("Firebase is not configured yet.");
-  }
-
-  const emailLower = email.trim().toLowerCase();
-  const targetCollection = role === "driver" ? "drivers" : "users";
-  const snapshot = await getDocs(query(collection(db, targetCollection), where("emailLower", "==", emailLower), limit(1)));
-
-  if (snapshot.empty) {
-    return null;
-  }
-
-  return {
-    id: snapshot.docs[0].id,
-    ...snapshot.docs[0].data()
-  };
-}
-
-async function createGoogleAccountRecord({ role, user }) {
-  const email = user.email || "";
-  const emailLower = email.trim().toLowerCase();
-  const fullName = user.displayName || email.split("@")[0] || "Farad User";
-  const phone = user.phoneNumber || "";
-  const baseRecord = {
-    uid: user.uid,
-    role,
-    fullName,
-    email,
-    emailLower,
-    phone,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    isAdmin: ROOT_ADMIN_EMAILS.has(emailLower),
-    authProvider: "google"
-  };
-
-  if (role === "driver") {
-    await setDoc(doc(db, "drivers", user.uid), {
-      ...baseRecord,
-      status: "pending_profile",
-      verification: {
-        state: "not_started",
-        message: "Driver profile is waiting for vehicle onboarding."
-      },
-      pricing: {
-        currency: "USD",
-        baseFeeUsd: 0,
-        perKmUsd: 0
-      },
-      contact: {
-        phone,
-        countryCode: "",
-        country: ""
-      }
-    });
-  } else {
-    await setDoc(doc(db, "users", user.uid), {
-      ...baseRecord,
-      subscription_status: "inactive",
-      premium_access: {
-        farad: false,
-        praehire: false
-      },
-      root_admin: ROOT_ADMIN_EMAILS.has(emailLower)
-    });
-  }
-}
-
-export async function signInAccount({ role, email, password }) {
+export async function signInAccount({
+  role,
+  email,
+  password
+}) {
   if (!auth) {
     throw new Error("Firebase is not configured yet.");
   }
-
-  await ensureAccountExistsBeforeLogin(role, email);
   const credential = await signInWithEmailAndPassword(auth, email, password);
   return credential.user;
 }
-
-export async function signInWithGoogleFlow({ role, intent }) {
-  if (!auth || !db || !googleProvider) {
-    throw new Error("Firebase is not configured yet.");
-  }
-
-  const credential = await signInWithPopup(auth, googleProvider);
-  const user = credential.user;
-  const email = user.email || "";
-
-  if (!email) {
-    await signOut(auth);
-    throw new Error("Google account did not return a valid email.");
-  }
-
-  const existing = await findAccountRecordByRole(role, email);
-
-  if (intent === "signup") {
-    if (!existing) {
-      await createGoogleAccountRecord({ role, user });
-    }
-    return user;
-  }
-
-  if (!existing) {
-    await signOut(auth);
-    throw new Error("No verified account record was found for this Google email in the selected portal. Please sign up first.");
-  }
-
-  return user;
-}
-
 export async function loadAccountRecord(uid) {
+  if(db&&readPreferredRole()==="driver"){const record=await getDoc(doc(db,"drivers",uid));if(record.exists())return {id:record.id,...record.data()};}
   if (!db) {
     return null;
   }
@@ -268,7 +149,6 @@ export async function loadAccountRecord(uid) {
 
   return null;
 }
-
 export async function updateAccountRecord(collectionName, uid, payload) {
   if (!db) {
     throw new Error("Firebase is not configured yet.");
@@ -279,7 +159,6 @@ export async function updateAccountRecord(collectionName, uid, payload) {
     updatedAt: serverTimestamp()
   });
 }
-
 export async function createTripRecord(payload) {
   if (!db) {
     throw new Error("Firebase is not configured yet.");
@@ -293,17 +172,15 @@ export async function createTripRecord(payload) {
 
   return tripRef.id;
 }
-
 export async function uploadVehicleImage(uid, file) {
   if (!storage) {
     throw new Error("Firebase Storage is not configured yet.");
   }
-
   const imageRef = ref(storage, `driver_vehicles/${uid}/${Date.now()}-${file.name}`);
+  if (auth?.currentUser?.uid !== uid || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Upload an image under 5 MB from your own driver account.');
   await uploadBytes(imageRef, file);
-  return getDownloadURL(imageRef);
+  return imageRef.fullPath;
 }
-
 export async function requestPasswordReset(email) {
   if (!auth) {
     throw new Error("Firebase is not configured yet.");
@@ -311,7 +188,6 @@ export async function requestPasswordReset(email) {
 
   await sendPasswordResetEmail(auth, email);
 }
-
 export function subscribeToAuth(callback) {
   if (!auth) {
     callback(null);
@@ -320,7 +196,6 @@ export function subscribeToAuth(callback) {
 
   return onAuthStateChanged(auth, callback);
 }
-
 export async function logout() {
   if (!auth) {
     return;
@@ -328,9 +203,11 @@ export async function logout() {
 
   await signOut(auth);
 }
-
 export const firebaseHelpers = {
+  addDoc,
+  setDoc,
   collection,
+  onSnapshot,
   query,
   where,
   limit,
@@ -338,6 +215,42 @@ export const firebaseHelpers = {
   doc,
   updateDoc,
   getDoc,
-  serverTimestamp,
-  onSnapshot
+  serverTimestamp
 };
+export async function requestEmailVerification() {
+  if (!auth?.currentUser) throw new Error("Sign in first.");
+  await sendEmailVerification(auth.currentUser);
+}
+
+// Recovered from the verified published auth contract; role preferences never grant authority.
+const PREFERRED_ROLE_KEY = 'farad_preferred_role';
+const GOOGLE_FLOW_KEY = 'farad_google_flow';
+const roleValue = value => value === 'driver' ? 'driver' : 'user';
+const local = { get(key) {try{return window.localStorage.getItem(key);}catch{return null;}},set(key,value){try{window.localStorage.setItem(key,value);}catch{}},remove(key){try{window.localStorage.removeItem(key);}catch{}} };
+export function readPreferredRole() {return roleValue(local.get(PREFERRED_ROLE_KEY));}
+export function rememberPreferredRole(role) {local.set(PREFERRED_ROLE_KEY,roleValue(role));}
+export async function ensureAuthPersistence() {if(!auth)return null;await persistenceReady;return auth;}
+export async function waitForCurrentAuthUser(timeoutMs=5000) {
+ if(!auth)return null;await ensureAuthPersistence();if(auth.currentUser)return auth.currentUser;
+ return new Promise(resolve=>{let stop=()=>{};let done=false;const finish=user=>{if(done)return;done=true;clearTimeout(timer);stop();resolve(user);};const timer=setTimeout(()=>finish(auth.currentUser),Math.min(Math.max(Number(timeoutMs)||5000,100),10000));stop=onAuthStateChanged(auth,user=>finish(user),()=>finish(null));if(done)stop();});
+}
+export async function ensureGoogleAccountRecord(user) {
+ if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
+ const existing=await loadAccountRecord(user.uid);if(existing)return existing;
+ const role=readPreferredRole();const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+ const extra=role==='driver'?{status:'pending_profile',verification:{approved:false,state:'not_started'},pricing:{currency:'USD',baseFeeUsd:0,perKmUsd:0},contact:{phone:user.phoneNumber||'',country:'',countryCode:''}}:{subscription_status:'inactive',premium_access:{farad:false,praehire:false}};
+ await setDoc(doc(db,role==='driver'?'drivers':'users',user.uid),{...record,...extra});return {...record,...extra};
+}
+export async function signInWithGoogleFlow({role='user',intent='login'}={}) {
+ if(!auth||!db)throw Error('Firebase is not configured yet.');await ensureAuthPersistence();rememberPreferredRole(role);const flow={role:roleValue(role),intent:intent==='signup'?'signup':'login'};local.set(GOOGLE_FLOW_KEY,JSON.stringify(flow));const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+ try {const credential=await signInWithPopup(auth,provider);await ensureGoogleAccountRecord(credential.user);local.remove(GOOGLE_FLOW_KEY);return {user:credential.user,...flow};}
+ catch(error){if(error?.code!=='auth/popup-blocked')throw error;await signInWithRedirect(auth,provider);return null;}
+}
+export async function resolveGoogleRedirectFlow() {
+ if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user);return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
+}
+export async function loadAccessApprovalByEmail(email) {
+ if(!auth?.currentUser||auth.currentUser.email?.toLowerCase()!==String(email).trim().toLowerCase())return null;
+ // Legacy email documents are not proof of payment. The trusted subscription endpoint owns access.
+ const {faradRequest}=await import('../services/farad-api.js');return faradRequest('/subscription');
+}

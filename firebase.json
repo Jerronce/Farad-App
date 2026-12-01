@@ -7,35 +7,30 @@
       "**/.*",
       "**/node_modules/**"
     ],
-    "rewrites": [
-      {
-        "source": "/api/ai/command",
-        "function": "fleetAiCommand"
-      },
-      {
-        "source": "/api/ai/vehicle-audit",
-        "function": "vehicleAudit"
-      },
-      {
-        "source": "/api/payment/create",
-        "function": "createFlutterwavePayment"
-      },
-      {
-        "source": "/api/payment/callback",
-        "function": "flutterwaveCallback"
-      },
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ],
     "headers": [
       {
-        "source": "**/*.@(js|css|woff|woff2|otf|ttf|eot)",
+        "source": "/assets/**",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "max-age=31536000"
+            "value": "public, max-age=31536000, immutable"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://unpkg.com https://checkout.flutterwave.com https://browser.sentry-cdn.com https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://www.openstreetmap.org https://*.openstreetmap.org https://*.flutterwave.com https://farad.web.app https://praehire.com https://mexty.web.app https://www.gstatic.com https://ssl.gstatic.com https://lh3.googleusercontent.com https://*.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vercel-ai-proxy-omega.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.ingest.us.sentry.io https://*.sentry.io https://checkout.flutterwave.com https://*.flutterwave.com https://nominatim.openstreetmap.org https://accounts.google.com https://apis.google.com https://oauth2.googleapis.com https://www.gstatic.com https://farad-5bc61.firebaseapp.com; frame-src 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://www.openstreetmap.org https://accounts.google.com https://apis.google.com https://farad-5bc61.firebaseapp.com https://*.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests "
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(woff|woff2|otf|ttf|eot|png|jpg|jpeg|webp|svg|ico)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://unpkg.com https://checkout.flutterwave.com https://browser.sentry-cdn.com https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://www.openstreetmap.org https://*.openstreetmap.org https://*.flutterwave.com https://farad.web.app https://praehire.com https://mexty.web.app https://www.gstatic.com https://ssl.gstatic.com https://lh3.googleusercontent.com https://*.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vercel-ai-proxy-omega.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.ingest.us.sentry.io https://*.sentry.io https://checkout.flutterwave.com https://*.flutterwave.com https://nominatim.openstreetmap.org https://accounts.google.com https://apis.google.com https://oauth2.googleapis.com https://www.gstatic.com https://farad-5bc61.firebaseapp.com; frame-src 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://www.openstreetmap.org https://accounts.google.com https://apis.google.com https://farad-5bc61.firebaseapp.com https://*.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests "
           }
         ]
       },
@@ -43,11 +38,91 @@
         "source": "/index.html",
         "headers": [
           {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://unpkg.com https://checkout.flutterwave.com https://browser.sentry-cdn.com https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://www.openstreetmap.org https://*.openstreetmap.org https://*.flutterwave.com https://farad.web.app https://praehire.com https://mexty.web.app https://www.gstatic.com https://ssl.gstatic.com https://lh3.googleusercontent.com https://*.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vercel-ai-proxy-omega.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.ingest.us.sentry.io https://*.sentry.io https://checkout.flutterwave.com https://*.flutterwave.com https://nominatim.openstreetmap.org https://accounts.google.com https://apis.google.com https://oauth2.googleapis.com https://www.gstatic.com https://farad-5bc61.firebaseapp.com; frame-src 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://www.openstreetmap.org https://accounts.google.com https://apis.google.com https://farad-5bc61.firebaseapp.com https://*.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests "
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "accelerometer=(), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(), usb=()"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
           }
         ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://unpkg.com https://checkout.flutterwave.com https://browser.sentry-cdn.com https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://www.openstreetmap.org https://*.openstreetmap.org https://*.flutterwave.com https://farad.web.app https://praehire.com https://mexty.web.app https://www.gstatic.com https://ssl.gstatic.com https://lh3.googleusercontent.com https://*.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vercel-ai-proxy-omega.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.ingest.us.sentry.io https://*.sentry.io https://checkout.flutterwave.com https://*.flutterwave.com https://nominatim.openstreetmap.org https://accounts.google.com https://apis.google.com https://oauth2.googleapis.com https://www.gstatic.com https://farad-5bc61.firebaseapp.com; frame-src 'self' https://checkout.flutterwave.com https://*.flutterwave.com https://www.openstreetmap.org https://accounts.google.com https://apis.google.com https://farad-5bc61.firebaseapp.com https://*.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests "
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "accelerometer=(), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(), usb=()"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
       }
     ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "emulators": {
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 19099
+    },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 18080
+    },
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 15001
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 19199
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
   }
 }
