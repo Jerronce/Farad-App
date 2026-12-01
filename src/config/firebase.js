@@ -65,6 +65,7 @@ export async function signUpAccount({
   if (!auth || !db) {
     throw new Error("Firebase is not configured yet.");
   }
+  if(window.env?.FARAD_STAGE_MODE===true)throw new Error('This private test preview uses the owner’s existing Farad account. Please sign in instead.');
   const credential = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(credential.user, {
     displayName: fullName
@@ -137,6 +138,7 @@ export async function signInAccount({
   return credential.user;
 }
 export async function loadAccountRecord(uid) {
+  if(window.env?.FARAD_STAGE_MODE===true){if(auth?.currentUser?.uid!==uid)throw Error("Sign in first.");const {faradRequest}=await import("../services/farad-api.js");const result=await faradRequest("/staging/account",{role:readPreferredRole()});return result.account;}
   if(db&&readPreferredRole()==="driver"){const record=await getDoc(doc(db,"drivers",uid));if(record.exists())return {id:record.id,...record.data()};}
   if (!db) {
     return null;
@@ -155,6 +157,7 @@ export async function loadAccountRecord(uid) {
   return null;
 }
 export async function updateAccountRecord(collectionName, uid, payload) {
+  if(window.env?.FARAD_STAGE_MODE===true)throw Error("Account changes are disabled in this isolated preview.");
   if (!db) {
     throw new Error("Firebase is not configured yet.");
   }
@@ -245,6 +248,7 @@ export async function waitForCurrentAuthUser(timeoutMs=5000) {
  return new Promise(resolve=>{let stop=()=>{};let done=false;const finish=user=>{if(done)return;done=true;clearTimeout(timer);stop();resolve(user);};const timer=setTimeout(()=>finish(auth.currentUser),Math.min(Math.max(Number(timeoutMs)||5000,100),10000));stop=onAuthStateChanged(auth,user=>finish(user),()=>finish(null));if(done)stop();});
 }
 export async function ensureGoogleAccountRecord(user, {intent='login'}={}) {
+ if(window.env?.FARAD_STAGE_MODE===true)return loadAccountRecord(user.uid);
  if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
  const role=readPreferredRole();
  const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(own.exists())return {id:own.id,...own.data()};

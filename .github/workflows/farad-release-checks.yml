@@ -1,0 +1,40 @@
+name: Farad release checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'src/**'
+      - 'public/**'
+      - 'functions/logistics/**'
+      - 'workers/**'
+      - 'netlify/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+  push:
+    branches: [release/farad-secure-logistics]
+permissions:
+  contents: read
+concurrency:
+  group: farad-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Credential-free business and interface contracts
+        run: node --test tests/logistics.test.cjs tests/theme.test.cjs tests/conversation.test.cjs tests/lifetime-usage.test.cjs tests/location.test.cjs tests/auth.test.cjs tests/staging.test.cjs
+      - run: npm run build
+      - run: npm run build:worker
+      - run: npm run build:netlify
+      - run: node scripts/build-staging.cjs
+      # This job cannot deploy or prove real payment/provider/production readiness.

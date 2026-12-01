@@ -10,7 +10,8 @@ export async function faradRequest(route, body) {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token
+        Authorization: 'Bearer ' + token,
+        ...(window.env?.FARAD_STAGE_MODE===true?{'X-Farad-Test-Persona':(()=>{try{return localStorage.getItem('farad_preferred_role')==='driver'?'driver':localStorage.getItem('farad_stage_plan')||'free';}catch{return 'free';}})()}:{})
       },
       ...(body === undefined ? {} : {
         body: JSON.stringify(body)

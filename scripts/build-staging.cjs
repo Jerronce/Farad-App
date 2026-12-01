@@ -1,0 +1,2 @@
+'use strict';
+const path=require('node:path'),fs=require('node:fs');const root=path.resolve(__dirname,'..');fs.mkdirSync(path.join(root,'netlify-staging-dist'),{recursive:true});require('esbuild').build({entryPoints:[path.join(root,'netlify/functions/farad-lambda.mjs')],outfile:path.join(root,'netlify-staging-dist/farad.js'),bundle:true,minify:true,platform:'node',format:'cjs',target:'node22',external:['node:*'],sourcemap:false,legalComments:'none'}).then(()=>console.log('Isolated staging Lambda compiled with no credentials in the bundle.')).catch(()=>process.exitCode=1);

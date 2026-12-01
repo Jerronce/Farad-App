@@ -56,7 +56,7 @@ No real Flutterwave TEST verification/delivery/replay has passed yet. Synthetic 
 
 ## Validation
 
-132 tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Auth/Functions/Firestore/Storage integrations and 34 additional theme/conversation/Google-contract/lifetime/location/Netlify/synthetic compatibility tests. All use isolated sandbox fixtures; no real customer record, booking, notification or charge is created.
+137 tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Auth/Functions/Firestore/Storage integrations and 39 additional theme/conversation/Google-contract/lifetime/location/Netlify/synthetic compatibility tests. All use isolated sandbox fixtures; no real customer record, booking, notification or charge is created.
 
 Frontend, Worker and Netlify bundles pass with cached Node 22 dependencies. Built Chrome QA covers customer/driver registration and login, password visibility/reset, local voice callbacks, themes, one-time quota, pickup consent, actual sandbox request notification, prompt acceptance, customer receipt, participant location and Stop control. Real payment, physical hardware and production browser smoke checks remain external gates.
 
@@ -79,3 +79,7 @@ npm run test:release-local
 ~~~
 
 Start the actual local demo emulator suite with firebase.emulator.json first. Never deploy that configuration or an offline fixture. The reviewed backend must be deployed and verified on an eligible Free host before setting the frontend API origin/CSP and publishing Hosting. Current decision: stop before production deployment until all payment, runtime, provider and compatibility gates pass.
+
+## Isolated staging checkpoint
+
+An owner-only non-payment Netlify Free project is now deployed. See FARAD_STAGING.md. Netlify private-preview authentication remains enabled; authenticated hosted-runtime testing requires the owner’s normal sign-in. No new production release is deployed and payment eligibility is not confirmed. Private server configuration and test-persona storage are isolated; other products and live customer records remain unchanged.

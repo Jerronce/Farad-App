@@ -657,3 +657,5 @@ html[data-theme="light"],html[data-theme="light"] body{background:radial-gradien
 .transport-art{margin:1.5rem 0;grid-column:1/-1}.transport-art img{display:block;width:100%;height:auto;border-radius:1.5rem}.transport-art figcaption{margin-top:.65rem;color:var(--muted);font-size:.9rem}.location-choice .button,.location-choice .text-button{margin:.25rem .25rem .25rem 0}.location-choice p{overflow-wrap:anywhere}
 
 .trip-position-view{margin:1rem 0}.trip-position-view svg{display:block;width:100%;height:auto}.trip-position-view figcaption{color:var(--muted);font-size:.85rem;line-height:1.6}
+
+.staging-notice{padding:1rem;background:#fff3cc;color:#47340b;border-bottom:2px solid #b68d14;text-align:center;line-height:1.6;font-weight:600}

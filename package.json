@@ -12,8 +12,10 @@
     "test:worker": "node --test tests/worker-adapters.test.cjs",
     "check:worker": "node scripts/stage-worker.mjs",
     "build:netlify": "node scripts/build-netlify.cjs",
-    "test:release-local": "node --test tests/theme.test.cjs tests/conversation.test.cjs tests/synthetic-compatibility.test.cjs tests/netlify-adapter.test.cjs tests/lifetime-usage.test.cjs tests/location.test.cjs tests/auth.test.cjs",
-    "test:conversation": "node --test tests/conversation.test.cjs"
+    "test:release-local": "node --test tests/theme.test.cjs tests/conversation.test.cjs tests/synthetic-compatibility.test.cjs tests/netlify-adapter.test.cjs tests/lifetime-usage.test.cjs tests/location.test.cjs tests/auth.test.cjs tests/staging.test.cjs",
+    "test:conversation": "node --test tests/conversation.test.cjs",
+    "build:staging": "node scripts/build-staging.cjs",
+    "test:staging": "node --test tests/staging.test.cjs"
   },
   "dependencies": {
     "firebase": "12.4.0"

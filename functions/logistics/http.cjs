@@ -75,7 +75,7 @@ function createHandler({
       if (!bearer) throw new Fault(401, 'AUTH_REQUIRED', 'Sign in to continue.');
       let decoded;
       try {
-        decoded = await verifyIdToken(bearer[1], true);
+        decoded = await verifyIdToken(bearer[1], true, req);
       } catch {
         throw new Fault(401, 'AUTH_REQUIRED', 'Your session expired. Sign in again.');
       }
@@ -88,7 +88,7 @@ function createHandler({
       });
       await service.rate(actor);
       let result;
-      if (route === '/intent' && req.method === 'POST') {
+      if(route==='/staging/account'&&req.method==='POST'&&typeof service.stagingAccount==='function'){result={account:await service.stagingAccount(actor,body.role)};} else if (route === '/intent' && req.method === 'POST') {
         const local = extractIntent(body.message, body.previous, Date.now(), body.answerTo);
         result = local;
         const used=await service.consumeUsage(actor, "aiCommands");
