@@ -15,3 +15,6 @@
   SENTRY_REPLAYS_SESSION_SAMPLE_RATE: "0.1",
   SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE: "1.0"
 };
+
+// Farad production API; private keys remain in encrypted server settings.
+Object.assign(window.env, { VITE_FARAD_API_BASE_URL: 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/farad-production/api/farad', FARAD_STAGE_MODE: false, FARAD_PAYMENT_STAGE_MODE: false });

@@ -96,7 +96,7 @@ function flutterwave({
           },
           customizations: {
             title: 'Farad AI',
-            description: intent.kind === 'trip' ? 'Approved completed journey settlement' : '30-day subscription access'
+            description: intent.kind === 'trip' ? 'Approved completed journey settlement' : intent.kind === 'credits' ? 'One-time Farad extra-use pack; no subscription' : '30-day subscription access'
           },
           meta: {
             faradIntent: intent.id

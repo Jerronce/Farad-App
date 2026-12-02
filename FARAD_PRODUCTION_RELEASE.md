@@ -1,0 +1,31 @@
+# Farad production release — 3 December 2026
+
+The reviewed Farad frontend and Firestore rules were released to https://farad.web.app on the commercially permitted Free infrastructure already approved by the owner. Payment processing runs in the separate Supabase function, not Netlify or the shared Vercel deployments.
+
+- Hosting version: `sites/farad/versions/b446838d51f8ef1b`
+- Hosting release: `sites/farad/releases/1796253514170000`
+- Retained rollback: `sites/farad/versions/b8c192fbb46d5179`
+- Backend: `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/farad-production/api/farad`
+- Independently downloaded backend source SHA256: `01d8db975ea946deb3b9b0f32152d8c6876643926f8f8ee1e0d970c6e2a4d9a2`
+
+All eleven published static files matched the reviewed release artifact. Live checks confirmed the homepage, customer and driver sign-in controls, password-reset screen, persistent dark preference, mobile light layout without horizontal overflow, the About navigation label, global coverage wording and the unchanged prices. Browser console errors were absent. A fresh production Google OAuth completion, delivered reset email, hardware voice/VR session and real trip were not performed or claimed in this verification.
+
+The active backend rejects unsigned/wrong-hash webhooks, anonymous or invalid-token access and untrusted origins. A correctly signed notification for an unknown product reference is acknowledged without granting access or modifying other products. The owner-saved Live webhook receiver and private hash were verified after reload. The map-key replacement works and the exposed predecessor was revoked. No credentials belong in this repository.
+
+USD29 and USD39 plans retain monthly 300 messages, 150 searches and 60 trip requests. Free access remains one-time 10/6/2, never a monthly reset. Existing records and usage were not migrated, reset or deleted. Real TEST USD29/USD39 payment verification and isolated prompt/quote/driver-acceptance/receipt/tracking evidence are retained. No real charge, customer booking, notification or paid hosting was used for release validation.
+
+## Optional extra-use packs
+
+The USD5 pack is implemented in `functions/logistics/credit-packs.json`: 50 messages, 25 searches and 10 requests. Customers and drivers on either free or paid access can use the same account wallet. The server owns pricing, verified funding, idempotency and atomic spending. See `FARAD_SERVICE_CREDITS.md`.
+
+Production purchases remain disabled independently of subscriptions until a new real USD5 TEST checkout, provider webhook and replay checks pass. An interrupted browser submission is not evidence of a completed payment. Existing USD29/USD39 subscription checkout remains enabled. Credits buy Farad functionality, not Groq account access or transferable model tokens.
+
+## Operating limits
+
+International requests require approved, available drivers with verified areas covering both endpoints; country selection does not create a fleet or authorize local operations. Geoapify lookup is limited to user-approved public landmarks and application quotas. No external fleet, driver payout system or private document upload service is connected. The current Supabase backend uses local intent extraction; a working Groq model connection is not claimed. Optional voice and VR depend on browser/device support. Free infrastructure has quotas, outages and possible inactivity pausing, not a production SLA.
+
+## Reproduce the reviewed build
+
+Use Node22 and the existing cached dependencies. From the repository root: `npm run build`, `npm run build:worker`, `npm run build:netlify`, `node scripts/build-staging.cjs`, `node scripts/build-supabase.cjs`. The production backend artifact is `supabase-dist/production.mjs`; `supabase-dist/index.mjs` is isolated TEST staging. Deploy only reviewed artifacts to the explicit Farad Firebase site/project. The checked-in frontend API origin and CSP match the deployed production backend. Credentials and activation gates remain in encrypted server configuration.
+
+Do not deploy legacy Flutter workflows over this site, promote TEST credentials/fixtures, enable new paid infrastructure, change other Prae products, or infer payment success from browser callbacks.
