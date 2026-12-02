@@ -10,7 +10,7 @@ Build with `node scripts/build-supabase.cjs`. The production artifact is `supaba
 - `FARAD_PRODUCTION_FLUTTERWAVE_WEBHOOK_SECRET`: strong hash matching the approved Live receiver configuration.
 - `FARAD_PRODUCTION_RELEASE_ID`: reviewed bundle SHA256.
 - `FARAD_PRODUCTION_ENABLED`, `FARAD_PRODUCTION_POLICY_CONFIRMED`, `FARAD_PRODUCTION_WEBHOOK_ROUTING_CONFIRMED`: remain false until the corresponding release checks and owner approvals are complete.
-- Optional `FARAD_PRODUCTION_NOMINATIM_ENABLED`, `FARAD_PRODUCTION_GEOCODER_BASE_URL`: use only a permitted location-data path. Public Nominatim is limited to appropriate public queries and must not receive private GPS points. Private-location coverage is not implied.
+- `FARAD_PRODUCTION_NOMINATIM_ENABLED=true` is the retained maps opt-in name; the Supabase adapter now deliberately selects Geoapify. `FARAD_PRODUCTION_GEOAPIFY_API_KEY` must contain the owner-authorized server-only Free key. Missing map opt-in/key keeps production locked. It never falls back to the staging key. The optional base URL must match Geoapify's pinned HTTPS origin. Private-address coverage is not implied.
 
 The proposed shared merchant receiver is `/functions/v1/farad-production/api/farad/payments/webhook`. It authenticates the V3 merchant hash before handling any notification. Non-payment events and unknown server-owned references are acknowledged without changing other product data. A known Farad intent must still pass independent provider verification, ownership/intent binding, exact USD amount/reference/transaction checks and duplicate protection. Only the verified USD39 purchase can activate the existing ecosystem bridge. This does not replace PraeHire's checkout or shared Vercel verification endpoint.
 
