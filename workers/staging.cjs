@@ -30,6 +30,6 @@ async function account(store,actor,role){
 }
 function restrictedGeocoder(provider){
  const publicLandmarks=new Set(['Maryland Mall, Lagos','Ikeja City Mall, Lagos']);
- return {resolve:(query,country)=>{if(country!=='NG'||!publicLandmarks.has(query))throw new Fault(422,'STAGING_LANDMARK_ONLY','This test preview uses only Maryland Mall, Lagos and Ikeja City Mall, Lagos. No private address or GPS point is sent to the public map service.');return provider.resolve(query,country);}};
+ return {requiresPublicLandmarks:provider.requiresPublicLandmarks,resolve:(query,country)=>{if(country!=='NG'||!publicLandmarks.has(query))throw new Fault(422,'STAGING_LANDMARK_ONLY','This test preview uses only Maryland Mall, Lagos and Ikeja City Mall, Lagos. No private address or GPS point is sent to the public map service.');return provider.resolve(query,country);}};
 }
 module.exports={settings,namespacedStore,stageIdentity,account,restrictedGeocoder};

@@ -143,17 +143,20 @@ function flutterwave({
     }
   };
 }
-function nominatim({
+function geocoder({
   store,
   quotaStore = null,
   logger = () => {},
   enabled = false,
   baseUrl = 'https://nominatim.openstreetmap.org',
+  format = 'nominatim',
   clock = Date.now,
   fetchImpl = fetch,
   wait = ms => new Promise(r => setTimeout(r, ms))
 }) {
-  const publicService=new URL(baseUrl).hostname==='nominatim.openstreetmap.org';
+  const photonFormat=format==='photon';
+  const providerName=photonFormat?'photon':'nominatim';
+  const publicService=['nominatim.openstreetmap.org','photon.komoot.io'].includes(new URL(baseUrl).hostname);
   const limiter=quotaStore||store,limitCollection=quotaStore?'farad_public_geocoder_quota':'farad_provider_limits';
   return {
     requiresPublicLandmarks:publicService,
@@ -162,28 +165,30 @@ function nominatim({
       const gps=String(query).match(/^GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/i);
       if(/^GPS:/i.test(query)&&(!gps||Math.abs(Number(gps[1]))>90||Math.abs(Number(gps[2]))>180))fail(400,'INVALID_LOCATION','Please choose a valid pickup or type an address.');
       // The public OSM service must not receive private GPS points.
-      if(gps&&new URL(baseUrl).hostname==='nominatim.openstreetmap.org')fail(503,'PRIVATE_LOCATION_UNAVAILABLE','Exact pickup lookup is not available yet. Please type a public pickup landmark instead.');
+      if(gps&&publicService)fail(503,'PRIVATE_LOCATION_UNAVAILABLE','Exact pickup lookup is not available yet. Please type a public pickup landmark instead.');
       if(publicService&&(/^\s*\d+\s/.test(query)||/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(query)||/\+?\d[\d ()-]{7,}\d/.test(query)||/\b(?:my|our|his|her)\s+(?:home|house|flat|apartment)\b/i.test(query)))fail(400,'PUBLIC_LANDMARK_REQUIRED','Use a public landmark such as a station, market or mall. Do not include a private home address, phone number or personal details.');
-      const key = digest(['landmark-v2', query.trim().toLowerCase(), country]);
+      const key = digest([photonFormat?'photon-landmark-v1':'landmark-v2', query.trim().toLowerCase(), country]);
       const cached = await store.get('farad_geocode_cache', key);
       if (cached?.expiresAt > clock()) return cached.result;
       // The shared Firestore reservation enforces the aggregate public-service rate across instances.
       const scheduled = await limiter.run(async tx => {
-        const lock = await tx.get(limitCollection, 'nominatim');
+        const lock = await tx.get(limitCollection, providerName);
         const at = Math.max(clock(), lock?.nextAt || 0);
         if (at - clock() > 4000) fail(503, 'GEOCODING_BUSY', 'Location lookup is busy. Try again shortly.');
-        tx.set(limitCollection, 'nominatim', {
-          nextAt: at + 1100
+        const day=new Date(clock()).toISOString().slice(0,10),count=lock?.day===day?Number(lock.count||0):0;
+        if(photonFormat&&publicService&&count>=500)fail(503,'GEOCODING_BUSY','The shared map allowance is used for today. Please try again later.');
+        tx.set(limitCollection, providerName, {
+          nextAt: at + 1100,day,count:count+1
         });
         return at;
       });
       if (scheduled > clock()) await wait(scheduled - clock());
-      const url = new URL(gps?'/reverse':'/search', baseUrl);
+      const url = new URL(gps?'/reverse':photonFormat?'/api/':'/search', baseUrl);
       if (url.protocol !== 'https:') fail(503, 'GEOCODING_UNCONFIGURED', 'A secure geocoding service is required.');
       if(gps){url.searchParams.set('lat',gps[1]);url.searchParams.set('lon',gps[2]);url.searchParams.set('zoom','18');}else url.searchParams.set('q', query);
-      url.searchParams.set('countrycodes', country.toLowerCase());
-      url.searchParams.set('format', 'jsonv2');
-      url.searchParams.set('addressdetails', '1');
+      url.searchParams.set(photonFormat?'countrycode':'countrycodes', country.toLowerCase());
+      if(photonFormat)url.searchParams.set('lang','en');
+      else{url.searchParams.set('format', 'jsonv2');url.searchParams.set('addressdetails', '1');}
       url.searchParams.set('limit', '1');
       let rows;try{rows = await requestJson(url.href, {
         headers: {
@@ -191,8 +196,15 @@ function nominatim({
           'User-Agent': 'FaradAI/1.0 (https://farad.web.app)',
           Referer: 'https://farad.web.app/'
         }
-      }, fetchImpl);}catch(error){logger({event:'farad_provider_failure',provider:'nominatim',upstreamStatus:Number.isInteger(error.providerStatus)?error.providerStatus:null,code:error.code||'PROVIDER_UNAVAILABLE'});throw error;}
-      const row = gps && rows && !Array.isArray(rows) ? rows : Array.isArray(rows) ? rows[0] : null;
+      }, fetchImpl);}catch(error){logger({event:'farad_provider_failure',provider:providerName,upstreamStatus:Number.isInteger(error.providerStatus)?error.providerStatus:null,code:error.code||'PROVIDER_UNAVAILABLE'});throw error;}
+      let row = gps && rows && !Array.isArray(rows) ? rows : Array.isArray(rows) ? rows[0] : null;
+      if(photonFormat){
+        const f=rows?.features?.[0],p=f?.properties,c=f?.geometry?.coordinates;
+        if(!p||f?.geometry?.type!=='Point'||!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)return null;
+        const e=p.extent,small=Array.isArray(e)&&e.length===4&&e.every(Number.isFinite)&&e[2]>e[0]&&e[1]>e[3]&&e[2]-e[0]<=0.01&&e[1]-e[3]<=0.01;
+        const landmark=typeof p.name==='string'&&p.name.trim()&&(['amenity','shop','office','tourism'].includes(p.osm_key)||p.osm_key==='railway'&&['station','halt','tram_stop'].includes(p.osm_value)||p.osm_key==='aeroway'&&['aerodrome','terminal'].includes(p.osm_value)||p.osm_key==='landuse'&&p.osm_value==='retail'&&small);
+        row={lat:c[1],lon:c[0],display_name:[p.name,p.street,p.city,p.state,p.country].filter(v=>typeof v==='string'&&v).join(', '),address:{country_code:p.countrycode},place_rank:landmark?30:0};
+      }
       if (!row) return null;
       // OSM also represents named malls as small retail polygons at rank 24.
       // Bound that exception so a broad retail district is not an exact pickup.
@@ -219,6 +231,8 @@ function nominatim({
     }
   };
 }
+function nominatim(options){return geocoder({...options,format:'nominatim'});}
+function photon(options){return geocoder({baseUrl:'https://photon.komoot.io',...options,format:'photon'});}
 function modelInterpreter({
   enabled = false,
   endpoint = 'https://vercel-ai-proxy-omega.vercel.app/api/ai/process',
@@ -281,6 +295,7 @@ module.exports = {
   requestJson,
   flutterwave,
   nominatim,
+  photon,
   modelInterpreter,
   ExternalLogisticsProvider
 };
