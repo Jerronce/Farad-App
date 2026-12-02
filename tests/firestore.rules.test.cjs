@@ -83,6 +83,12 @@ if (!host) {
     denied(await patch('subscriptions/rider-a',rider,{status:'active'}));
     denied(await put('subscriptions/rider-b',stranger,{status:'active'}));
   });
+  test('credit wallets and payment ledgers cannot be minted, altered or read directly by any client',async()=>{
+    for(const actor of [rider,driver,stranger,admin,null])for(const collection of ['farad_credit_wallets','farad_payment_intents','farad_payment_transactions']){
+      denied(await put(collection+'/rider-a',actor,{ownerUid:'rider-a',balance:{aiCommands:100000},status:'paid'}));
+      denied(await get(collection+'/rider-a',actor));
+    }
+  });
   test('new user profile creation rejects self-granted access and extra fields',async()=>{
     const actor=token('new-user');
     denied(await put('users/new-user',actor,{uid:'new-user',role:'user',subscription_status:'active'}));

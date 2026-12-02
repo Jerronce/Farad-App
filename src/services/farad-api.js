@@ -20,7 +20,14 @@ export async function faradRequest(route, body) {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error?.message || 'Farad could not complete the request.');
-    if (result.usage) window.dispatchEvent(new CustomEvent('farad-usage',{detail:{usage:result.usage,...(result.planId?{planId:result.planId,status:result.status,limits:result.limits,period:result.period,expiresAt:result.expiresAt}:{})}}));
+    // Refresh the authoritative allowance after a chargeable action. A failed
+    // balance refresh must never turn a confirmed booking into an apparent failure.
+    let allowance=result;
+    if(body!==undefined&&['/intent','/quotes','/bookings'].includes(route))try{
+      const balanceResponse=await fetch(BASE+'/subscription',{headers:{Authorization:'Bearer '+token,...(window.env?.FARAD_STAGE_MODE===true?{'X-Farad-Test-Persona':(()=>{try{return localStorage.getItem('farad_preferred_role')==='driver'?'driver':localStorage.getItem('farad_stage_plan')||'free';}catch{return 'free';}})()}:{})},signal:controller.signal});
+      if(balanceResponse.ok)allowance=await balanceResponse.json();
+    }catch{/* Keep the action result. The next account refresh reconciles the balance. */}
+    if (allowance.usage) window.dispatchEvent(new CustomEvent('farad-usage',{detail:{usage:allowance.usage,...(allowance.planId?{planId:allowance.planId,status:allowance.status,limits:allowance.limits,period:allowance.period,expiresAt:allowance.expiresAt,credits:allowance.credits,remaining:allowance.remaining,creditPacks:allowance.creditPacks}:{})}}));
     return result;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('Farad timed out. Check the booking status before retrying; no success is implied.');

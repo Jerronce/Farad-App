@@ -1,7 +1,9 @@
 import plans from '../../functions/logistics/plans.json';
+import creditPacks from '../../functions/logistics/credit-packs.json';
 import {promptCountry} from './countries.js';
 export function controlIntent(message,{role='user',trips=[],currentTrip=null,driver=null,uid=''}={}){
  const text=String(message||'').trim().toLowerCase();
+ if(/\b(tokens?|credits?|top[ -]?up|extra messages|extra use)\b/.test(text))return {type:'billing',reply:'You can keep your current plan. The optional Farad extra-use pack costs USD '+creditPacks.extra_50.priceUsd+' and adds '+creditPacks.extra_50.credits.aiCommands+' messages, '+creditPacks.extra_50.credits.driverSearches+' driver searches and '+creditPacks.extra_50.credits.dispatches+' trip requests after payment verification. These are Farad service credits, not Groq tokens. Checkout appears below when it is available. You can still choose a monthly upgrade.'};
  if(/^(?:hi|hello|hey|good morning|good afternoon|good evening)[!.? ]*$/.test(text))return {type:'info',reply:role==='driver'?"Hi. How can I help with your trips or vehicle today?":"Hi. Where would you like to go, or what do you need to move?"};
  if(/^(?:thanks|thank you|cheers)[!.? ]*$/.test(text))return {type:'info',reply:"You're welcome. Is there anything else you'd like help with?"};
  if(/\b(support|contact|problem)\b/.test(text)||text==='help')return {type:'support',reply:'Tell me what happened and where you got stuck. You can also reach the support team through the Mexty link.'};

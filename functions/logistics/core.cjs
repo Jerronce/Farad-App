@@ -8,6 +8,7 @@ const PLANS = require('./plans.json');
 const {codes:COUNTRIES,country,promptCountry}=require('./countries.cjs');
 const {normalizeAreas,coversRoute}=require('./coverage.cjs');
 const {createUsage}=require('./usage.cjs');
+const credits=require('./credits.cjs');
 class Fault extends Error {
   constructor(status, code, message) {
     super(message);
@@ -157,7 +158,8 @@ function createService({
   clock = Date.now,
   newId = randomUUID,
   countries = COUNTRIES,
-  ecosystemProvisioner = null
+  ecosystemProvisioner = null,
+  creditPurchasesEnabled = false
 }) {
   const now = () => clock();
   const usage=createUsage({store,clock:now,fail});
@@ -562,13 +564,14 @@ function createService({
     if (!actor.emailVerified) fail(403, 'EMAIL_VERIFICATION_REQUIRED', 'Verify your sign-in email before payment.');
     if (b.approved !== true) fail(400, 'APPROVAL_REQUIRED', 'Approve the payment before checkout.');
     id(b.idempotencyKey);
+    if (b.kind==='credits' && !creditPurchasesEnabled) fail(503,'CREDIT_CHECKOUT_PENDING','Extra-use checkout is not available yet. Your plan and balance are unchanged.');
     if (b.kind === 'subscription' && b.planId === 'ecosystem_pass') {
       if (!ecosystemProvisioner || typeof ecosystemProvisioner.ready !== 'function' || typeof ecosystemProvisioner.activateVerified !== 'function') fail(503,'ECOSYSTEM_BILLING_UNAVAILABLE','Ecosystem activation is not configured yet. Existing subscriptions are unchanged; no new payment has started.');
       await ecosystemProvisioner.ready(actor);
     }
     const key = digest([actor.uid, b.idempotencyKey]);
-    const requestHash = digest([b.kind, b.planId || '', b.bookingId || '']);
-    const lockKey = digest([actor.uid, b.kind, b.bookingId || b.planId || '']);
+    const requestHash = digest(b.kind==='credits'?[b.kind,b.packId||'']:[b.kind, b.planId || '', b.bookingId || '']);
+    const lockKey = digest([actor.uid, b.kind, b.bookingId || b.planId || b.packId || '']);
     const intent = await store.run(async tx => {
       const old = await tx.get('farad_payment_intents', key);
       if (old) {
@@ -582,12 +585,18 @@ function createService({
       }
       let cents,
         planId,
-        bookingId = null;
+        bookingId = null, creditPurchase = null;
       if (b.kind === 'subscription') {
         const plan = Object.hasOwn(PLANS, b.planId) ? PLANS[b.planId] : null;
         if (!plan || plan.purchasable !== true) fail(400, 'INVALID_PLAN', 'Unknown subscription plan.');
         cents = plan.priceUsd * 100;
         planId = b.planId;
+      } else if (b.kind === 'credits') {
+        creditPurchase=credits.snapshot(b.packId,fail);
+        cents=creditPurchase.amountCents;
+        // Validate the existing balance before creating any checkout.
+        const w=credits.wallet(await tx.get('farad_credit_wallets',actor.uid),actor.uid,fail);
+        for(const k of credits.kinds)if(w.purchased[k]+creditPurchase.credits[k]>1000000)fail(409,'CREDIT_BALANCE_LIMIT','Use your remaining extra-use balance before buying another pack.');
       } else if (b.kind === 'trip') {
         bookingId = id(b.bookingId);
         const trip = await tx.get('trips', bookingId);
@@ -605,6 +614,7 @@ function createService({
         kind: b.kind,
         planId: planId || null,
         bookingId,
+        ...(creditPurchase?{creditPurchase}:{}),
         amountCents: cents,
         currency: 'USD',
         status: 'pending',
@@ -714,6 +724,7 @@ function createService({
       const trip = intent.kind === 'trip' ? await tx.get('trips', intent.bookingId) : null;
       const userProfile=intent.kind==='subscription'?await tx.get('users',intent.ownerUid):null;
       const driverProfile=intent.kind==='subscription'&&!userProfile?await tx.get('drivers',intent.ownerUid):null;
+      const creditWallet=intent.kind==='credits'?await tx.get('farad_credit_wallets',intent.ownerUid):null;
       if (trip?.paymentStatus === 'paid') fail(409, 'ALREADY_PAID', 'This booking has already been paid.');
       tx.set('farad_payment_transactions', String(transactionId), {
         reference,
@@ -726,6 +737,7 @@ function createService({
         transactionId: String(transactionId),
         verifiedAt: now()
       });
+      if(intent.kind==='credits')credits.grant(tx,creditWallet,intent.ownerUid,intent.creditPurchase,now(),fail);
       if (intent.kind === 'subscription') {
         const expiresAt = ecosystemActivation ? Math.max(sub?.status==='active'?sub.expiresAt:0,ecosystemActivation.expiresAt) : Math.max(now(), sub?.status === 'active' ? sub.expiresAt : 0) + PLANS[intent.planId].accessDays * 86400000;
         const subscription={userId:intent.ownerUid,status:'active',productTier:intent.planId,planId:intent.planId,app:intent.planId==='ecosystem_pass'?'all':'farad',currency:'USD',amount:intent.amountCents/100,billingCycle:'monthly',expiresAt:new Date(expiresAt).toISOString(),flutterwaveTransactionId:String(transactionId),txRef:intent.reference,verifiedAt:now()};
@@ -800,7 +812,7 @@ function createService({
     refund,
     async subscription(actor) {
       actorOf(actor);
-      return usage.summary(actor);
+      return {...await usage.summary(actor),creditPacks:{enabled:creditPurchasesEnabled,packs:credits.packs}};
     }
   };
 }

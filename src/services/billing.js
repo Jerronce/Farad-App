@@ -6,7 +6,7 @@ export function hasActivePremium(subscription) {
   return subscription?.status === 'active' && Number(subscription.expiresAt) > Date.now() && ['farad_enterprise', 'ecosystem_pass'].includes(subscription.planId);
 }
 async function checkout(details) {
-  const key = details.kind + ':' + (details.bookingId || details.planId);
+  const key = details.kind + ':' + (details.bookingId || details.planId || details.packId);
   if (!pending.has(key)) pending.set(key, requestKey());
   const result = await faradRequest('/payments/intents', {
     ...details,
@@ -26,6 +26,7 @@ export function openSubscriptionCheckout({
     planId
   });
 }
+export function openCreditCheckout(packId){return checkout({kind:'credits',packId});}
 export function openTripSettlementCheckout({
   bookingId
 }) {

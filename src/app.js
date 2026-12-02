@@ -13,7 +13,7 @@ import { captureAppError, initProductionMonitoring, setMonitoringUser } from "./
 import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
 import { geocodePlace, runFleetConversation } from "./services/gemini.js";
 import { fetchAvailableDrivers, saveDriverOnboarding, createMarketplaceTrip, getTripRecord, updateTripLifecycle, listTripRecords } from "./services/driver.js";
-import { planConfiguration, FARAD_USAGE_LIMITS, ECOSYSTEM_PLAN_USD, ECOSYSTEM_TIER, MONTHLY_PLAN_USD, PLAN_NAME, PRODUCT_TIER, buildSubscriptionRecord, hasActivePremium, openSubscriptionCheckout, openTripSettlementCheckout, verifyPaymentReturn } from "./services/billing.js";
+import { planConfiguration, FARAD_USAGE_LIMITS, ECOSYSTEM_PLAN_USD, ECOSYSTEM_TIER, MONTHLY_PLAN_USD, PLAN_NAME, PRODUCT_TIER, buildSubscriptionRecord, hasActivePremium, openCreditCheckout, openSubscriptionCheckout, openTripSettlementCheckout, verifyPaymentReturn } from "./services/billing.js";
 initProductionMonitoring({
   app: "farad",
   release: "farad-fleet-ai@2.1.0"
@@ -378,7 +378,7 @@ function checkAndIncrementUsage(type) {
   };
 }
 function renderUsageSummary() {
-  if (!state.authUser || isDriver()) return "";
+  if (!state.authUser) return "";
   const plan = usagePlanKey();
   const limits = FARAD_USAGE_LIMITS[plan];
   const {
@@ -395,6 +395,8 @@ function renderUsageSummary() {
               <li>Driver searches: ${Number(bucket.driverSearches || 0)}/${limits.driverSearches}</li>
               <li>Trip requests: ${Number(bucket.dispatches || 0)}/${limits.dispatches}</li>
             </ul>`}
+      <p>Extra-use balance: ${Number(state.subscription.credits?.balance?.aiCommands||0)} messages, ${Number(state.subscription.credits?.balance?.driverSearches||0)} driver searches, ${Number(state.subscription.credits?.balance?.dispatches||0)} trip requests.</p>
+      ${promptViews.creditOptions(state.subscription)}
     </section>
   `;
 }
@@ -1513,7 +1515,7 @@ function renderAuth() {
         </div>
         <div class="detail-card danger-soft">
           <strong>Access requirements</strong>
-          <p>${isDriverPortal ? "Drivers are 100% free on Farad. No subscription, no Flutterwave payment, and no premium activation is required to onboard, verify a vehicle, publish USD rates, and receive rider tasks." : `${PLAN_NAME} and Prae Ecosystem Pass are optional monthly upgrades. Free users can still use normal Farad features with limits.`}</p>
+          <p>${isDriverPortal ? "Drivers can join, submit a vehicle for review, publish USD rates and receive assigned requests without buying a subscription. Optional extra-use packs or plans are available for additional account use." : `${PLAN_NAME} and Prae Ecosystem Pass are optional monthly upgrades. Free users can still use normal Farad features with limits.`}</p>
         </div>
         <div class="detail-card">
           <strong>Protected Operations</strong>
@@ -1817,7 +1819,7 @@ I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder o
 
           <p class="policy-text"><strong>About Farad</strong></p><p class="policy-text">Farad AI helps people plan rides, transport and deliveries in their own words. It is built by Prae Technologies. Farad accepts accounts and domestic trip requests across countries. Rides and deliveries are available only where approved, available drivers have verified service areas covering both your pickup and destination. Local legal requirements and location-provider coverage also apply. Support for an international address does not promise an operating service in that country or city. No external logistics partner is connected in this release. Cross-border trips are not supported. Farad is not an emergency service or a self-driving taxi.</p>
           <p class="policy-text"><strong>Accounts and trip requests</strong></p><p class="policy-text">Create an account with email or Google. Drivers join free and need an authorized review before receiving requests. Check your pickup, destination, estimate and driver details. Sending a request does not confirm a trip. The assigned driver must accept first. Estimates may use straight-line distance; they are not traffic forecasts.</p>
-          <p class="policy-text"><strong>Free and paid use</strong></p><p class="policy-text">Each account has a one-time free allowance of 10 messages to Farad, 6 driver searches and 2 trip requests. It does not renew. The existing USD 29 Farad plan and USD 39 Prae Ecosystem Pass are optional monthly plans with 300 messages, 150 searches and 60 requests per UTC calendar month. Paid access lasts 30 days per verified payment. Trip fares are separate. Existing subscription records and earlier usage are preserved.</p>
+          <p class="policy-text"><strong>Free and paid use</strong></p><p class="policy-text">Each account has a one-time free allowance of 10 messages to Farad, 6 driver searches and 2 trip requests. It does not renew. The existing USD 29 Farad plan and USD 39 Prae Ecosystem Pass are optional monthly plans with 300 messages, 150 searches and 60 requests per UTC calendar month. Paid access lasts 30 days per verified payment. Trip fares are separate. Existing subscription records and earlier usage are preserved. Optional one-time extra-use packs add the published allowances after backend payment verification, for customers and drivers on any plan. Credits are used after included allowances, do not expire or reset and do not change subscriptions. They are Farad service allowances, not Groq tokens, money or trip fares. Refund requests require support review.</p>
           <p class="policy-text"><strong>Privacy and location</strong></p><p class="policy-text">Farad uses account, trip, vehicle, payment-reference and preference records to run the service. Location and microphone access are optional. You can type a pickup instead and review a shared pickup point before using it. Driver location is shared only with trip participants while the driver chooses to share it. Sharing stops when this screen is hidden or closed. Connection or device limits can delay updates. Voice recognition may use your browser’s speech provider; you can keep typing. Firebase and Supabase process service records, and hosted checkout is provided by Flutterwave. These providers may process data outside your country. Using Farad does not mean every payment method or local transport service is available in your location.</p>
           <p class="policy-text"><strong>Maps, payments and your choices</strong></p><p class="policy-text">Optional maps use OpenStreetMap. The free public landmark lookup uses Nominatim with app-wide rate limiting and caching after your confirmation. Do not submit private home addresses, personal details or exact GPS points for that lookup. Exact private pickup lookup needs a suitable separately configured provider. Hosted checkout uses Flutterwave. A browser payment message never grants access: the server must verify it. Farad does not ask you to enter card details into chat. Sounds, spoken replies, browser alerts and VR are optional and depend on your device. Standard text controls remain available.</p>
           <p class="policy-text"><strong>Refunds, safety and support</strong></p><p class="policy-text">Refund requests go through Prae Technologies support review. A request does not issue an automatic refund. Driver payouts and emergency assistance are not connected through this release. For account, privacy, deletion, payment or trip questions, <a href="https://mexty.web.app" target="_blank" rel="noopener noreferrer">contact support through Mexty</a>. Contact local emergency services directly for urgent help.</p>
@@ -1830,7 +1832,7 @@ I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder o
   `;
 }
 function renderUserDashboard(){return promptViews.customerFrame({name:(state.account?.fullName||state.authUser?.displayName||'there').split(' ')[0],chat:renderConversation(),usage:renderUsageSummary(),plans:promptViews.pricing(),review:locationPanel()+renderMarketplace()+renderTripStatus(),map:renderMapPanel(),manual:renderTripWizard(),more:window.env?.FARAD_STAGE_MODE===true?'<p>Extra account tools are disabled in this private test preview.</p>':renderUserPremiumWorkspace(),admin:renderAdminCard(),pendingRoutes:renderPendingInterviewRoutes()});}
-function renderDriverDashboard(){const profile=renderDriverOnboarding().replace(/(<input[^>]*id="driver-image"[^>]*)(>)/,'$1 disabled aria-label="Private uploads are not available yet"$2').replace(/(<input[^>]*id="driver-available"[^>]*)(>)/,'$1 disabled$2');return promptViews.driverFrame({name:(state.account?.fullName||state.authUser?.displayName||'driver').split(' ')[0],chat:promptViews.chat({messages:assistantUI.driverMessages,prompt:assistantUI.driverPrompt,busy:false,driver:true,pending:assistantUI.pendingAction?.driver?assistantUI.pendingAction:null,preferences:readPreferences(),voiceSupported:voiceAvailable(),voiceListening:assistantUI.voiceListening==='driver',missing:assistantUI.onboardingMissing||[]}),jobs:'<section class="support-note"><button type="button" class="text-button" data-trip-notifications>Allow trip notifications</button><p>Optional browser alerts while the app is connected. No background alerts are promised when it is closed.</p></section>'+(locationTools.state.tripId?'<section class="support-note"><p role="status">'+escapeHtml(locationTools.state.message)+'</p><button type="button" class="button secondary" data-location-stop>Stop sharing location</button></section>':'')+renderDriverTrips(),profile,admin:renderAdminCard(),verified:state.account?.status==='verified'&&state.account?.verification?.approved===true,available:state.account?.available===true});}
+function renderDriverDashboard(){const profile=renderDriverOnboarding().replace(/(<input[^>]*id="driver-image"[^>]*)(>)/,'$1 disabled aria-label="Private uploads are not available yet"$2').replace(/(<input[^>]*id="driver-available"[^>]*)(>)/,'$1 disabled$2');return promptViews.driverFrame({name:(state.account?.fullName||state.authUser?.displayName||'driver').split(' ')[0],chat:promptViews.chat({messages:assistantUI.driverMessages,prompt:assistantUI.driverPrompt,busy:false,driver:true,pending:assistantUI.pendingAction?.driver?assistantUI.pendingAction:null,preferences:readPreferences(),voiceSupported:voiceAvailable(),voiceListening:assistantUI.voiceListening==='driver',missing:assistantUI.onboardingMissing||[]}),jobs:'<section class="support-note"><button type="button" class="text-button" data-trip-notifications>Allow trip notifications</button><p>Optional browser alerts while the app is connected. No background alerts are promised when it is closed.</p></section>'+(locationTools.state.tripId?'<section class="support-note"><p role="status">'+escapeHtml(locationTools.state.message)+'</p><button type="button" class="button secondary" data-location-stop>Stop sharing location</button></section>':'')+renderDriverTrips(),profile,extras:renderUsageSummary()+'<details class="extra-tools"><summary>Optional monthly plans</summary>'+promptViews.pricing()+'</details>',admin:renderAdminCard(),verified:state.account?.status==='verified'&&state.account?.verification?.approved===true,available:state.account?.available===true});}
 function renderApp(){
  const focused=document.activeElement,focusId=focused?.id,selection=typeof focused?.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd]:null;const page=landingPage();
  const nav='<a class="skip-link" data-skip-main href="#main-content">Skip to main content</a><header class="topbar"><a class="brand" href="#home"><img src="/logo.png" alt="Farad AI" width="42" height="42"><div><strong>Farad AI</strong><span>Travel and deliveries, made simpler.</span></div></a><button class="menu-button" id="menu-button" type="button" aria-expanded="'+Boolean(state.menuOpen)+'" aria-controls="site-nav">Menu</button><nav id="site-nav" class="'+(state.menuOpen?'open':'')+'" aria-label="Main navigation"><a href="#home">Ask Farad</a><a href="#pricing">Plans</a><a href="#driver-portal" data-portal="driver">For drivers</a><a href="#founder">About</a><a href="#policies">Policies</a>'+(state.authUser?'<button type="button" class="text-button" data-back-chat>My assistant</button>':'<button type="button" class="text-button" data-open-auth>Sign in</button>')+'</nav>'+(window.FaradTheme?.control()||'')+'</header>';
@@ -2029,6 +2031,7 @@ function wireEvents() {
   document.querySelectorAll("[data-subscribe-tier]").forEach(button => {
     button.addEventListener("click", () => handleSubscriptionCheckout(button.dataset.subscribeTier));
   });
+  document.querySelectorAll('[data-credit-pack]').forEach(button=>button.addEventListener('click',()=>handleCreditCheckout(button.dataset.creditPack)));
   document.querySelector("#refresh-trip")?.addEventListener("click", refreshCurrentTrip);
   document.querySelector("#pay-driver-button")?.addEventListener("click", handleTripPayment);
   document.querySelectorAll(".use-interview-route").forEach(button => {
@@ -2178,6 +2181,12 @@ async function refreshCurrentTrip() {
   const trip = await getTripRecord(state.currentTripId);
   state.currentTrip = trip;
   await loadTripsForCurrentUser();
+}
+async function handleCreditCheckout(packId){
+  const pack=state.subscription.creditPacks?.packs?.[packId];
+  if(!state.authUser||!state.subscription.creditPacks?.enabled||!pack){setAlert('info','Extra-use checkout is not available yet. Your existing plan is unchanged.');return;}
+  if(!window.confirm('Buy one Farad extra-use pack for USD '+pack.priceUsd+'? It adds '+pack.credits.aiCommands+' messages, '+pack.credits.driverSearches+' searches and '+pack.credits.dispatches+' trip requests after server verification. No subscription is started or changed.'))return;
+  state.busy.payment=true;render();try{await openCreditCheckout(packId);}catch(error){setAlert('error',error.message);}finally{state.busy.payment=false;render();}
 }
 async function handleSubscriptionCheckout(productTier = PRODUCT_TIER) {
   if(!state.authUser){assistantUI.showAuth=true;assistantUI.showPlans=true;state.roleView='user-login';window.location.hash='home';setAlert('info','Sign in to choose your monthly plan.');return;}
