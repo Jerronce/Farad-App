@@ -45,7 +45,7 @@ async function requestJson(url, options = {}, fetchImpl = fetch) {
       ...options,
       signal: controller.signal
     });
-    if (!r.ok) throw new Fault(502, 'PROVIDER_UNAVAILABLE', 'The provider could not complete this request.');
+    if (!r.ok) { const fault=new Fault(502,'PROVIDER_UNAVAILABLE','The provider could not complete this request.');fault.providerStatus=r.status;throw fault; }
     const text = await r.text();
     if (text.length > 512000) throw new Fault(502, 'PROVIDER_INVALID', 'The provider returned too much data.');
     try {
@@ -146,6 +146,7 @@ function flutterwave({
 function nominatim({
   store,
   quotaStore = null,
+  logger = () => {},
   enabled = false,
   baseUrl = 'https://nominatim.openstreetmap.org',
   clock = Date.now,
@@ -184,12 +185,13 @@ function nominatim({
       url.searchParams.set('format', 'jsonv2');
       url.searchParams.set('addressdetails', '1');
       url.searchParams.set('limit', '1');
-      const rows = await requestJson(url.href, {
+      let rows;try{rows = await requestJson(url.href, {
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'FaradAI/1.0 (https://farad.web.app)'
+          'User-Agent': 'FaradAI/1.0 (https://farad.web.app)',
+          Referer: 'https://farad.web.app/'
         }
-      }, fetchImpl);
+      }, fetchImpl);}catch(error){logger({event:'farad_provider_failure',provider:'nominatim',upstreamStatus:Number.isInteger(error.providerStatus)?error.providerStatus:null,code:error.code||'PROVIDER_UNAVAILABLE'});throw error;}
       const row = gps && rows && !Array.isArray(rows) ? rows : Array.isArray(rows) ? rows[0] : null;
       if (!row) return null;
       // OSM also represents named malls as small retail polygons at rank 24.

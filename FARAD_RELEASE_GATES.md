@@ -1,6 +1,6 @@
 # Farad production release gates
 
-Current 2 December checkpoint: 174 local/emulator tests and five adapter/frontend
+Current 2 December checkpoint: 175 local/emulator tests and five adapter/frontend
 builds pass. The owner-approved Supabase Free TEST function is deployed and
 connected to an isolated Farad fixture namespace. It independently verified real
 USD29/USD39 TEST transactions and rejected unsigned/bad-hash/unknown-reference
@@ -68,3 +68,7 @@ International address support is separate from operational availability. Approva
 For this limited Free release the developer deliberately selected user-triggered public-landmark lookups under https://operations.osmfoundation.org/policies/nominatim/. The customer must explicitly confirm public landmarks; private GPS, obvious private residential/contact input, automatic/background geocoding and autocomplete are blocked or absent. Attribution and a policy link appear in the flow. Cache duration is 24 hours and an app-wide Firestore quota reservation spaces requests by at least 1.1 seconds across the separate staging and production caches. The technical collection farad_public_geocoder_quota contains only the provider reservation time; it is shared infrastructure, not customer or fixture account data. It has no client write permission. Busy/unresolved coverage fails closed. Provider base URL remains swappable server configuration. This is a limited public-landmark path, not unlimited mapping or private-address coverage.
 
 The final city-coverage build passes 174 local/emulator tests and all five build commands. The three selected public landmarks in the US, UK and Kenya resolved precisely in their selected countries using the actual free provider and isolated test caches. Both Supabase adapters have been refreshed. Production remains locked with a configured public-landmark path; current Live webhook routing and the connected frontend still require verification. The dashboard redeploy path can reset its legacy JWT setting: recheck and restore the approved Firebase-auth delegation after redeploy, then verify locked health and protected endpoints.
+
+## Connected browser checkpoint
+
+The owner-authenticated Chrome preview was restored and the real staged workflow passed the three plan-persona boundaries, fixture-driver availability and deployed prompt interpretation. It then stopped at an upstream map-provider failure before quote/booking creation. Do not report this journey as passed or deploy Hosting. Supabase dashboard authentication expired before the new secret-safe provider-status diagnostic could be deployed. The diagnostic adds a truthful app Referer and logs only provider name/status/error code, never query strings, coordinates, upstream bodies or credentials. It passes the full 175-test local/emulator suite and five builds; deploying it and completing the connected journey still require normal owner authentication. Live merchant routing remains unchanged and unverified. No new TEST payment is required.
