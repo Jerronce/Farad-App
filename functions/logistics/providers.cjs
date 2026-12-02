@@ -150,7 +150,7 @@ function nominatim({
       if(/^GPS:/i.test(query)&&(!gps||Math.abs(Number(gps[1]))>90||Math.abs(Number(gps[2]))>180))fail(400,'INVALID_LOCATION','Please choose a valid pickup or type an address.');
       // The public OSM service must not receive private GPS points.
       if(gps&&new URL(baseUrl).hostname==='nominatim.openstreetmap.org')fail(503,'PRIVATE_LOCATION_UNAVAILABLE','Exact pickup lookup is not available yet. Please type a public pickup landmark instead.');
-      const key = digest([query.trim().toLowerCase(), country]);
+      const key = digest(['landmark-v2', query.trim().toLowerCase(), country]);
       const cached = await store.get('farad_geocode_cache', key);
       if (cached?.expiresAt > clock()) return cached.result;
       // The shared Firestore reservation enforces the aggregate public-service rate across instances.
@@ -179,12 +179,20 @@ function nominatim({
       }, fetchImpl);
       const row = gps && rows && !Array.isArray(rows) ? rows : Array.isArray(rows) ? rows[0] : null;
       if (!row) return null;
+      // OSM also represents named malls as small retail polygons at rank 24.
+      // Bound that exception so a broad retail district is not an exact pickup.
+      const box = Array.isArray(row.boundingbox) ? row.boundingbox.map(Number) : [];
+      const namedRetailLandmark = row.category === 'landuse' && row.type === 'retail' &&
+        Number(row.place_rank) >= 24 && typeof row.name === 'string' && row.name.trim() &&
+        box.length === 4 && box.every(Number.isFinite) &&
+        box[1] > box[0] && box[1] - box[0] <= 0.01 &&
+        box[3] > box[2] && box[3] - box[2] <= 0.01;
       const result = {
         lat: gps?Number(gps[1]):Number(row.lat),
         lon: gps?Number(gps[2]):Number(row.lon),
         label: (gps?"Shared pickup point near ":"")+clean(row.display_name, 360),
         country: String(row.address?.country_code || '').toUpperCase(),
-        precise: Number(row.place_rank) >= 26 || ['house', 'building', 'road', 'amenity', 'office', 'shop', 'industrial'].includes(row.addresstype),
+        precise: Number(row.place_rank) >= 26 || ['house', 'building', 'road', 'amenity', 'office', 'shop', 'industrial'].includes(row.addresstype) || Boolean(namedRetailLandmark),
         attribution: '© OpenStreetMap contributors'
       };
       await store.run(tx => tx.set('farad_geocode_cache', key, {

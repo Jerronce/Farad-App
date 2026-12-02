@@ -3,7 +3,7 @@
 The actual app and prebuilt Node API are deployed to an isolated Netlify Free project. The default private-project Netlify login is retained. It is not the production Farad website. Existing Farad Hosting and its rollback remain unchanged.
 
 Staging project: https://farad-staging-21725079.netlify.app
-Source base: 8937bd31a34fd0ac4c0c3c55334e9da6ff755f82, release PR #1.
+Release PR: https://github.com/Jerronce/Farad-App/pull/1. Staging infrastructure source was published in commit 8c1acb0; its landmark-validation follow-up is part of this PR.
 
 ## Boundaries
 
@@ -30,11 +30,13 @@ After the owner completes normal Netlify and Google/Farad sign-in, the staging-o
 
 This is real hosted-runtime testing with clearly identified synthetic actors. It is not a real driver onboarding, ride, customer notification or payment test. It cannot satisfy Flutterwave TEST verification, merchant webhook compatibility, real customer entitlement reconciliation or production readiness by itself. Hardware voice/VR and production Google/inbox checks remain distinct.
 
+The owner completed normal Google sign-in on the private hosted preview. The deployed non-payment check passed for all three plan fixtures, prompt interpretation, public landmark estimates, explicit request approval, assigned test-driver acceptance, receipt, simulated tracking and journey completion. Payment routes failed closed. The initial run exposed a valid-landmark rejection: Nominatim represents both malls as compact named retail polygons at rank 24. The follow-up accepts that bounded type, rejects broad/unnamed areas and versions the geocoding cache. Its reviewed Lambda artifact is already deployed to staging as 6b0ef03d3904718de1a84102. These are functional checks, not hosting benchmarks or proof of real driver/payment operations.
+
 ## Source checks
 
-137 local tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Firebase integrations and 39 additional contracts including staging isolation. The production frontend, Worker, Netlify and staging Lambda builds pass. Existing production-mode Chrome regression checks pass.
+138 local tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Firebase integrations and 40 additional contracts including staging isolation and the landmark regression. The relevant 74-test subset and all builds passed after the landmark fix. Earlier successful tests are preserved rather than rerun without cause. The production frontend, Worker, Netlify and staging Lambda builds pass. Existing production-mode Chrome regression checks pass.
 
-The new GitHub workflow uses a standard public-repository Linux runner, read-only permissions, no secrets and no deployment steps. It runs 91 credential-free contracts and the builds. Those checks do not replace the real emulator, provider or release gates. The retired Flutter publishers remain disabled.
+The new GitHub workflow uses a standard public-repository Linux runner, read-only permissions, no secrets and no deployment steps. Its staging-infrastructure run succeeded; the landmark follow-up runs 92 credential-free contracts and the builds. Those checks do not replace the real emulator, provider or release gates. The retired Flutter publishers remain disabled.
 
 ## Payment eligibility
 
