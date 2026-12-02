@@ -5,6 +5,7 @@ const {
   createHash
 } = require('node:crypto');
 const PLANS = require('./plans.json');
+const {codes:COUNTRIES,country,promptCountry}=require('./countries.cjs');
 const {createUsage}=require('./usage.cjs');
 class Fault extends Error {
   constructor(status, code, message) {
@@ -33,10 +34,6 @@ function money(value) {
   if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 100000000) fail(400, 'INVALID_AMOUNT', 'Amount is outside supported limits.');
   return cents;
 }
-function country(value) {
-  const c = clean(value).toLowerCase();
-  return ['ng', 'nigeria'].includes(c) ? 'NG' : c.toUpperCase();
-}
 function localDate(now, zone = 'Africa/Lagos') {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: zone,
@@ -62,6 +59,7 @@ function normalizeIntent(v = {}) {
   if (!v || typeof v !== "object" || Array.isArray(v)) fail(400, "INVALID_INTENT", "Expected proposed trip details.");
   return {
     country: country(v.country),
+    timeZone: clean(v.timeZone, 80) || (country(v.country)==='NG'?'Africa/Lagos':'UTC'),
     pickup: clean(v.pickup),
     destination: clean(v.destination),
     departureDate: clean(v.departureDate, 10),
@@ -86,12 +84,16 @@ function extractIntent(message, previous = {}, now = Date.now(), answerTo = '') 
   const p = message.trim(),
     s = p.toLowerCase(),
     d = normalizeIntent(previous);
+  const zone=p.match(/\btime\s*zone\s*[:=]?\s*([A-Za-z_]+(?:\/[A-Za-z_+-]+){1,2}|UTC)\b/i);
+  if(zone)d.timeZone=zone[1];
   const route = p.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?=\s+(?:tomorrow|today|on\s+\d|next\s+|this\s+|at\s+\d|in the\s+|with\s+|carrying\s+)|[.!?;]|$)/i);
   if (route) {
     d.pickup = clean(route[1]);
     d.destination = clean(route[2]);
   }
-  if (/\bnigeria\b|\blagos\b.*\babuja\b|\babuja\b.*\blagos\b/i.test(p)) d.country = 'NG';
+  const proposedCountry=promptCountry(p);
+  if(proposedCountry)d.country=proposedCountry;
+  else if(/\blagos\b.*\babuja\b|\babuja\b.*\blagos\b/i.test(p))d.country='NG';
   const vehicle = s.match(/\b(truck|suv|car)\b/);
   if (vehicle) d.vehicleType = vehicle[1];
   const weight = s.match(/(\d+(?:\.\d+)?)\s*(kg|kilograms?|tonnes?|tons?)\b/);
@@ -102,7 +104,7 @@ function extractIntent(message, previous = {}, now = Date.now(), answerTo = '') 
   if (arrival) d.arrivalDeadline = arrival[1];
   const date = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if (date) d.departureDate = date[1];
-  const day = localDate(now);
+  let day;try{day=localDate(now,d.timeZone);}catch{fail(400,'INVALID_TIME_ZONE','Choose a valid time zone for the pickup time.');}
   if (/\btomorrow\b/.test(s)) d.departureDate = addDay(day, 1);else if (/\btoday\b/.test(s)) d.departureDate = day;
   const window = s.match(/\b(morning|afternoon|evening|night|\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/);
   if (window) d.departureWindow = window[1];
@@ -121,12 +123,13 @@ function extractIntent(message, previous = {}, now = Date.now(), answerTo = '') 
     notice: 'Proposed details only. No booking or payment has been made.'
   };
 }
-function validateIntent(raw, now, countries) {
+function validateIntent(raw, now, countries = COUNTRIES) {
   const d = normalizeIntent(raw);
   if (missing(d).length) fail(400, 'MISSING_DETAILS', 'Complete the essential trip details first.');
-  if (!countries.includes(d.country)) fail(422, 'UNSUPPORTED_COUNTRY', 'Service is not enabled for this country.');
+  if (!COUNTRIES.includes(d.country)||!countries.includes(d.country)) fail(422, 'UNSUPPORTED_COUNTRY', 'Choose a recognized country. Trip availability depends on approved local drivers and local requirements.');
+  let today;try{today=localDate(now,d.timeZone);}catch{fail(400,'INVALID_TIME_ZONE','Choose a valid time zone for the pickup time.');}
   if (!['car', 'suv', 'truck'].includes(d.vehicleType)) fail(400, 'INVALID_VEHICLE', 'Choose car, SUV, or truck.');
-  if (!/^20\d{2}-\d{2}-\d{2}$/.test(d.departureDate) || !Number.isFinite(Date.parse(d.departureDate + 'T12:00:00Z')) || new Date(d.departureDate + 'T12:00:00Z').toISOString().slice(0, 10) !== d.departureDate || d.departureDate < localDate(now) || d.departureDate > addDay(localDate(now), 180)) fail(400, 'INVALID_DATE', 'Choose a valid date within the next 180 days.');
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(d.departureDate) || !Number.isFinite(Date.parse(d.departureDate + 'T12:00:00Z')) || new Date(d.departureDate + 'T12:00:00Z').toISOString().slice(0, 10) !== d.departureDate || d.departureDate < today || d.departureDate > addDay(today, 180)) fail(400, 'INVALID_DATE', 'Choose a valid date within the next 180 days.');
   if (!/^(morning|afternoon|evening|night|(?:0?[1-9]|1[0-2])(?::[0-5]\d)?\s*(?:am|pm)|(?:[01]\d|2[0-3]):[0-5]\d)$/i.test(d.departureWindow)) fail(400, 'INVALID_TIME', 'Choose morning, afternoon, evening, night or a valid pickup time.');
   if (d.cargoKg !== null && (!Number.isFinite(d.cargoKg) || d.cargoKg <= 0 || d.cargoKg > 100000)) fail(400, 'INVALID_CARGO', 'Provide a valid cargo weight.');
   if (d.extraStop) fail(422, 'MULTISTOP_UNAVAILABLE', 'Multi-stop dispatch is not supported yet. Request a single pickup and destination.');
@@ -151,7 +154,7 @@ function createService({
   payments,
   clock = Date.now,
   newId = randomUUID,
-  countries = ['NG'],
+  countries = COUNTRIES,
   ecosystemProvisioner = null
 }) {
   const now = () => clock();

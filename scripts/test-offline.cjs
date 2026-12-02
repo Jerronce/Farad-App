@@ -12,7 +12,7 @@ const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST || '';
 if (useEmulator && !/^(127\.0\.0\.1|localhost):\d{2,5}$/.test(emulatorHost)) throw Error('--with-emulator requires a localhost FIRESTORE_EMULATOR_HOST');
 const root = path.resolve(__dirname, '..');
 const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'farad-offline-'));
-const files = ['functions/index.js', 'functions/logistics/core.cjs', 'functions/logistics/usage.cjs', 'functions/logistics/providers.cjs', 'functions/logistics/http.cjs', 'functions/logistics/plans.json', 'tests/firestore.rules.test.cjs', 'firestore.rules', 'tests/logistics.test.cjs'];
+const files = ['functions/index.js', 'functions/logistics/core.cjs', 'functions/logistics/usage.cjs', 'functions/logistics/providers.cjs', 'functions/logistics/http.cjs', 'functions/logistics/plans.json', 'functions/logistics/countries.json', 'functions/logistics/countries.cjs', 'tests/firestore.rules.test.cjs', 'firestore.rules', 'tests/logistics.test.cjs'];
 const hashes = [];
 for (const file of files) {
   const source = fs.readFileSync(path.join(root, file));

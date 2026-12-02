@@ -1,6 +1,6 @@
 # Farad production release gates
 
-Current 2 December checkpoint: 161 local/emulator tests and five adapter/frontend
+Current 2 December checkpoint: 166 local/emulator tests and five adapter/frontend
 builds pass. The owner-approved Supabase Free TEST function is deployed and
 connected to an isolated Farad fixture namespace. It independently verified real
 USD29/USD39 TEST transactions and rejected unsigned/bad-hash/unknown-reference
@@ -51,3 +51,11 @@ subscription. Plain conversation and both themes are available to customer and
 driver flows without introducing a paid model dependency.
 
 Exact private GPS lookup requires a suitable configured geocoder. Public Nominatim is disabled by default, rate limited across all instances and must never receive private GPS points. Its policy is https://operations.osmfoundation.org/policies/nominatim/ (no personal/confidential material, no autocomplete, limited aggregate capacity). Use a provider permitted for this workload; no tracking reverse-geocoding loop is implemented.
+
+## Global coverage and approved production preparation — 2 December 2026
+
+The owner approved the separate production function and private upload of the existing Farad/PraeHire Firebase credentials and Live Flutterwave key. The deployed function is locked; health returns production-locked and protected operations return 503. All activation flags remain false. The TEST function and customer databases are unchanged.
+
+The country configuration now accepts recognized ISO country/territory codes and English country names. Requests still require precise pickup/destination matches in the same country and approved, opted-in local drivers. Global account/request capability is not evidence of an operating fleet, payment-method availability or local licensing in every country. Cross-border journeys remain unsupported. Pickup time zones are selected explicitly and shown before customer approval. Historical Nigerian media references are retained.
+
+The current merchant Live receiver is not yet verified. Browser automation stopped because Chrome’s current URL could not be verified. Do not assume the receiver is empty, overwrite PraeHire settings or unlock production. Authenticated connected frontend checks and a permitted production geocoder remain release gates.
