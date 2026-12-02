@@ -6,6 +6,7 @@ const {
 } = require('node:crypto');
 const PLANS = require('./plans.json');
 const {codes:COUNTRIES,country,promptCountry}=require('./countries.cjs');
+const {normalizeAreas,coversRoute}=require('./coverage.cjs');
 const {createUsage}=require('./usage.cjs');
 class Fault extends Error {
   constructor(status, code, message) {
@@ -60,6 +61,7 @@ function normalizeIntent(v = {}) {
   return {
     country: country(v.country),
     timeZone: clean(v.timeZone, 80) || (country(v.country)==='NG'?'Africa/Lagos':'UTC'),
+    publicLandmarksConfirmed: v.publicLandmarksConfirmed===true,
     pickup: clean(v.pickup),
     destination: clean(v.destination),
     departureDate: clean(v.departureDate, 10),
@@ -142,8 +144,8 @@ function kmBetween(a, b) {
   const n = Math.sin(dlat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dlon / 2) ** 2;
   return Math.max(1, Math.round(6371 * 2 * Math.atan2(Math.sqrt(n), Math.sqrt(1 - n)) * 10) / 10);
 }
-function activeDriver(d, intent, now) {
-  return d && d.status === 'verified' && d.verification?.approved === true && d.verification?.method === 'human-review-v1' && d.available === true && d.pricing?.currency === 'USD' && Number.isFinite(d.pricing?.baseFeeUsd) && d.pricing.baseFeeUsd > 0 && Number.isFinite(d.pricing?.perKmUsd) && d.pricing.perKmUsd > 0 && !d.activeTripId && (!d.hold || d.hold.until <= now) && country(d.contact?.country) === intent.country && clean(d.vehicle?.type).toLowerCase() === intent.vehicleType && (intent.vehicleType !== 'truck' || Number(d.verifiedCapacityKg) >= intent.cargoKg);
+function activeDriver(d, intent, now, route) {
+  return d && coversRoute(d,route,intent.country) && d.status === 'verified' && d.verification?.approved === true && d.verification?.method === 'human-review-v1' && d.available === true && d.pricing?.currency === 'USD' && Number.isFinite(d.pricing?.baseFeeUsd) && d.pricing.baseFeeUsd > 0 && Number.isFinite(d.pricing?.perKmUsd) && d.pricing.perKmUsd > 0 && !d.activeTripId && (!d.hold || d.hold.until <= now) && country(d.contact?.country) === intent.country && clean(d.vehicle?.type).toLowerCase() === intent.vehicleType && (intent.vehicleType !== 'truck' || Number(d.verifiedCapacityKg) >= intent.cargoKg);
 }
 function accessible(actor, t) {
   return actor.admin === true || t.riderUid === actor.uid || t.driverUid === actor.uid;
@@ -181,6 +183,7 @@ function createService({
   async function quotes(actor, input) {
     actorOf(actor);
     const intent = validateIntent(input, now(), countries);
+    if(geocoder.requiresPublicLandmarks&&intent.publicLandmarksConfirmed!==true)fail(400,'PUBLIC_LANDMARK_REQUIRED','Confirm that both places are public landmarks before looking them up. Private home addresses and exact GPS lookup are not available with this map provider.');
     await usage.inspect(actor, "driverSearches");
     const pickup = await geocoder.resolve(intent.pickup, intent.country);
     const destination = await geocoder.resolve(intent.destination, intent.country);
@@ -191,7 +194,7 @@ function createService({
     const searchUsage=await usage.consume(actor, "driverSearches");
     const km = kmBetween(pickup, destination);
     const drivers = await store.query('drivers', 'status', 'verified', 50);
-    const available = drivers.filter(d => activeDriver(d, intent, now())).slice(0, 10);
+    const available = drivers.filter(d => activeDriver(d, intent, now(), {pickup,destination})).slice(0, 10);
     const result = [];
     for (const d of available) {
       const base = money(d.pricing?.baseFeeUsd),
@@ -269,7 +272,7 @@ function createService({
       validateIntent(q.intent, now(), countries);
       const dispatchBudget=await usage.inspect(actor, "dispatches", tx);
       const driver = await tx.get('drivers', q.driverId);
-      if (!activeDriver(driver, q.intent, now()) || (driver.pricingVersion || '') !== q.pricingVersion) fail(409, 'DRIVER_UNAVAILABLE', 'Driver availability or pricing changed. Request a fresh estimate.');
+      if (!activeDriver(driver, q.intent, now(), q.route) || (driver.pricingVersion || '') !== q.pricingVersion) fail(409, 'DRIVER_UNAVAILABLE', 'Driver availability or pricing changed. Request a fresh estimate.');
       const riderProfile = await tx.get('users', actor.uid);
       if (!clean(riderProfile?.phone, 40)) fail(400, 'PROFILE_PHONE_REQUIRED', 'Add a contact phone to your own profile before requesting a driver.');
       const bookingId = newId(),
@@ -341,7 +344,7 @@ function createService({
       if (t.status === 'awaiting_driver_response' && t.acceptUntil <= now()) {
         target = 'expired';
       } else if (action === 'accept') {
-        if (!driver || d?.status !== 'verified' || d.verification?.approved !== true || d.verification?.method !== 'human-review-v1') fail(403, 'DRIVER_REQUIRED', 'Only the assigned verified driver can confirm.');
+        if (!driver || d?.status !== 'verified' || d.verification?.approved !== true || d.verification?.method !== 'human-review-v1' || !coversRoute(d,t.route,t.country)) fail(403, 'DRIVER_REQUIRED', 'Only the assigned verified driver can confirm.');
         if (t.status === 'confirmed') return t;
         if (t.status !== 'awaiting_driver_response' || d.hold?.bookingId !== bookingId || d.activeTripId) fail(409, 'INVALID_TRANSITION', 'This booking cannot be accepted.');
         target = 'confirmed';
@@ -469,6 +472,7 @@ function createService({
         uid: actor.uid,
         role: 'driver',
         fullName: clean(p.fullName, 100),
+        serviceCitiesRequested: clean(p.serviceCities, 300),
         phone: clean(p.phone, 40),
         contact: {
           phone: clean(p.phone, 40),
@@ -510,6 +514,8 @@ function createService({
       const d = await tx.get('drivers', p.driverId);
       if (!d) fail(404, 'DRIVER_NOT_FOUND', 'Driver not found.');
       if (d.activeTripId || d.hold?.until > now()) fail(409, 'DRIVER_BUSY', 'Resolve active bookings before changing verification.');
+      const serviceAreas=p.approved?normalizeAreas(p.serviceAreas,d.contact?.country):[];
+      if(p.approved&&!serviceAreas)fail(400,'INVALID_SERVICE_AREA','Approve at least one valid local service city and its coverage radius.');
       const next = {
         ...d,
         status: p.approved ? 'verified' : 'rejected',
@@ -521,7 +527,8 @@ function createService({
           method: 'human-review-v1',
           reviewedBy: actor.uid,
           reviewedAt: now(),
-          evidenceReference: clean(p.evidenceReference, 160)
+          evidenceReference: clean(p.evidenceReference, 160),
+          serviceAreas
         }
       };
       tx.set('drivers', p.driverId, next);
@@ -537,6 +544,7 @@ function createService({
     return store.run(async tx => {
       const d = await tx.get('drivers', actor.uid);
       if (!d || d.status !== 'verified' || d.verification?.approved !== true) fail(403, 'DRIVER_REQUIRED', 'Human verification is required before receiving bookings.');
+      if(available&&!normalizeAreas(d.verification?.serviceAreas,d.contact?.country))fail(403,'SERVICE_AREA_REVIEW_REQUIRED','Your service cities need an authorized review before you receive new requests.');
       tx.set('drivers', actor.uid, {
         ...d,
         available,

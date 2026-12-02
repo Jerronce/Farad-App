@@ -1,6 +1,6 @@
 # Farad production release gates
 
-Current 2 December checkpoint: 166 local/emulator tests and five adapter/frontend
+Current 2 December checkpoint: 174 local/emulator tests and five adapter/frontend
 builds pass. The owner-approved Supabase Free TEST function is deployed and
 connected to an isolated Farad fixture namespace. It independently verified real
 USD29/USD39 TEST transactions and rejected unsigned/bad-hash/unknown-reference
@@ -59,3 +59,12 @@ The owner approved the separate production function and private upload of the ex
 The country configuration now accepts recognized ISO country/territory codes and English country names. Requests still require precise pickup/destination matches in the same country and approved, opted-in local drivers. Global account/request capability is not evidence of an operating fleet, payment-method availability or local licensing in every country. Cross-border journeys remain unsupported. Pickup time zones are selected explicitly and shown before customer approval. Historical Nigerian media references are retained.
 
 The current merchant Live receiver is not yet verified. Browser automation stopped because Chrome’s current URL could not be verified. Do not assume the receiver is empty, overwrite PraeHire settings or unlock production. Authenticated connected frontend checks and a permitted production geocoder remain release gates.
+
+
+## Verified city coverage and free landmark path — 2 December 2026
+
+International address support is separate from operational availability. Approval now requires verified city service areas stored by the administrator as country, public city centre and radius (1–100 km, up to 20 areas). Driver-declared city names cannot grant service. Both endpoints must be covered by that driver’s approved areas. Coverage is rechecked at quote creation, booking and assigned-driver acceptance. No existing customer/driver/subscription record is migrated or reset; older drivers without area approval need review before new work. Ongoing confirmed journey updates remain available. No external logistics partner is configured.
+
+For this limited Free release the developer deliberately selected user-triggered public-landmark lookups under https://operations.osmfoundation.org/policies/nominatim/. The customer must explicitly confirm public landmarks; private GPS, obvious private residential/contact input, automatic/background geocoding and autocomplete are blocked or absent. Attribution and a policy link appear in the flow. Cache duration is 24 hours and an app-wide Firestore quota reservation spaces requests by at least 1.1 seconds across the separate staging and production caches. The technical collection farad_public_geocoder_quota contains only the provider reservation time; it is shared infrastructure, not customer or fixture account data. It has no client write permission. Busy/unresolved coverage fails closed. Provider base URL remains swappable server configuration. This is a limited public-landmark path, not unlimited mapping or private-address coverage.
+
+The final city-coverage build passes 174 local/emulator tests and all five build commands. The three selected public landmarks in the US, UK and Kenya resolved precisely in their selected countries using the actual free provider and isolated test caches. Both Supabase adapters have been refreshed. Production remains locked with a configured public-landmark path; current Live webhook routing and the connected frontend still require verification. The dashboard redeploy path can reset its legacy JWT setting: recheck and restore the approved Firebase-auth delegation after redeploy, then verify locked health and protected endpoints.

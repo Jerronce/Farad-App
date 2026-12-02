@@ -95,7 +95,7 @@ if (!host) {
     const actor=token('new-driver');
     denied(await put('drivers/new-driver',actor,{uid:'new-driver',role:'driver',status:'approved',verification:{approved:true}}));
     allowed(await put('drivers/new-driver',actor,{uid:'new-driver',role:'driver',fullName:'Test Driver',status:'pending_profile',verification:{approved:false}}));
-    for(const change of [{verification:{approved:true,method:'human-review-v1'}},{available:true},{pricing:{baseFeeUsd:1}}]) denied(await patch('drivers/new-driver',actor,change));
+    for(const change of [{verification:{approved:true,method:'human-review-v1'}},{available:true},{verification:{approved:true,method:'human-review-v1',serviceAreas:[{country:'NG',city:'Forged city',lat:6.5,lon:3.3,radiusKm:100}]}},{pricing:{baseFeeUsd:1}}]) denied(await patch('drivers/new-driver',actor,change));
     allowed(await patch('drivers/new-driver',actor,{phone:'+234000000000'}));
     denied(await get('drivers/driver-a',stranger));
   });

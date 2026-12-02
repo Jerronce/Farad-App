@@ -14,9 +14,9 @@ function settings(env){
 async function account(store,actor,role){
  const driver=actor.uid.endsWith('__driver');if((role==='driver')!==driver)throw new Fault(400,'INVALID_TEST_PERSONA','Select the matching staging portal.');
  const table=driver?'drivers':'users';
- const existing=await store.get(table,actor.uid);if(existing){if(existing.fixtureOnly!==true)throw new Fault(503,'STAGING_DATA_REVIEW','The test record needs review.');return existing;}
+ const existing=await store.get(table,actor.uid);if(existing){if(existing.fixtureOnly!==true)throw new Fault(503,'STAGING_DATA_REVIEW','The test record needs review.');if(driver&&!existing.verification?.serviceAreas){await store.run(async tx=>{const saved=await tx.get(table,actor.uid);if(saved?.fixtureOnly!==true)throw new Fault(503,'STAGING_DATA_REVIEW','The test record needs review.');tx.set(table,actor.uid,{...saved,verification:{...saved.verification,serviceAreas:[{country:'NG',city:'Lagos sandbox only',lat:6.6,lon:3.35,radiusKm:30}]}});});return store.get(table,actor.uid);}return existing;}
  const record={uid:actor.uid,role:driver?'driver':'user',fullName:driver?'SANDBOX Driver':'SANDBOX Customer',email:actor.email,emailLower:actor.email.toLowerCase(),phone:'00000000000',fixtureOnly:true,subscription_status:'inactive',createdAt:Date.now()};
- if(driver)Object.assign(record,{status:'verified',available:false,verification:{state:'verified',approved:true,method:'human-review-v1',fixtureOnly:true},contact:{country:'NG',phone:'00000000000'},vehicle:{type:'car',brandModel:'SANDBOX TEST CAR'},pricing:{currency:'USD',baseFeeUsd:1,perKmUsd:.1},pricingVersion:'payment-staging-fixture-v1'});
+ if(driver)Object.assign(record,{status:'verified',available:false,verification:{state:'verified',approved:true,method:'human-review-v1',serviceAreas:[{country:'NG',city:'Lagos sandbox only',lat:6.6,lon:3.35,radiusKm:30}],fixtureOnly:true},contact:{country:'NG',phone:'00000000000'},vehicle:{type:'car',brandModel:'SANDBOX TEST CAR'},pricing:{currency:'USD',baseFeeUsd:1,perKmUsd:.1},pricingVersion:'payment-staging-fixture-v1'});
  await store.run(async tx=>{if(!await tx.get(table,actor.uid))tx.set(table,actor.uid,record);});
  return store.get(table,actor.uid);
 }

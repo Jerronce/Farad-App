@@ -16,6 +16,7 @@ export async function saveDriverOnboarding(uid, payload) {
     phone: payload.phone,
     country: payload.country,
     countryCode: payload.countryCode,
+    serviceCities: payload.serviceCities,
     vehicleType: payload.vehicleType,
     brandModel: payload.brandModel,
     modelYear: Number(payload.modelYear),

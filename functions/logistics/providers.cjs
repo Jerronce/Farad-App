@@ -145,28 +145,33 @@ function flutterwave({
 }
 function nominatim({
   store,
+  quotaStore = null,
   enabled = false,
   baseUrl = 'https://nominatim.openstreetmap.org',
   clock = Date.now,
   fetchImpl = fetch,
   wait = ms => new Promise(r => setTimeout(r, ms))
 }) {
+  const publicService=new URL(baseUrl).hostname==='nominatim.openstreetmap.org';
+  const limiter=quotaStore||store,limitCollection=quotaStore?'farad_public_geocoder_quota':'farad_provider_limits';
   return {
+    requiresPublicLandmarks:publicService,
     async resolve(query, country) {
       if (!enabled) fail(503, 'GEOCODING_UNCONFIGURED', 'Location resolution is disabled until the service and usage policy are configured.');
       const gps=String(query).match(/^GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/i);
       if(/^GPS:/i.test(query)&&(!gps||Math.abs(Number(gps[1]))>90||Math.abs(Number(gps[2]))>180))fail(400,'INVALID_LOCATION','Please choose a valid pickup or type an address.');
       // The public OSM service must not receive private GPS points.
       if(gps&&new URL(baseUrl).hostname==='nominatim.openstreetmap.org')fail(503,'PRIVATE_LOCATION_UNAVAILABLE','Exact pickup lookup is not available yet. Please type a public pickup landmark instead.');
+      if(publicService&&(/^\s*\d+\s/.test(query)||/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(query)||/\+?\d[\d ()-]{7,}\d/.test(query)||/\b(?:my|our|his|her)\s+(?:home|house|flat|apartment)\b/i.test(query)))fail(400,'PUBLIC_LANDMARK_REQUIRED','Use a public landmark such as a station, market or mall. Do not include a private home address, phone number or personal details.');
       const key = digest(['landmark-v2', query.trim().toLowerCase(), country]);
       const cached = await store.get('farad_geocode_cache', key);
       if (cached?.expiresAt > clock()) return cached.result;
       // The shared Firestore reservation enforces the aggregate public-service rate across instances.
-      const scheduled = await store.run(async tx => {
-        const lock = await tx.get('farad_provider_limits', 'nominatim');
+      const scheduled = await limiter.run(async tx => {
+        const lock = await tx.get(limitCollection, 'nominatim');
         const at = Math.max(clock(), lock?.nextAt || 0);
         if (at - clock() > 4000) fail(503, 'GEOCODING_BUSY', 'Location lookup is busy. Try again shortly.');
-        tx.set('farad_provider_limits', 'nominatim', {
+        tx.set(limitCollection, 'nominatim', {
           nextAt: at + 1100
         });
         return at;
