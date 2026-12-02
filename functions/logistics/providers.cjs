@@ -134,7 +134,12 @@ function flutterwave({
         }
       }
       if (result.status !== 'success' || !result.data) fail(502, 'PAYMENT_UNVERIFIED', 'Payment could not be verified.');
-      const data=result.data;return {id:data.id,status:data.status,tx_ref:data.tx_ref,currency:data.currency,amount:data.amount,customer:{email:data.customer?.email||''}};
+      const data=result.data;
+      // Only the authenticated verification GET supplies this binding. Never
+      // forward card/token fields or accept intent metadata from the callback.
+      const hasIntent = data.meta && typeof data.meta === 'object' && !Array.isArray(data.meta) && Object.hasOwn(data.meta, 'faradIntent');
+      const intentId = hasIntent && typeof data.meta.faradIntent === 'string' && /^[a-f0-9]{64}$/.test(data.meta.faradIntent) ? data.meta.faradIntent : null;
+      return {id:data.id,status:data.status,tx_ref:data.tx_ref,currency:data.currency,amount:data.amount,customer:{email:data.customer?.email||''},...(hasIntent?{intentId,intentBindingInvalid:!intentId}:{})};
     }
   };
 }

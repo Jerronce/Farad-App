@@ -673,7 +673,13 @@ function createService({
     const initial = ref && (await store.get('farad_payment_intents', ref.intentId));
     if (!initial || !webhook && initial.ownerUid !== actor.uid) fail(404, 'PAYMENT_NOT_FOUND', 'Payment reference not found.');
     const verified = await payments.verify(String(transactionId));
-    if (verified.status !== 'successful' || verified.tx_ref !== initial.reference || String(verified.id) !== String(transactionId) || verified.currency !== initial.currency || money(verified.amount) !== initial.amountCents || clean(verified.customer?.email, 254).toLowerCase() !== initial.customerEmail) fail(409, 'PAYMENT_MISMATCH', 'The payment does not match the approved checkout.');
+    const sameCustomer = clean(verified.customer?.email, 254).toLowerCase() === initial.customerEmail;
+    const boundIntent = /^[a-f0-9]{64}$/.test(initial.id || '') && verified.intentId === initial.id;
+    // Hosted checkout allows a payer to edit their contact email. Access still
+    // belongs to the original authenticated intent owner. A changed email needs
+    // the exact server-created intent binding returned by the provider GET.
+    const conflictingBinding = verified.intentBindingInvalid === true || verified.intentId != null && !boundIntent;
+    if (verified.status !== 'successful' || verified.tx_ref !== initial.reference || String(verified.id) !== String(transactionId) || verified.currency !== initial.currency || money(verified.amount) !== initial.amountCents || conflictingBinding || !sameCustomer && !boundIntent) fail(409, 'PAYMENT_MISMATCH', 'The payment does not match the approved checkout.');
     let ecosystemActivation=null;
     if (initial.kind==='subscription' && initial.planId==='ecosystem_pass') {
       if (!ecosystemProvisioner) fail(503,'ACTIVATION_PENDING','Your payment requires server-side ecosystem activation. No new charge was created.');

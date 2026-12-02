@@ -1,0 +1,4 @@
+# Farad validates Firebase JWT signatures/revocation itself. Payment webhooks
+# separately validate the merchant hash and independently verify transactions.
+[functions.farad]
+verify_jwt = false

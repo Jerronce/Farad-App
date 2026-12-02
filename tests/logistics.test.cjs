@@ -529,6 +529,40 @@ test('payment proof is owner-bound, idempotent and cannot be reused', async () =
   await proof(f, other);
   await rejects(f.service.verifyPayment(USER, other.reference, '123'), 'TRANSACTION_REUSED');
 });
+
+test('changed hosted-checkout contact email requires the verified server intent and keeps the original account owner', async () => {
+  const f = fixture(), p = await checkout(f);
+  const intent = [...f.store.rows.values()].find(row => row.reference === p.reference && row.amountCents);
+  await proof(f, p, {customer:{email:OTHER.email},intentId:intent.id});
+  await rejects(f.service.verifyPayment(OTHER,p.reference,'123'),'PAYMENT_NOT_FOUND');
+  await f.service.verifyPayment(USER,p.reference,'123');
+  assert.equal((await f.store.get('farad_payment_transactions','123')).ownerUid,USER.uid);
+  assert.equal((await f.store.get('farad_payment_intents',intent.id)).customerEmail,USER.email);
+  const before=JSON.stringify([...f.store.rows]);
+  assert.equal((await f.service.verifyPayment(USER,p.reference,'123')).replayed,true);
+  assert.equal(JSON.stringify([...f.store.rows]),before);
+});
+
+for (const binding of [null,'a'.repeat(64),'invalid']) test('changed contact email cannot use missing or mismatched provider binding '+String(binding),async()=>{
+  const f=fixture(),p=await checkout(f);await proof(f,p,{customer:{email:OTHER.email},intentId:binding});
+  const before=JSON.stringify([...f.store.rows]);
+  await rejects(f.service.verifyPayment(USER,p.reference,'123'),'PAYMENT_MISMATCH');
+  assert.equal(JSON.stringify([...f.store.rows]),before);
+});
+
+test('matching email cannot conceal conflicting or malformed provider intent metadata',async()=>{
+  for(const patch of [{intentId:'b'.repeat(64)},{intentBindingInvalid:true}]){
+    const f=fixture(),p=await checkout(f);await proof(f,p,patch);const before=JSON.stringify([...f.store.rows]);
+    await rejects(f.service.verifyPayment(USER,p.reference,'123'),'PAYMENT_MISMATCH');assert.equal(JSON.stringify([...f.store.rows]),before);
+  }
+});
+
+test('Flutterwave verification returns only safe allowlisted fields and validates intent metadata',async()=>{
+  for(const value of ['c'.repeat(64),'invalid',{},null]){
+    const adapter=flutterwave({secret:()=> 'fixture-only',fetchImpl:async()=>new Response(JSON.stringify({status:'success',data:{id:123,status:'successful',tx_ref:'fixture',currency:'USD',amount:29,customer:{email:USER.email},meta:{faradIntent:value,unrelated:'ignored'},card:{token:'never-return-this'}}}))});
+    const result=await adapter.verify('123');assert.equal(result.intentId,typeof value==='string'&&value.length===64?value:null);assert.equal(result.intentBindingInvalid,value!== 'c'.repeat(64));assert.equal(JSON.stringify(result).includes('never-return-this'),false);assert.equal(Object.hasOwn(result,'meta'),false);
+  }
+});
 test('trip cannot be paid before actual driver confirmation and completion', async () => {
   const f = fixture(),
     t = await booking(f);
