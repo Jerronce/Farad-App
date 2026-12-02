@@ -2,3 +2,6 @@
 # separately validate the merchant hash and independently verify transactions.
 [functions.farad]
 verify_jwt = false
+
+[functions.farad-production]
+verify_jwt = false

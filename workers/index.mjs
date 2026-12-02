@@ -20,7 +20,7 @@ export function configureWorker(env,{fetchImpl=fetch}={}){
  const origins=['https://farad.web.app','https://farad.firebaseapp.com',...String(env.FARAD_ALLOWED_ORIGINS||'').split(',').map(value=>value.trim()).filter(value=>/^https:\/\//.test(value))];
  if(stage)service.stagingAccount=(actor,role)=>(stage.paymentTestOnly?paymentStaging:staging).account(store,actor,role);
  const verify=accounts.firebaseVerifier({project,google,fetchImpl});
- const handler=createHandler({service,verifyIdToken:async(token,check,req)=>{const decoded=await verify(token,check);return stage?staging.stageIdentity(decoded,req,stage):decoded;},interpreter:aiInterpreter(env),webhookSecret:()=>env.FLUTTERWAVE_WEBHOOK_SECRET||'',origins,logger:entry=>console.log(JSON.stringify(entry))});
+ const handler=createHandler({service,verifyIdToken:async(token,check,req)=>{const decoded=await verify(token,check);return stage?staging.stageIdentity(decoded,req,stage):decoded;},interpreter:aiInterpreter(env),webhookSecret:()=>env.FLUTTERWAVE_WEBHOOK_SECRET||'',sharedWebhookRouter:env.FARAD_SHARED_WEBHOOK_ROUTER==='true',origins,logger:entry=>console.log(JSON.stringify(entry))});
  return {handler,service};
 }
 function json(body,status=200,headers={}){return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});}

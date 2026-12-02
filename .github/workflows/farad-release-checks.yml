@@ -38,5 +38,5 @@ jobs:
       - run: npm run build:netlify
       - run: node scripts/build-staging.cjs
       - run: node scripts/build-supabase.cjs
-      - run: node --test tests/supabase-adapter.test.mjs
+      - run: node --test tests/supabase-adapter.test.mjs tests/production-adapter.test.mjs
       # This job cannot deploy or prove real payment/provider/production readiness.

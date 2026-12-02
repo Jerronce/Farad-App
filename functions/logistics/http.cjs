@@ -18,6 +18,7 @@ function createHandler({
     enabled: false
   },
   webhookSecret = () => '',
+  sharedWebhookRouter = false,
   origins = ['https://farad.web.app', 'http://localhost:4173'],
   logger = () => {}
 }) {
@@ -58,6 +59,13 @@ function createHandler({
         const given = String(req.headers['verif-hash'] || '');
         if (!expected) throw new Fault(503, 'WEBHOOK_UNCONFIGURED', 'Webhook verification is not configured.');
         if (!given || Buffer.byteLength(expected) !== Buffer.byteLength(given) || !timingSafeEqual(Buffer.from(expected), Buffer.from(given))) throw new Fault(401, 'WEBHOOK_INVALID', 'Invalid webhook authentication.');
+        // A shared merchant can notify this endpoint about other products or
+        // non-payment events. Authenticate every notification, then leave those
+        // events untouched; only a known server-owned Farad intent can activate.
+        if (sharedWebhookRouter && body.event !== 'charge.completed') {
+          status = 200;
+          return res.status(status).json({received:true,handled:false});
+        }
         if (body.data?.status !== 'successful') {
           status = 200;
           return res.status(status).json({
@@ -65,9 +73,14 @@ function createHandler({
             activated: false
           });
         }
-        const result = await service.verifyPayment(null, body.data.tx_ref, String(body.data.id), {
-          webhook: true
-        });
+        let result;
+        try {
+          result = await service.verifyPayment(null, body.data.tx_ref, String(body.data.id), {webhook:true});
+        } catch (error) {
+          if (!sharedWebhookRouter || error.code !== 'PAYMENT_NOT_FOUND') throw error;
+          status = 200;
+          return res.status(status).json({received:true,handled:false});
+        }
         status = 200;
         return res.status(status).json(result);
       }

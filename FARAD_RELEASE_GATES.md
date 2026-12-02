@@ -1,6 +1,6 @@
 # Farad production release gates
 
-Current 2 December checkpoint: 154 local/emulator tests and five adapter/frontend
+Current 2 December checkpoint: 161 local/emulator tests and five adapter/frontend
 builds pass. The owner-approved Supabase Free TEST function is deployed and
 connected to an isolated Farad fixture namespace. It independently verified real
 USD29/USD39 TEST transactions and rejected unsigned/bad-hash/unknown-reference
@@ -11,7 +11,8 @@ delivery and provider-requested retries; fixture access did not increase.
 No Live billing secret or PraeHire credential was
 uploaded there, and its ecosystem activation is synthetic. Existing production
 Hosting and merchant Live settings remain unchanged. The navigation label is
-now About. See SUPABASE_STAGING.md for the exact isolation/authentication model.
+now About. See SUPABASE_STAGING.md for the exact isolation/authentication model
+and FARAD_PRODUCTION_SETUP.md for the separately locked production adapter.
 
 The old Flutter publishers in `.github/workflows/` are retired. They are
 manual-only and their jobs are explicitly disabled. Their original settings are
