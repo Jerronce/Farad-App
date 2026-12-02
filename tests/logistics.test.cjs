@@ -697,6 +697,16 @@ test('payment adapter validates official checkout destination and normalizes fai
 test('unconfigured external providers never fabricate successful bookings', async () => {
   await rejects(new ExternalLogisticsProvider().book(), 'SUPPLIER_UNCONFIGURED');
 });
+
+test('checkout accepts the exact authenticated TEST host only in TEST mode and rejects failure envelopes and URL tricks', async () => {
+  const intent={reference:'fixture-checkout',amountCents:2900,currency:'USD',customerEmail:USER.email};
+  const sandbox='https://checkout-v2.dev-flutterwave.com/v3/hosted/pay/fixture-token';
+  const make=(key,link,status='success')=>flutterwave({secret:()=>key,fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({status,data:{link}})})});
+  const testKey='FLWSECK_TEST-x'; // Deliberately invalid fixture, never a real credential.
+  assert.equal(await make(testKey,sandbox).create(intent),sandbox);
+  assert.equal(await make('fixture-live-only','https://checkout.flutterwave.com/pay/fixture').create(intent),'https://checkout.flutterwave.com/pay/fixture');
+  for(const [key,url,status] of [['fixture-live-only',sandbox],[testKey,sandbox,'error'],[testKey,sandbox.replace('https:','http:')],[testKey,sandbox.replace('.com/','.com.evil.test/')],[testKey,sandbox.replace('https://','https://user:password@')],[testKey,sandbox.replace('.com/','.com:8443/')],[testKey,'https://checkout-v2.dev-flutterwave.com/unexpected']])await rejects(make(key,url,status).create(intent),'CHECKOUT_INVALID');
+});
 test('geocoder requires opt-in and reserves a distributed aggregate slot with caching', async () => {
   const f = fixture();
   await rejects(nominatim({

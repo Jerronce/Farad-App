@@ -34,12 +34,14 @@ The owner completed normal Google sign-in on the private hosted preview. The dep
 
 ## Source checks
 
-138 local tests pass: 71 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Firebase integrations and 40 additional contracts including staging isolation and the landmark regression. The relevant 74-test subset and all builds passed after the landmark fix. Earlier successful tests are preserved rather than rerun without cause. The production frontend, Worker, Netlify and staging Lambda builds pass. Existing production-mode Chrome regression checks pass.
+139 local tests pass: 72 business/actual Firestore rules, 18 Worker/REST adapters, 9 actual Firebase integrations and 40 additional contracts including staging isolation and the landmark regression. The relevant 75-test subset and all builds passed after the TEST checkout guard fix. Earlier successful tests are preserved rather than rerun without cause. The production frontend, Worker, Netlify and staging Lambda builds pass. Existing production-mode Chrome regression checks pass.
 
-The new GitHub workflow uses a standard public-repository Linux runner, read-only permissions, no secrets and no deployment steps. Its staging-infrastructure run succeeded; the landmark follow-up runs 92 credential-free contracts and the builds. Those checks do not replace the real emulator, provider or release gates. The retired Flutter publishers remain disabled.
+The new GitHub workflow uses a standard public-repository Linux runner, read-only permissions, no secrets and no deployment steps. Its landmark run succeeded; the TEST checkout follow-up runs 93 credential-free contracts and the builds. Those checks do not replace the real emulator, provider or release gates. The retired Flutter publishers remain disabled.
 
 ## Payment eligibility
 
 Netlify payment-data clearance is not confirmed. PCI SSC guidance about properly truncated PAN does not grant a Netlify-specific exception or establish the safety of reusable card tokens. Flutterwave V3 verification and webhooks can include card-related fields. Do not assume that deleting fields after receipt avoids processing them, invent a response-field filter, or activate the policy flag without authoritative clearance.
 
 No real Flutterwave TEST transaction or webhook/replay has been verified in this staging release. Exposed TEST secrets must not be reused. The prepared private configuration template and local verifier remain outside this repository. Keep USD 29/USD 39 pricing, one-time Free 10/6/2 and monthly paid 300/150/60 unchanged.
+
+The owner subsequently saved TEST configuration privately. A local read-only call authenticated successfully with Flutterwave, and a local hosted-checkout request returned its sandbox URL. The adapter now permits the exact checkout-v2.dev-flutterwave.com host and /v3/hosted/pay/ path only for TEST credentials. Live keys, unsuccessful response envelopes, user-info/port tricks and lookalike hosts are rejected. This fix is source-only: no payment credentials were uploaded to the existing non-payment staging project and its preserved deployed artifact remains unchanged. A generated link and accepted API key are not a completed transaction or real webhook test. The pasted policy-assistant reply explicitly disclaimed authority; payment-policy clearance remains unresolved.

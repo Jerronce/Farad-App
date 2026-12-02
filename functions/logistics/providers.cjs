@@ -110,7 +110,10 @@ function flutterwave({
       } catch {
         fail(502, 'CHECKOUT_INVALID', 'No secure checkout link was returned.');
       }
-      if (parsed.protocol !== 'https:' || !['checkout.flutterwave.com', 'flutterwave.com'].includes(parsed.hostname)) fail(502, 'CHECKOUT_INVALID', 'An unexpected checkout destination was returned.');
+      // The authenticated V3 TEST API also returns this exact sandbox host.
+      // Never permit its links for Live credentials or accept arbitrary subdomains.
+      const sandbox = /^FLWSECK_TEST-/.test(k) && parsed.hostname === 'checkout-v2.dev-flutterwave.com' && /^\/v3\/hosted\/pay\/[a-zA-Z0-9_-]+\/?$/.test(parsed.pathname);
+      if (response.status !== 'success' || parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || (!['checkout.flutterwave.com', 'flutterwave.com'].includes(parsed.hostname) && !sandbox)) fail(502, 'CHECKOUT_INVALID', 'An unexpected checkout destination was returned.');
       return parsed.href;
     },
     async verify(transactionId) {
