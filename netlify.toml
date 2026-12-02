@@ -1,0 +1,9 @@
+# Backend candidate only. Existing Firebase Hosting configuration is unchanged.
+[build]
+  command = "node scripts/build-netlify.cjs"
+  publish = "netlify-public"
+  functions = "netlify-dist"
+[functions]
+  node_bundler = "esbuild"
+[build.environment]
+  NODE_VERSION = "22"

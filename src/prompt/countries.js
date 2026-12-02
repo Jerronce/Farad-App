@@ -1,0 +1,2 @@
+import config from '../../functions/logistics/countries.json';
+export function promptCountry(value){const s=String(value||'').trim().toLowerCase();if(Object.hasOwn(config.aliases,s))return config.aliases[s];const found=new Set();for(const [name,code] of Object.entries(config.aliases)){if(name.length<3)continue;const at=s.indexOf(name);if(at>=0&&!/[a-z]/.test(s[at-1]||'')&&!/[a-z]/.test(s[at+name.length]||''))found.add(code);}return found.size===1?[...found][0]:'';}

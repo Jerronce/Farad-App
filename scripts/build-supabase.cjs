@@ -1,0 +1,4 @@
+'use strict';
+const path=require('node:path');
+const options={bundle:true,minify:true,platform:'node',format:'esm',target:'es2022',external:['node:*'],sourcemap:false,legalComments:'none',banner:{js:"import * as faradCrypto from 'node:crypto';import {Buffer} from 'node:buffer';const require=name=>{if(name==='node:crypto')return faradCrypto;throw Error('Unexpected runtime dependency');};"}};
+Promise.all([require('esbuild').build({...options,entryPoints:[path.join(__dirname,'../supabase/farad-entry.mjs')],outfile:path.join(__dirname,'../supabase-dist/index.mjs')}),require('esbuild').build({...options,entryPoints:[path.join(__dirname,'../supabase/farad-production-entry.mjs')],outfile:path.join(__dirname,'../supabase-dist/production.mjs')})]).then(()=>console.log('Isolated TEST and production adapters bundled; no credentials included.')).catch(()=>{console.error('Supabase build failed.');process.exitCode=1;});

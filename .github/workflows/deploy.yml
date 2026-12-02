@@ -1,11 +1,12 @@
 name: Build and Deploy to Firebase
 
 on:
-  push:
-    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
+    # Retired publisher: never run this Flutter build over the Vite site.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3

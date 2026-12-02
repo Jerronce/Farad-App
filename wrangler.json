@@ -1,0 +1,21 @@
+{
+  "name": "farad-api",
+  "main": "worker-dist/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "FARAD_FIREBASE_PROJECT_ID": "farad-5bc61",
+    "PRAEHIRE_FIREBASE_PROJECT_ID": "praehire-ai",
+    "FARAD_AI_ENABLED": "false",
+    "FARAD_NOMINATIM_ENABLED": "false",
+    "FARAD_INFRA_TIER": "free",
+    "FARAD_PAYMENT_POLICY_CONFIRMED": "false"
+  },
+  "account_id": "4e0b39b2272c5da68752c324270cd789"
+}

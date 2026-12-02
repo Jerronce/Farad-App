@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    function safeProfileCreate(uid, role) {
+      let d = request.resource.data;
+      return owner(uid) && d.uid == uid && d.role == role
+        && d.get('isAdmin', false) == false && d.get('root_admin', false) == false
+        && d.get('subscription_status', 'inactive') == 'inactive'
+        && d.get('premium_access', {}).get('farad', false) == false
+        && d.get('premium_access', {}).get('praehire', false) == false;
+    }
+    match /users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if safeProfileCreate(uid, 'user')
+        && request.resource.data.keys().hasOnly(['uid', 'role', 'fullName', 'email', 'emailLower', 'phone', 'createdAt', 'updatedAt', 'subscription_status', 'premium_access']);
+      allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt']);
+      allow delete: if false;
+    }
+    match /drivers/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if safeProfileCreate(uid, 'driver')
+        && request.resource.data.status == 'pending_profile'
+        && request.resource.data.verification.get('approved', false) == false
+        && request.resource.data.keys().hasOnly(['uid', 'role', 'fullName', 'email', 'emailLower', 'phone', 'createdAt', 'updatedAt', 'status', 'verification', 'pricing', 'contact']);
+      // Verification, availability, assignment and pricing changes use the authenticated server API.
+      allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt']);
+      allow delete: if false;
+    }
+    match /trips/{tripId} {
+      allow read: if signedIn() && (resource.data.riderUid == request.auth.uid || resource.data.driverUid == request.auth.uid || admin());
+      // Only trusted backend transactions create bookings and change lifecycle/payment state.
+      allow write: if false;
+      match /notifications/{id} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/trips/$(tripId)).data.riderUid == request.auth.uid || get(/databases/$(database)/documents/trips/$(tripId)).data.driverUid == request.auth.uid || admin());
+        allow write: if false;
+      }
+    }
+    match /subscriptions/{uid} { allow read: if owner(uid) || admin(); allow write: if false; }
+    match /access_approvals/{id} { allow read: if admin(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

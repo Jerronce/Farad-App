@@ -1,0 +1,8 @@
+{
+  "extra_50": {
+    "name": "Farad extra-use pack",
+    "version": 1,
+    "priceUsd": 5,
+    "credits": { "aiCommands": 50, "driverSearches": 25, "dispatches": 10 }
+  }
+}

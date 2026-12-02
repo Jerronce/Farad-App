@@ -1,0 +1,3 @@
+'use strict';
+const path=require('node:path');const esbuild=require('esbuild');
+esbuild.build({entryPoints:[path.join(__dirname,'../workers/index.mjs')],outfile:path.join(__dirname,'../worker-dist/worker.mjs'),bundle:true,minify:true,banner:{js:"import * as __faradCrypto from 'node:crypto'; import {Buffer} from 'node:buffer'; const require=(name)=>{if(name==='node:crypto')return __faradCrypto;throw new Error('Unsupported runtime import');};"},format:'esm',platform:'node',target:'es2022',external:['node:*'],sourcemap:false,legalComments:'none'}).then(result=>console.log('Free-tier worker bundled; no resources or paid services provisioned.')).catch(()=>{process.exitCode=1;});
