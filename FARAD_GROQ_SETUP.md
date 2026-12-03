@@ -1,4 +1,4 @@
-> Live checkpoint — 3 December 2026: Groq is enabled in production after 206 local checks, five builds, CI and actual deployed staging inference passed. The privately supplied key and owner-confirmed Free plan are configured in scoped server settings. Existing Vercel projects, Live payment settings and customer allowances are unchanged.
+> Live checkpoint — 3 December 2026: Groq is enabled in production after 207 local checks, five builds, CI and actual deployed staging and production inference passed. The privately supplied key and owner-confirmed Free plan are configured in scoped server settings. Existing Vercel projects, Live payment settings and customer allowances are unchanged.
 
 # Farad Groq integration
 
@@ -17,3 +17,6 @@ Requests use Groq's fixed HTTPS chat endpoint, a six-second timeout, strict JSON
 Groq receives the submitted trip text and previous proposed details when enabled. Never submit passwords, card details, API keys or identity documents in chat. Provider limits, privacy handling and availability apply. See [Groq structured outputs](https://console.groq.com/docs/structured-outputs), [rate limits](https://console.groq.com/docs/rate-limits) and [Vercel secret protection](https://vercel.com/docs/environment-variables/sensitive-environment-variables).
 
 Before promotion: run `node --test tests/groq.test.cjs`, all relevant release suites and the five existing builds; verify an actual synthetic staging request reports `engine=model-assisted-proposal`; recheck unchanged usage/billing/driver boundaries; preserve the current runtime rollback. Do not claim Groq is active from the mere presence of an environment-variable name.
+
+
+Route context is supplied as the latest natural-language request plus nonempty prior fields. Blank previous pickup/destination values cannot obscure a newly stated route. A regression test and actual production public-landmark request verify this behavior.

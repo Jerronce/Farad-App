@@ -6,8 +6,8 @@ The reviewed Farad frontend and Firestore rules were released to https://farad.w
 - Hosting release: `sites/farad/releases/1796291046876000`
 - Retained rollback: `sites/farad/versions/b8c192fbb46d5179`
 - Backend: `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/farad-production/api/farad`
-- Reviewed backend source SHA256: `5b15a016e6a7fc86c6cd68208459c97ff87964237706511772fbaf4cbb190570`
-- Active production function revision: `22`; provider-compiled runtime archive SHA256: `3608ec8f42baf43a2dc9b21340f0dc65549f995853c94456b237de34a63b8ca5`
+- Reviewed backend source SHA256: `25fbeea2b21bdbb5dc5578be76346ee88f36b619a475208ca2109499de25f39d`
+- Active production function revision: `26`; provider-compiled runtime archive SHA256: `f6e4f9960285afe3c58199ce556f2b6dd606b6238b8ce3f8faadac04f23b8f32`
 
 All eleven published static files matched the reviewed release artifact. Live checks confirmed the homepage, customer and driver sign-in controls, password-reset screen, persistent dark preference, mobile light layout without horizontal overflow, the About navigation label, global coverage wording and the unchanged prices. Browser console errors were absent. A fresh production Google OAuth completion, delivered reset email, hardware voice/VR session and real trip were not performed or claimed in this verification.
 
@@ -40,7 +40,10 @@ Use Node22 and the existing cached dependencies. From the repository root: `npm 
 Do not deploy legacy Flutter workflows over this site, promote TEST credentials/fixtures, enable new paid infrastructure, change other Prae products, or infer payment success from browser callbacks.
 
 
-The final release checkpoint has 206 passing local tests, zero failures/skips and five passing builds. No additional owner configuration is required for this release. The existing Free project and all other products remain unchanged.
+The final release checkpoint has 207 passing local tests, zero failures/skips and five passing builds. No additional owner configuration is required for this release. The existing Free project and all other products remain unchanged.
 
 
 Groq was activated after an actual provider check and authenticated deployed staging interpretation passed. See `FARAD_GROQ_SETUP.md`. The owner confirmed Groq Free. Vercel and unrelated products were unchanged. Live payment credentials/webhook bindings remain verified without a real card charge. Two driver registrations remain unapproved; operating coverage requires independent human verification.
+
+
+The route-context correction passed an actual production Groq request after the initial live check exposed empty route proposals. The reviewed source is d0f17283601b6a70b262f02d149494ea8b58e027. The production smoke preserved account usage/credits, and the conversational reply contained no emoji or Markdown. The final checkpoint has 207 passing tests and five passing builds. Real driver coverage still requires independent review and the driver opting into availability.
