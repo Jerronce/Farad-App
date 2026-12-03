@@ -689,10 +689,19 @@ function createService({
   } = {}) {
     if (!webhook) actorOf(actor);
     id(reference);
-    if (!/^\d{1,30}$/.test(String(transactionId))) fail(400, 'INVALID_TRANSACTION', 'A valid provider transaction ID is required.');
+    const missingTransactionId = transactionId == null || transactionId === '';
+    if (!missingTransactionId && !/^\d{1,30}$/.test(String(transactionId))) fail(400, 'INVALID_TRANSACTION', 'A valid provider transaction ID is required.');
     const ref = await store.get('farad_payment_refs', reference);
     const initial = ref && (await store.get('farad_payment_intents', ref.intentId));
     if (!initial || !webhook && initial.ownerUid !== actor.uid) fail(404, 'PAYMENT_NOT_FOUND', 'Payment reference not found.');
+    // Some hosted returns contain only our reference. Resolve an ID exclusively
+    // from this owner's already-paid server record, then verify it with the
+    // provider again. A pending callback can never discover or activate a charge.
+    if (missingTransactionId && !webhook) {
+      if (initial.status !== 'paid' || !/^\d{1,30}$/.test(String(initial.transactionId || ''))) return {status:'pending',reference,message:'Your checkout is awaiting server verification. You do not need to pay again.'};
+      transactionId = initial.transactionId;
+    }
+    if (!/^\d{1,30}$/.test(String(transactionId))) fail(400, 'INVALID_TRANSACTION', 'A valid provider transaction ID is required.');
     const verified = await payments.verify(String(transactionId));
     const sameCustomer = clean(verified.customer?.email, 254).toLowerCase() === initial.customerEmail;
     const boundIntent = /^[a-f0-9]{64}$/.test(initial.id || '') && verified.intentId === initial.id;

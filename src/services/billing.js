@@ -41,15 +41,19 @@ export async function verifyPaymentReturn() {
   const transactionId = url.searchParams.get('transaction_id');
   if (!reference) return null;
   // Every value is an untrusted lookup hint; the server checks identity and Flutterwave.
-  if (!transactionId) return {
-    status: 'pending',
-    message: 'Checkout return received. Payment remains pending until the server verifies it.'
-  };
   try {
     return await faradRequest('/payments/verify', {
       reference,
-      transactionId
+      ...(transactionId ? {transactionId} : {})
     });
+  } catch (error) {
+    // During a rolling backend update, the previous verified adapter requires
+    // a transaction ID. Never infer payment success or prompt another charge.
+    if (!transactionId && error.code === 'INVALID_TRANSACTION') return {
+      status: 'pending', reference,
+      message: 'Your checkout is awaiting server verification. You do not need to pay again.'
+    };
+    throw error;
   } finally {
     for (const key of ['payment_reference', 'tx_ref', 'transaction_id', 'status', 'verified', 'payment']) url.searchParams.delete(key);
     window.history.replaceState(null, '', url.pathname + url.search + url.hash);

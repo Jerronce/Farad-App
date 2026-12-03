@@ -1252,7 +1252,7 @@ async function hydrateSession(user) {
     try {
       const payment = await verifyPaymentReturn();
       if (payment) state.alert = {
-        type: payment.status === 'paid' ? 'success' : 'error',
+        type: payment.status === 'paid' ? 'success' : payment.status === 'pending' ? 'info' : 'error',
         message: payment.status === 'paid' ? 'Payment verified by the server.' : payment.message
       };
       state.subscription = await faradRequest('/subscription');

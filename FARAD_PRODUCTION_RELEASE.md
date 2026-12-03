@@ -18,7 +18,15 @@ USD29 and USD39 plans retain monthly 300 messages, 150 searches and 60 trip requ
 
 The USD5 pack is implemented in `functions/logistics/credit-packs.json`: 50 messages, 25 searches and 10 requests. Customers and drivers on either free or paid access can use the same account wallet. The server owns pricing, verified funding, idempotency and atomic spending. See `FARAD_SERVICE_CREDITS.md`.
 
-Production purchases remain disabled independently of subscriptions until a new real USD5 TEST checkout, provider webhook and replay checks pass. An interrupted browser submission is not evidence of a completed payment. Existing USD29/USD39 subscription checkout remains enabled. Credits buy Farad functionality, not Groq account access or transferable model tokens.
+The real USD5 TEST checkout passed on 3 December 2026. Independent provider verification matched the exact payment binding; the fixture wallet received exactly 50/25/10 before harness verification, and concurrent authenticated webhook replays did not duplicate funding. Production credit purchases remain disabled until the reviewed backend follow-up is deployed and verified. Existing USD29/USD39 subscription checkout remains enabled. Credits buy Farad functionality, not Groq account access or transferable model tokens.
+
+## Dashboard and checkout follow-up — 3 December 2026
+
+The client now validates JSON response contracts before replacing trip lists or account state. Returning customers with missing or legacy cached API configuration use the approved production API, and the runtime configuration URL is versioned. This prevents the reproducible undefined trip-list access shown in the owner's screenshot. The exact response from that browser session was not captured; a stale runtime configuration remains an inference rather than a confirmed network trace.
+
+Checkout returns containing only a reference are resolved by authenticated ownership checks and an already-verified server transaction, followed by independent provider verification. Pending intents cannot grant access. The frontend remains compatible with the previous backend during rollout and does not tell customers to pay again. Staging checkout redirects return to staging.
+
+The reference-only backend enhancement requires an authorized Supabase deployment session; Chrome dashboard authentication does not authorize local CLI/API calls. Keep the existing backend and credit-purchase flag unchanged until that deployment is independently verified. The frontend response-validation fix can be released independently.
 
 ## Operating limits
 
