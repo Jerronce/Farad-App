@@ -2,11 +2,12 @@
 
 The reviewed Farad frontend and Firestore rules were released to https://farad.web.app on the commercially permitted Free infrastructure already approved by the owner. Payment processing runs in the separate Supabase function, not Netlify or the shared Vercel deployments.
 
-- Hosting version: `sites/farad/versions/b446838d51f8ef1b`
-- Hosting release: `sites/farad/releases/1796253514170000`
+- Hosting version: `sites/farad/versions/5402231d2459a9f9`
+- Hosting release: `sites/farad/releases/1796286331418000`
 - Retained rollback: `sites/farad/versions/b8c192fbb46d5179`
 - Backend: `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/farad-production/api/farad`
-- Independently downloaded backend source SHA256: `01d8db975ea946deb3b9b0f32152d8c6876643926f8f8ee1e0d970c6e2a4d9a2`
+- Reviewed backend source SHA256: `12499e34b68f2e9a62bd5d0b0c334e15ecf5deed728402788ece5c75faef1bf6`
+- Active production function revision: `18`; provider-compiled runtime archive SHA256: `1f70fbe8d324c8de9a308790a14e8a32af045962ef3dfd830601f57160a5a280`
 
 All eleven published static files matched the reviewed release artifact. Live checks confirmed the homepage, customer and driver sign-in controls, password-reset screen, persistent dark preference, mobile light layout without horizontal overflow, the About navigation label, global coverage wording and the unchanged prices. Browser console errors were absent. A fresh production Google OAuth completion, delivered reset email, hardware voice/VR session and real trip were not performed or claimed in this verification.
 
@@ -18,7 +19,7 @@ USD29 and USD39 plans retain monthly 300 messages, 150 searches and 60 trip requ
 
 The USD5 pack is implemented in `functions/logistics/credit-packs.json`: 50 messages, 25 searches and 10 requests. Customers and drivers on either free or paid access can use the same account wallet. The server owns pricing, verified funding, idempotency and atomic spending. See `FARAD_SERVICE_CREDITS.md`.
 
-The real USD5 TEST checkout passed on 3 December 2026. Independent provider verification matched the exact payment binding; the fixture wallet received exactly 50/25/10 before harness verification, and concurrent authenticated webhook replays did not duplicate funding. Production credit purchases remain disabled until the reviewed backend follow-up is deployed and verified. Existing USD29/USD39 subscription checkout remains enabled. Credits buy Farad functionality, not Groq account access or transferable model tokens.
+The real USD5 TEST checkout passed on 3 December 2026. Independent provider verification matched the exact payment binding; the fixture wallet received exactly 50/25/10 before harness verification, and concurrent authenticated webhook replays did not duplicate funding. Production credit purchases are now enabled after deployed staging and production verification. Existing USD29/USD39 subscription checkout remains enabled. Credits buy Farad functionality, not Groq account access or transferable model tokens.
 
 ## Dashboard and checkout follow-up — 3 December 2026
 
@@ -26,7 +27,7 @@ The client now validates JSON response contracts before replacing trip lists or 
 
 Checkout returns containing only a reference are resolved by authenticated ownership checks and an already-verified server transaction, followed by independent provider verification. Pending intents cannot grant access. The frontend remains compatible with the previous backend during rollout and does not tell customers to pay again. Staging checkout redirects return to staging.
 
-The reference-only backend enhancement requires an authorized Supabase deployment session; Chrome dashboard authentication does not authorize local CLI/API calls. Keep the existing backend and credit-purchase flag unchanged until that deployment is independently verified. The frontend response-validation fix can be released independently.
+The reference-only backend enhancement is deployed and verified through the official Supabase Management API. Deployed staging validated Free/USD29/USD39 synthetic compatibility, secure reference-only returns, foreign-owner rejection, pending callbacks and replay protection. Production account/subscription/usage/wallet snapshots and unrelated credential digests stayed unchanged. The optional USD5 pack is enabled. No CLI installation, new Firebase key or real charge was needed. The API exports a provider-compiled ESZIP runtime; its version/archive and behavior were checked without claiming byte-identical original-source readback.
 
 ## Operating limits
 
@@ -37,3 +38,6 @@ International requests require approved, available drivers with verified areas c
 Use Node22 and the existing cached dependencies. From the repository root: `npm run build`, `npm run build:worker`, `npm run build:netlify`, `node scripts/build-staging.cjs`, `node scripts/build-supabase.cjs`. The production backend artifact is `supabase-dist/production.mjs`; `supabase-dist/index.mjs` is isolated TEST staging. Deploy only reviewed artifacts to the explicit Farad Firebase site/project. The checked-in frontend API origin and CSP match the deployed production backend. Credentials and activation gates remain in encrypted server configuration.
 
 Do not deploy legacy Flutter workflows over this site, promote TEST credentials/fixtures, enable new paid infrastructure, change other Prae products, or infer payment success from browser callbacks.
+
+
+The final release checkpoint has 197 passing local tests, zero failures/skips and five passing builds. No additional owner configuration is required for this release. The existing Free project and all other products remain unchanged.
