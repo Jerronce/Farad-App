@@ -118,13 +118,14 @@ function createHandler({
                 ...local,
                 intent,
                 missing: missing(intent),
-                engine: 'model-assisted-proposal'
+                engine: 'model-assisted-proposal',
+                usage: used
               };
             }
           } catch {
             result = {
               ...local,
-              notice: 'Model interpretation is unavailable; local extraction only. Confirm every proposed detail.'
+              notice: 'I can still help with the details you type. Please check the proposed trip.'
             };
           }
         }
