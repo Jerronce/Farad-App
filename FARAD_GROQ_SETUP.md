@@ -1,3 +1,5 @@
+> Live checkpoint — 3 December 2026: Groq is enabled in production after 206 local checks, five builds, CI and actual deployed staging inference passed. The privately supplied key and owner-confirmed Free plan are configured in scoped server settings. Existing Vercel projects, Live payment settings and customer allowances are unchanged.
+
 # Farad Groq integration
 
 The existing Vercel project `vercel-ai-proxy` contains a protected `GROQ_API_KEY`. Its API returns metadata with `decrypted=false`, without the value. Existing private local Vercel exports also contain no usable key. Do not weaken its protection, add a secret-export endpoint, or redeploy other products to recover it. Vercel Hobby is not the commercially permitted Farad runtime.
