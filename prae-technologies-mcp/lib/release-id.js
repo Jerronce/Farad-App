@@ -1,1 +1,1 @@
-export const RELEASE_ID='f24c6e1ecc27cad65beb0f3cc77c5a63d6687b1639b5f5354645218a7f959df7';
+export const RELEASE_ID='beb45b4c23cf24acabb50597861bf8354a46c34995b3080e8cff5e54a2722e0d';

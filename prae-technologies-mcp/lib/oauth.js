@@ -1,5 +1,6 @@
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fail} from './fault.js';
+import {METADATA_POLICY,metadataUrl,publicClientMethod,matchesRedirect,metadataExpiry} from './client-metadata.js';
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 const random=()=>randomBytes(32).toString('base64url');
 const equal=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -13,7 +14,8 @@ export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clo
     if(!body||Object.keys(body).some(k=>!['client_name','redirect_uris','grant_types','response_types','token_endpoint_auth_method','client_uri','logo_uri','contacts','tos_uri','policy_uri','software_id','software_version','scope'].includes(k)))fail(400,'invalid_client_metadata','Use supported client registration fields.');
     const uris=body.redirect_uris;if(!Array.isArray(uris)||!uris.length||uris.length>8||uris.some(u=>typeof u!=='string'||u.length>2000||!validRedirect(u)))fail(400,'invalid_redirect_uri','Use an official client HTTPS callback or a loopback callback.');
     const method=body.token_endpoint_auth_method||'none';if(!['none','client_secret_post','client_secret_basic'].includes(method))fail(400,'invalid_client_metadata','Unsupported client authentication.');
-    if(body.grant_types?.some(x=>!['authorization_code','refresh_token'].includes(x))||body.response_types?.some(x=>x!=='code'))fail(400,'invalid_client_metadata','Only authorization code with PKCE is supported.');
+    if(body.grant_types!==undefined&&(!Array.isArray(body.grant_types)||!body.grant_types.length||body.grant_types.length>2||body.grant_types.some(x=>!['authorization_code','refresh_token'].includes(x)))||body.response_types!==undefined&&(!Array.isArray(body.response_types)||body.response_types.length!==1||body.response_types[0]!=='code'))fail(400,'invalid_client_metadata','Only authorization code with PKCE is supported.');
+    if(body.client_name!==undefined&&(typeof body.client_name!=='string'||!body.client_name.trim()||body.client_name.length>80))fail(400,'invalid_client_metadata','Use a short client name.');
     const clientId='prae_'+random(),secret=method==='none'?null:random();const row={clientId,name:String(body.client_name||'MCP client').slice(0,80),redirectUris:uris,method,secretHash:secret?digest(secret):null,createdAt:clock()};
     await store.run(tx=>tx.set('clients',clientId,row));
     return {client_id:clientId,...(secret?{client_secret:secret,client_secret_expires_at:0}:{}),redirect_uris:uris,token_endpoint_auth_method:method,grant_types:['authorization_code','refresh_token'],response_types:['code']};
@@ -21,21 +23,21 @@ export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clo
   async function client(clientId){
     if(typeof clientId!=='string'||clientId.length>500)fail(400,'invalid_client','Unknown client.');
     if(clientId.startsWith('https://')){
-      const url=new URL(clientId);
-      if(url.username||url.password||url.hash||url.search||url.port||!['grok.com','chatgpt.com','claude.ai','cursor.com','vscode.dev'].includes(url.hostname))fail(400,'invalid_client','Register this client before connecting.');
-      const id='metadata_'+digest(clientId),cached=await store.get('clients',id);if(cached?.metadataExpiresAt>clock())return cached;
+      const url=metadataUrl(clientId);
+      const id='metadata_'+digest(clientId),cached=await store.get('clients',id);if(cached?.metadataPolicy===METADATA_POLICY&&cached.metadataExpiresAt>clock())return cached;
       let response;try{response=await fetchImpl(clientId,{redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)});}catch{fail(400,'invalid_client','The official client metadata could not be read. Use explicit client registration instead.');}
       if(!response.ok||!response.headers.get('Content-Type')?.includes('json'))fail(400,'invalid_client','The official client metadata is unavailable. Use explicit client registration instead.');
       const reader=response.body.getReader(),chunks=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();fail(400,'invalid_client_metadata','Client metadata is too large.');}chunks.push(value);}
       let data;try{data=JSON.parse(Buffer.concat(chunks).toString());}catch{fail(400,'invalid_client_metadata','Client metadata is unreadable.');}
-      if(data.client_id&&data.client_id!==clientId||!Array.isArray(data.redirect_uris)||!data.redirect_uris.length||data.redirect_uris.length>8||data.redirect_uris.some(u=>!validRedirect(u))||data.token_endpoint_auth_method&&data.token_endpoint_auth_method!=='none')fail(400,'invalid_client_metadata','Use an official public client metadata document.');
-      const row={clientId,name:String(data.client_name||url.hostname).slice(0,80),redirectUris:data.redirect_uris,method:'none',secretHash:null,metadataExpiresAt:clock()+3600000};await store.run(tx=>tx.set('clients',id,row));return row;
+      if(!data||typeof data!=='object'||Array.isArray(data)||data.client_id!==clientId||!Array.isArray(data.redirect_uris)||!data.redirect_uris.length||data.redirect_uris.length>8||data.redirect_uris.some(u=>typeof u!=='string'||u.length>2000||!validRedirect(u)))fail(400,'invalid_client_metadata','Use an official public client metadata document.');
+      const method=publicClientMethod(data),expiresAt=metadataExpiry(response.headers,clock());
+      const row={clientId,name:String(data.client_name||url.hostname).slice(0,80),redirectUris:data.redirect_uris,method,secretHash:null,loopbackDynamicPorts:data.application_type==='native',metadataPolicy:METADATA_POLICY,metadataExpiresAt:expiresAt};if(expiresAt>clock())await store.run(tx=>tx.set('clients',id,row));return row;
     }
     if(!/^prae_[-_A-Za-z0-9]{43}$/.test(clientId))fail(400,'invalid_client','Unknown client.');const row=await store.get('clients',clientId);if(!row)fail(400,'invalid_client','Register this client before connecting.');return row;
   }
   function requestedResource(value){if(value!==resource)fail(400,'invalid_target','This token must be requested for this MCP endpoint.');}
   async function begin(params){
-    const c=await client(params.client_id);if(params.response_type!=='code'||!c.redirectUris.includes(params.redirect_uri))fail(400,'invalid_request','The callback must exactly match client registration.');
+    const c=await client(params.client_id);if(params.response_type!=='code'||!matchesRedirect(c,params.redirect_uri))fail(400,'invalid_request','The callback must match client registration.');
     requestedResource(params.resource);if(params.code_challenge_method!=='S256'||!/^[-_A-Za-z0-9]{43}$/.test(params.code_challenge||''))fail(400,'invalid_request','PKCE S256 is required.');
     if(typeof params.state!=='string'||params.state.length<16||params.state.length>1024)fail(400,'invalid_request','A fresh client state is required.');
     const id=random(),row={clientId:c.clientId,clientName:c.name,redirectUri:params.redirect_uri,challenge:params.code_challenge,scope:scopes(params.scope),state:params.state,expiresAt:clock()+600000,used:false};await store.run(tx=>tx.set('requests',digest(id),row));return id;
@@ -46,6 +48,7 @@ export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clo
     const code=random();return store.run(async tx=>{const r=await tx.get('requests',digest(id));if(expired(r)||r.used)fail(400,'invalid_request','This request has expired or was already used.');tx.set('requests',digest(id),{...r,used:true});const u=new URL(r.redirectUri);u.searchParams.set('state',r.state);u.searchParams.set('iss',issuer);if(!approve){u.searchParams.set('error','access_denied');return {redirect:u.href};}tx.set('codes',digest(code),{clientId:r.clientId,uid:user.uid,authTime:user.auth_time,redirectUri:r.redirectUri,challenge:r.challenge,scope:r.scope,expiresAt:clock()+120000,used:false});u.searchParams.set('code',code);return {redirect:u.href};});
   }
   function authenticateClient(c,body,basic){
+    if(body.client_assertion!==undefined||body.client_assertion_type!==undefined)fail(401,'invalid_client','Signed client assertions are not advertised by this server. Use a supported registered authentication method.');
     let id=body.client_id,secret=body.client_secret;
     if(basic){try{const [a,...rest]=Buffer.from(basic,'base64').toString().split(':');id=decodeURIComponent(a);secret=decodeURIComponent(rest.join(':'));}catch{fail(401,'invalid_client','Invalid client authentication.');}}
     if(id!==c.clientId||(c.method==='none'&&secret)||(c.method!=='none'&&(!secret||!equal(digest(secret),c.secretHash))))fail(401,'invalid_client','Client authentication failed.');

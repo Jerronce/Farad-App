@@ -102,3 +102,15 @@ Use one header. Store the value in the client's secret storage or private enviro
 The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. Those results do not claim completed native UI sign-ins in ChatGPT, Grok, Claude, Cursor or VS Code. Native account eligibility, organization approval and client authorization still need confirmation in each installed client.
 
 No tool can take payment, dispatch a vehicle, approve a driver, submit an application, send a notification, retrieve medical notes or access private memory. Continue consequential workflows in the relevant product and explicitly review them there. Never treat a draft, parsed intent, reachable homepage or AI sentence as confirmation of an external action.
+
+## ChatGPT CIMD compatibility correction
+
+Fixed 10 December 2026. ChatGPT publishes token_endpoint_auth_methods_supported as an array, currently including none and private_key_jwt, while the legacy singular preference says private_key_jwt. This server advertises none (PKCE public clients), client_secret_post and client_secret_basic; it now selects the supported intersection rather than rejecting the legacy preference. It does not advertise or silently accept private_key_jwt assertions. No per-client secret or provider key belongs in the ChatGPT form.
+
+Official stable document: https://chatgpt.com/oauth/client.json. Callback-specific documents: https://chatgpt.com/oauth/{callback_id}/client.json. Each fetched document must identify its exact URL and publish the exact callback being requested. Stable callback: https://chatgpt.com/connector_platform_oauth_redirect; callback-specific: https://chatgpt.com/connector/oauth/{callback_id}. Never substitute a sample callback ID for the one ChatGPT displays.
+
+Codex stable metadata https://chatgpt.com/oauth/codex/client.json and callback-specific /oauth/codex/{callback_id}/client.json are accepted. Native metadata that registers a loopback URI without a port may use its selected ephemeral port; host, path and query remain exact, and the actual callback is bound into the one-use code and token exchange. Registered web/confidential callbacks remain exact.
+
+DCR remains available at the advertised registration_endpoint. Existing Grok registration, scopes, tokens and callbacks are preserved; the owner confirmed that native Grok is connected. Real deployed tests exercise official ChatGPT stable and callback-specific metadata, owner consent, issuer/state/resource binding, PKCE, token/refresh exchange and revocation. These are automated protocol checks, not a claim that the native ChatGPT Connect screen finished.
+
+References: [OpenAI authentication](https://developers.openai.com/plugins/build/auth), [official ChatGPT metadata](https://chatgpt.com/oauth/client.json), [Codex metadata](https://chatgpt.com/oauth/codex/client.json).
