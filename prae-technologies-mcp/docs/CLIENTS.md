@@ -1,0 +1,104 @@
+# Connecting an AI client
+
+Prae Technologies is the public brand of **Prae Automation Systems**. Use an existing supported client; do not purchase or activate a trial for these instructions.
+
+## Endpoint and permissions
+
+Production MCP URL:
+
+`https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp`
+
+Transport: **Streamable HTTP**, official MCP SDK 2.5.0. This is not the former JSON-RPC-lite or custom SSE stream. Current SDK traffic and compatible 2025 Streamable HTTP clients use the same endpoint. Legacy SSE-only clients must update; `/sse` is not advertised as a legacy SSE session transport.
+
+OAuth is recommended for personal product tools. It uses your own verified PraeHire/PraChat Firebase account, PKCE S256, one-use codes and revocable opaque credentials. A Farad account must already exist with the same verified email before Farad delegation can work. Connecting does not create a Farad account or change any plan.
+
+| Scope | Permission |
+|---|---|
+| `catalog:read` | Public product information, public assistant and health checks |
+| `tasks:assist` | AI career drafts from text you choose to share |
+| `prachat:assist` | Your own PraChat allowance/account and text you choose to send to PraChat AI; no saved medical-note retrieval |
+| `farad:plan` | Trip interpretation using your own allowance; no booking, payment or dispatch |
+| `offline_access` | Revocable, rotating refresh tokens for continued access |
+
+Initial discovery requests public access and offline access. Additional product permissions require a separate authorization step when used. Review the consent page; only approve an app you recognize. Existing product agreements and quotas still apply. Private administrative tools and JerryAI are never exposed.
+
+## Grok / xAI — exact OAuth fields
+
+Grok's official [client metadata](https://grok.com/oauth/mcp-client.json) declares a public client with authentication method `none`. The deployed staging server successfully resolved this document and began its PKCE authorization flow; that is distinct from a completed native Grok sign-in.
+
+| Field | Value |
+|---|---|
+| MCP/server URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp` |
+| OAuth issuer | `https://praetechnologies.web.app` |
+| Authorization URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/oauth/authorize` |
+| Token URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/oauth/token` |
+| Client ID, when requested | `https://grok.com/oauth/mcp-client.json` |
+| Client secret | Leave blank; public client, method `none` |
+| PKCE | Required, `S256` |
+| Initial scopes | `catalog:read offline_access` |
+| Resource/audience, when requested | The full production MCP URL above, including `/mcp` |
+| Grok callback | `https://grok.com/connectors-oauth-exchange-code/` |
+| xAI console callback | `https://console.x.ai/connectors-oauth-exchange-code/` |
+
+Prefer automatic OAuth discovery/CIMD. The callback must match the official document exactly, including its trailing slash. Use the current custom-connector interface; do not put a provider key in Client secret or in a URL. If a client insists on a confidential client, register that separate client through `/oauth/register` with its exact official callback and registered authentication method; do not reuse an unrelated client secret.
+
+## ChatGPT
+
+In the current Plugins experience, use **Plugins → + → Add custom MCP server**, enter the HTTPS MCP URL and select OAuth. Review the risk notice and complete the permission screen. Availability and workspace permissions depend on the existing account; no upgrade is performed here. Older interfaces may expose this under Apps. Follow [OpenAI's current connection instructions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+
+Use a new chat to test “Which Prae product helps with interview preparation?” Refresh the discovered tool list after changing an existing connection. A Custom GPT OpenAPI Action is a different integration and is not a substitute for an MCP connection.
+
+## Claude
+
+Use the existing account's custom **Web** connector with the production MCP URL and OAuth. Choose Claude's CIMD or automatic registration if offered. For an explicitly registered client, the official callback is `https://claude.ai/api/mcp/auth_callback`. Account/organization permissions apply; do not start a trial. See [Claude's connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+## Cursor / compatible Grok Build editor
+
+Use the supported remote-server entry in the editor's `mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "prae-technologies": {
+      "url": "https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp"
+    }
+  }
+}
+```
+
+Complete OAuth when prompted. The current [Cursor documentation URL](https://cursor.com/docs/context/mcp) redirects to the [Grok Build MCP documentation](https://docs.grok.com/build/agents-window/mcp); preserve the configuration format supported by the installed editor. Do not replace unrelated server entries.
+
+## VS Code
+
+For the editor-managed `.vscode/mcp.json` format:
+
+```json
+{
+  "servers": {
+    "prae-technologies": {
+      "type": "http",
+      "url": "https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp"
+    }
+  }
+}
+```
+
+For the current portable `.mcp.json` format, use the `mcpServers` wrapper instead. Let OAuth discovery register the client; do not put a client secret in JSON. See [Microsoft's configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+
+## Machine-key and bearer compatibility
+
+Public-only integrations can send a rotated key in one of these headers:
+
+```http
+Authorization: Bearer YOUR_ROTATED_KEY
+X-API-Key: YOUR_ROTATED_KEY
+X-Prae-API-Key: YOUR_ROTATED_KEY
+```
+
+Use one header. Store the value in the client's secret storage or private environment configuration. Never commit a populated header or put a key in the URL. The server holds only its SHA-256 hash. Old plaintext `MCP_API_KEYS`/`MCP_BEARER_TOKENS` configuration is not accepted by this upgrade. A shared machine key cannot access any personal product account.
+
+## What has and has not been verified
+
+The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. Those results do not claim completed native UI sign-ins in ChatGPT, Grok, Claude, Cursor or VS Code. Native account eligibility, organization approval and client authorization still need confirmation in each installed client.
+
+No tool can take payment, dispatch a vehicle, approve a driver, submit an application, send a notification, retrieve medical notes or access private memory. Continue consequential workflows in the relevant product and explicitly review them there. Never treat a draft, parsed intent, reachable homepage or AI sentence as confirmation of an external action.

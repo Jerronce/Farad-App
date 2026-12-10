@@ -1,0 +1,137 @@
+[
+  {
+    "id": "farad",
+    "name": "Farad AI",
+    "tagline": "Rides, transport and delivery, in your own words.",
+    "status": "Volunteer beta",
+    "href": "https://farad.web.app/",
+    "public": true,
+    "theme": "green",
+    "mark": "FA",
+    "logo": "/assets/products/farad.svg",
+    "hero": "/assets/products/heroes/farad.jpg",
+    "accentName": "Prompt-first transport",
+    "description": "Farad helps customers and drivers work through transport requests conversationally. Real service depends on verified drivers, service coverage and operational readiness.",
+    "features": [
+      "Conversational trip planning",
+      "Customer and driver interfaces",
+      "Optional voice input",
+      "Maps and route review",
+      "Simulated volunteer beta",
+      "No autonomous or self-driving claims"
+    ],
+    "artwork": [
+      "route mesh",
+      "fleet pulse",
+      "dispatch AI"
+    ]
+  },
+  {
+    "id": "praehire",
+    "name": "PraeHire AI",
+    "tagline": "AI hiring platform.",
+    "status": "Published product",
+    "href": "https://praehire.com/",
+    "public": true,
+    "theme": "violet",
+    "mark": "PH",
+    "logo": "/assets/products/praehire.svg",
+    "hero": "/assets/products/heroes/praehire.jpg",
+    "accentName": "Hiring intelligence",
+    "description": "PraeHire AI supports hiring workflows with candidate intelligence, resume improvement, preparation tools, and employer-facing recruiting systems.",
+    "features": [
+      "Resume optimization",
+      "Candidate matching",
+      "Interview preparation",
+      "Employer dashboard",
+      "Recruiter tools",
+      "Talent insights"
+    ],
+    "artwork": [
+      "candidate signal",
+      "matching model",
+      "recruiter view"
+    ]
+  },
+  {
+    "id": "prachat",
+    "name": "PraChat AI",
+    "tagline": "Recovery support, one conversation at a time.",
+    "status": "Published product",
+    "href": "https://prachat.web.app/",
+    "public": true,
+    "theme": "blue",
+    "mark": "PC",
+    "logo": "/assets/products/prachat.svg",
+    "hero": "/assets/products/heroes/prachat.jpg",
+    "accentName": "Everyday recovery support",
+    "description": "PraChat supports stroke survivors and caregivers with guided check-ins, support outlines, saved notes and reports. It does not provide diagnosis, treatment or emergency care.",
+    "features": [
+      "Short guided conversations",
+      "Optional voice and read-aloud",
+      "Check-ins and local notes",
+      "Support outline review",
+      "Reports with confirmation",
+      "Light, dark and larger text"
+    ],
+    "artwork": [
+      "conversation",
+      "research",
+      "assistants"
+    ]
+  },
+  {
+    "id": "mexty",
+    "name": "Mexty",
+    "tagline": "Meet the person behind the products.",
+    "status": "Public portfolio",
+    "href": "https://mexty.web.app/",
+    "public": true,
+    "theme": "pink",
+    "mark": "MX",
+    "logo": "/assets/products/mexty.svg",
+    "hero": "/assets/products/heroes/mexty.jpg",
+    "accentName": "Public founder profile",
+    "description": "Mexty brings together Jerry Adedurin’s public portfolio, verified biography, music links and conversational public persona. Private assistant memory is not accessible.",
+    "features": [
+      "Public portfolio",
+      "Verified founder biography",
+      "Public persona conversation",
+      "Projects and media",
+      "Music and contact links",
+      "No private memory access"
+    ],
+    "artwork": [
+      "memory",
+      "profile",
+      "knowledge"
+    ]
+  },
+  {
+    "id": "jerryai",
+    "name": "JerryAI",
+    "tagline": "Your private AI career assistant.",
+    "status": "Private",
+    "href": null,
+    "public": false,
+    "theme": "cyan",
+    "mark": "JA",
+    "logo": "/assets/products/jerryai.svg",
+    "hero": "/assets/products/heroes/jerryai.jpg",
+    "accentName": "Career intelligence",
+    "description": "JerryAI is a private career assistant for job discovery, resume tailoring, interview preparation, application tracking, and careful desktop automation with human approval. It is not publicly accessible.",
+    "features": [
+      "Intelligent job search",
+      "Resume tailoring",
+      "Desktop Agent",
+      "Career Coach",
+      "ATS automation",
+      "Interview preparation"
+    ],
+    "artwork": [
+      "career graph",
+      "approval gate",
+      "CV engine"
+    ]
+  }
+]

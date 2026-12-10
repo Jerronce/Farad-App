@@ -1,0 +1,48 @@
+name: Prae MCP and company checks
+on:
+  push:
+    branches: [release/prae-agentic-20261210]
+  pull_request:
+    paths:
+      - 'prae-technologies-mcp/**'
+      - 'prae-technologies-website/**'
+      - '.github/workflows/prae-agentic-checks.yml'
+permissions:
+  contents: read
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: prae-technologies-mcp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: prae-technologies-mcp/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+  company:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: prae-technologies-website
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: prae-technologies-website/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      # No credentials, external payments, customer writes or deployments in CI.

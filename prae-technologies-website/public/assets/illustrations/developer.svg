@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none" role="img" aria-label="Developer platform illustration">
+  <rect width="640" height="360" rx="28" fill="#081018"/>
+  <rect x="70" y="70" width="500" height="220" rx="18" fill="rgba(255,255,255,.04)" stroke="rgba(124,248,255,.28)" stroke-width="2"/>
+  <circle cx="98" cy="98" r="6" fill="#ff76c8"/><circle cx="120" cy="98" r="6" fill="#00e08a"/><circle cx="142" cy="98" r="6" fill="#7cf8ff"/>
+  <text x="100" y="150" fill="#7cf8ff" font-family="Consolas,monospace" font-size="16">const prae = new PraeAI({</text>
+  <text x="120" y="180" fill="#d7e3f3" font-family="Consolas,monospace" font-size="16">apiKey: process.env.PRAE_API_KEY,</text>
+  <text x="120" y="210" fill="#d7e3f3" font-family="Consolas,monospace" font-size="16">model: "prae-smart"</text>
+  <text x="100" y="240" fill="#7cf8ff" font-family="Consolas,monospace" font-size="16">});</text>
+  <rect x="420" y="130" width="120" height="100" rx="14" fill="rgba(0,224,138,.1)" stroke="#00e08a"/>
+  <text x="480" y="175" text-anchor="middle" fill="#00e08a" font-family="Segoe UI,sans-serif" font-size="13" font-weight="700">Prae API</text>
+  <text x="480" y="200" text-anchor="middle" fill="#aebdd0" font-family="Segoe UI,sans-serif" font-size="12">Live Now</text>
+</svg>

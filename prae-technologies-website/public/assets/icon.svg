@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Prae Technologies icon</title>
+  <rect width="128" height="128" rx="30" fill="#05070b"/>
+  <path d="M28 92V30h38c19 0 32 11 32 28S85 86 66 86H48v6H28Zm20-24h17c8 0 13-4 13-10s-5-10-13-10H48v20Z" fill="url(#g)"/>
+  <circle cx="96" cy="32" r="8" fill="#7cf8ff"/>
+  <defs><linearGradient id="g" x1="22" x2="104" y1="28" y2="96"><stop stop-color="#7cf8ff"/><stop offset=".52" stop-color="#8d7bff"/><stop offset="1" stop-color="#00e08a"/></linearGradient></defs>
+</svg>

@@ -1,0 +1,24 @@
+{
+  "name": "prae-technologies-mcp",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Public MCP server for Prae Technologies products only (PraeHire, Farad, PraChat, Mexty). JerryAI is never exposed.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "esbuild": "0.28.2"
+  }
+}

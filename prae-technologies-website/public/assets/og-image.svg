@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#05070b"/>
+  <g opacity=".7">
+    <circle cx="180" cy="120" r="180" fill="#112b45"/>
+    <circle cx="1010" cy="500" r="220" fill="#143322"/>
+    <circle cx="740" cy="90" r="150" fill="#261b55"/>
+  </g>
+  <path d="M120 390c210-180 370-160 550-40 130 86 250 92 410-60" fill="none" stroke="#7cf8ff" stroke-width="2" opacity=".45"/>
+  <text x="96" y="230" fill="#f7fbff" font-family="Inter, Arial, sans-serif" font-size="72" font-weight="700">Prae Technologies</text>
+  <text x="100" y="318" fill="#aebdd0" font-family="Inter, Arial, sans-serif" font-size="36">Technology for Humanity. AI for Everyone.</text>
+  <rect x="100" y="420" width="300" height="64" rx="32" fill="#f7fbff"/>
+  <text x="136" y="462" fill="#05070b" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700">Explore Products</text>
+</svg>

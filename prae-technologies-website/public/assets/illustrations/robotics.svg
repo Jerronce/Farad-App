@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none" role="img" aria-label="Robotics and logistics illustration">
+  <rect width="640" height="360" rx="28" fill="#07140f"/>
+  <path d="M80 270h480" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+  <rect x="120" y="180" width="120" height="90" rx="16" fill="rgba(0,224,138,.12)" stroke="#00e08a" stroke-width="3"/>
+  <circle cx="150" cy="270" r="14" fill="#00e08a"/><circle cx="210" cy="270" r="14" fill="#00e08a"/>
+  <path d="M240 210h80l40 40v20h-120v-60z" fill="rgba(124,248,255,.1)" stroke="#7cf8ff" stroke-width="3"/>
+  <circle cx="280" cy="270" r="14" fill="#7cf8ff"/><circle cx="340" cy="270" r="14" fill="#7cf8ff"/>
+  <rect x="400" y="120" width="140" height="150" rx="24" fill="rgba(141,123,255,.12)" stroke="#8d7bff" stroke-width="3"/>
+  <circle cx="470" cy="170" r="22" fill="none" stroke="#8d7bff" stroke-width="4"/>
+  <rect x="430" y="210" width="80" height="12" rx="6" fill="#8d7bff" opacity=".7"/>
+  <rect x="445" y="232" width="50" height="12" rx="6" fill="#66a6ff" opacity=".7"/>
+  <path d="M160 120c40-40 100-40 140 0" stroke="#7cf8ff" stroke-width="3" stroke-dasharray="6 8"/>
+  <text x="80" y="56" fill="#f7fbff" font-family="Segoe UI,sans-serif" font-size="20" font-weight="700">Logistics · Robotics</text>
+  <text x="80" y="84" fill="#aebdd0" font-family="Segoe UI,sans-serif" font-size="14">Route intelligence and autonomous systems</text>
+</svg>
