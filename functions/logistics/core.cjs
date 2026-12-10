@@ -145,8 +145,8 @@ function kmBetween(a, b) {
   const n = Math.sin(dlat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dlon / 2) ** 2;
   return Math.max(1, Math.round(6371 * 2 * Math.atan2(Math.sqrt(n), Math.sqrt(1 - n)) * 10) / 10);
 }
-function activeDriver(d, intent, now, route) {
-  return d && coversRoute(d,route,intent.country) && d.status === 'verified' && d.verification?.approved === true && d.verification?.method === 'human-review-v1' && d.available === true && d.pricing?.currency === 'USD' && Number.isFinite(d.pricing?.baseFeeUsd) && d.pricing.baseFeeUsd > 0 && Number.isFinite(d.pricing?.perKmUsd) && d.pricing.perKmUsd > 0 && !d.activeTripId && (!d.hold || d.hold.until <= now) && country(d.contact?.country) === intent.country && clean(d.vehicle?.type).toLowerCase() === intent.vehicleType && (intent.vehicleType !== 'truck' || Number(d.verifiedCapacityKg) >= intent.cargoKg);
+function activeDriver(d, intent, now, route, verificationMethod = 'human-review-v1') {
+  return d && coversRoute(d,route,intent.country) && d.status === 'verified' && d.verification?.approved === true && d.verification?.method === verificationMethod && d.available === true && d.pricing?.currency === 'USD' && Number.isFinite(d.pricing?.baseFeeUsd) && d.pricing.baseFeeUsd > 0 && Number.isFinite(d.pricing?.perKmUsd) && d.pricing.perKmUsd > 0 && !d.activeTripId && (!d.hold || d.hold.until <= now) && country(d.contact?.country) === intent.country && clean(d.vehicle?.type).toLowerCase() === intent.vehicleType && (intent.vehicleType !== 'truck' || Number(d.verifiedCapacityKg) >= intent.cargoKg);
 }
 function accessible(actor, t) {
   return actor.admin === true || t.riderUid === actor.uid || t.driverUid === actor.uid;
@@ -159,8 +159,10 @@ function createService({
   newId = randomUUID,
   countries = COUNTRIES,
   ecosystemProvisioner = null,
-  creditPurchasesEnabled = false
+  creditPurchasesEnabled = false,
+  simulationOnly = false
 }) {
+  const verificationMethod = simulationOnly ? 'volunteer-simulation-v1' : 'human-review-v1';
   const now = () => clock();
   const usage=createUsage({store,clock:now,fail});
   const event = (tx, actor, action, reference) => tx.set('farad_audit', newId(), {
@@ -196,7 +198,7 @@ function createService({
     const searchUsage=await usage.consume(actor, "driverSearches");
     const km = kmBetween(pickup, destination);
     const drivers = await store.query('drivers', 'status', 'verified', 50);
-    const available = drivers.filter(d => activeDriver(d, intent, now(), {pickup,destination})).slice(0, 10);
+    const available = drivers.filter(d => activeDriver(d, intent, now(), {pickup,destination}, verificationMethod)).slice(0, 10);
     const result = [];
     for (const d of available) {
       const base = money(d.pricing?.baseFeeUsd),
@@ -205,6 +207,7 @@ function createService({
       if (amountCents > 100000000) continue;
       const quoteId = newId();
       const quote = {
+        ...(simulationOnly ? {simulationOnly:true} : {}),
         id: quoteId,
         ownerUid: actor.uid,
         driverId: d.id,
@@ -226,6 +229,7 @@ function createService({
       await store.run(tx => tx.set('farad_quotes', quoteId, quote));
       result.push({
         quoteId,
+        ...(simulationOnly ? {simulationOnly:true} : {}),
         approvalToken: quote.approvalToken,
         driver: {
           id: d.id,
@@ -247,7 +251,7 @@ function createService({
     return {
       quotes: result,
       usage:searchUsage,
-      notice: result.length ? 'Estimates from verified, opted-in drivers. No booking exists until you approve and an assigned driver accepts.' : 'No verified available driver matches this request. No booking was made.'
+      notice: simulationOnly ? (result.length ? 'Practice estimates from available volunteers. No money is due and no real trip will take place.' : 'No volunteer driver is available for practice yet. Ask your test partner to go available.') : result.length ? 'Estimates from verified, opted-in drivers. No booking exists until you approve and an assigned driver accepts.' : 'No verified available driver matches this request. No booking was made.'
     };
   }
   async function book(actor, b) {
@@ -274,7 +278,7 @@ function createService({
       validateIntent(q.intent, now(), countries);
       const dispatchBudget=await usage.inspect(actor, "dispatches", tx);
       const driver = await tx.get('drivers', q.driverId);
-      if (!activeDriver(driver, q.intent, now(), q.route) || (driver.pricingVersion || '') !== q.pricingVersion) fail(409, 'DRIVER_UNAVAILABLE', 'Driver availability or pricing changed. Request a fresh estimate.');
+      if (!activeDriver(driver, q.intent, now(), q.route, verificationMethod) || (driver.pricingVersion || '') !== q.pricingVersion) fail(409, 'DRIVER_UNAVAILABLE', 'Driver availability or pricing changed. Request a fresh estimate.');
       const riderProfile = await tx.get('users', actor.uid);
       if (!clean(riderProfile?.phone, 40)) fail(400, 'PROFILE_PHONE_REQUIRED', 'Add a contact phone to your own profile before requesting a driver.');
       const bookingId = newId(),
@@ -282,6 +286,7 @@ function createService({
       const t = {
         id: bookingId,
         schemaVersion: 1,
+        ...(simulationOnly ? {simulationOnly:true} : {}),
         riderUid: actor.uid,
         riderName: clean(actor.name || 'Rider', 100),
         riderPhone: clean(riderProfile.phone, 40),
@@ -346,7 +351,7 @@ function createService({
       if (t.status === 'awaiting_driver_response' && t.acceptUntil <= now()) {
         target = 'expired';
       } else if (action === 'accept') {
-        if (!driver || d?.status !== 'verified' || d.verification?.approved !== true || d.verification?.method !== 'human-review-v1' || !coversRoute(d,t.route,t.country)) fail(403, 'DRIVER_REQUIRED', 'Only the assigned verified driver can confirm.');
+        if (!driver || d?.status !== 'verified' || d.verification?.approved !== true || d.verification?.method !== verificationMethod || !coversRoute(d,t.route,t.country)) fail(403, 'DRIVER_REQUIRED', 'Only the assigned verified driver can confirm.');
         if (t.status === 'confirmed') return t;
         if (t.status !== 'awaiting_driver_response' || d.hold?.bookingId !== bookingId || d.activeTripId) fail(409, 'INVALID_TRANSITION', 'This booking cannot be accepted.');
         target = 'confirmed';
@@ -390,7 +395,7 @@ function createService({
         bookingId,
         confirmedBy: actor.uid,
         confirmedAt: now(),
-        provider: 'Farad verified driver network',
+        provider: simulationOnly ? 'Farad volunteer simulation; no real trip or payment' : 'Farad verified driver network',
         amountCents: t.quote.amountCents,
         currency: 'USD'
       };
@@ -509,6 +514,7 @@ function createService({
   }
   async function reviewDriver(actor, p) {
     actorOf(actor);
+    if (simulationOnly) fail(403, 'BETA_SIMULATION_ONLY', 'Simulation driver access uses beta participation review only.');
     if (actor.admin !== true) fail(403, 'ADMIN_REQUIRED', 'Administrator permission is required.');
     id(p.driverId);
     if (typeof p.approved !== 'boolean' || !clean(p.evidenceReference, 160) || !Number.isFinite(p.capacityKg) || p.capacityKg <= 0 || p.capacityKg > 100000) fail(400, 'INVALID_REVIEW', 'A verification evidence reference and supported capacity are required.');
