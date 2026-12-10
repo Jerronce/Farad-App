@@ -10,6 +10,7 @@ html[data-company-theme=light] .product-visual{--text:#fff;--muted:#e0e7ee;color
 @media(max-width:1100px){:root{--header-h:120px}.hero{padding-top:170px}}
 .split>*{min-width:0}.contact{overflow-wrap:anywhere}.contact-founder>div,.contact-meta,.contact-meta>*{min-width:0;max-width:100%}.contact a,.contact strong,.contact span{overflow-wrap:anywhere}.platform-console pre{max-width:100%;overflow:auto}.platform-console{min-width:0}
 @media(max-width:540px){.contact .split{grid-template-columns:minmax(0,1fr)}.contact-founder{min-width:0}.assistant-heading>div{min-width:0}}
-html[data-company-theme=light] :is(.company-theme-label,#company-prompt-form>label,.company-account-dialog label){color:#10263e}
+html[data-company-theme=light] :is(.company-theme-label,#company-prompt-form>label,.company-account-dialog label,.company-mcp-details label){color:#10263e}
+html[data-company-theme=light] .site-header{background:#f5f8fcf5!important}
 
 .company-mcp-details{margin-top:24px;border:1px solid var(--line);border-radius:16px;padding:20px}.company-mcp-details summary{cursor:pointer;min-height:44px;font-weight:700;color:var(--text)}.company-mcp-details p{line-height:1.7}.company-mcp-details input{display:block;width:100%;max-width:100%;min-width:0;padding:12px;font:inherit;font-size:.8rem;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;margin:10px 0}.company-mcp-details .button{margin:8px 8px 0 0}
