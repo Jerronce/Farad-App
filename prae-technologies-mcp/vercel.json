@@ -1,20 +1,59 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/sse", "destination": "/api/sse" },
-    { "source": "/health", "destination": "/api/health" },
-    { "source": "/status", "destination": "/api/status" },
-    { "source": "/tools", "destination": "/api/tools" },
-    { "source": "/", "destination": "/index.html" }
+    {
+      "source": "/oauth/:action",
+      "destination": "/api/oauth?mcp_action=:action"
+    },
+    {
+      "source": "/.well-known/:discovery",
+      "destination": "/api/oauth?mcp_discovery=:discovery"
+    },
+    {
+      "source": "/concierge",
+      "destination": "/api/concierge"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/sse",
+      "destination": "/api/sse"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/status",
+      "destination": "/api/status"
+    },
+    {
+      "source": "/tools",
+      "destination": "/api/tools"
+    },
+    {
+      "source": "/",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
       ]
     }
   ]
