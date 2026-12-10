@@ -1,0 +1,490 @@
+{
+  "founder": {
+    "name": "Jeremiah Adedurin",
+    "roles": [
+      "Founder of Prae Technologies",
+      "Computer Science Graduate, Magna Cum Laude",
+      "AI Engineer",
+      "Software Engineer",
+      "Product Builder"
+    ],
+    "email": "JeremiahAdedurin@my.uopeople.edu",
+    "photo": "/assets/people/jeremiah-adedurin.webp",
+    "linkedin": "https://www.linkedin.com/in/jerronce",
+    "summary": "Jeremiah Adedurin is an AI Engineer, Software Engineer, and Founder of Prae Technologies. He graduated from the University of the People with a Bachelor of Science in Computer Science, earning Magna Cum Laude (High Honors). He develops AI-powered products and software solutions for a global audience.",
+    "why": "Prae Technologies started from a practical conviction: powerful technology should feel useful, clear, and human. After years of learning design, software engineering, and product craft, Jeremiah began shipping AI products that solve everyday problems rather than only demonstrating technical possibility.",
+    "vision": "A world where intelligent software, automation, and future systems expand human potential without sacrificing privacy, clarity, or agency.",
+    "mission": "Build AI products and developer platforms that simplify real work — hiring, logistics, communication, career growth, and personal knowledge — while preparing Prae AI as a long-term foundation for builders.",
+    "background": [
+      "Bachelor of Science (B.Sc.) in Computer Science, Magna Cum Laude (High Honors), University of the People, with a foundation in software engineering and systems thinking.",
+      "Hands-on builder across frontend, product design, automation, and applied AI.",
+      "Founder-operator shipping multiple products under one company vision.",
+      "Focused on privacy, human approval where automation is sensitive, and long-term platform design."
+    ]
+  },
+  "company": {
+    "mission": "Create intelligent systems that are useful, private, reliable, and understandable.",
+    "vision": "Become a trusted technology company for AI software, automation platforms, and future developer infrastructure.",
+    "whyExists": "Prae Technologies exists to turn modern AI capability into dependable products people can actually use — for work, movement, communication, learning, and building. The company is independent, product-led, and oriented toward long-term systems rather than short-lived demos.",
+    "innovation": "Innovation at Prae means careful iteration: ship useful interfaces, measure real outcomes, protect user agency, and expand the platform only when foundations are solid.",
+    "researchFocus": "Applied research across assistants, agent automation, memory systems, developer APIs, safety, and robotics interfaces — always connected to product reality.",
+    "values": [
+      {
+        "title": "Innovation",
+        "text": "Build new things carefully, test them honestly, and make them useful in the real world."
+      },
+      {
+        "title": "Integrity",
+        "text": "Represent the journey truthfully. Prefer clear progress over exaggerated claims."
+      },
+      {
+        "title": "Privacy",
+        "text": "Protect user data, secrets, and personal context as a first principle, not an afterthought."
+      },
+      {
+        "title": "Human-Centered AI",
+        "text": "Design AI that supports people, keeps humans in control, and respects agency."
+      },
+      {
+        "title": "Long-Term Thinking",
+        "text": "Ship platforms that can improve over years — not just demos that look good for a day."
+      },
+      {
+        "title": "Craft",
+        "text": "Care about clarity, performance, design quality, and the details users feel every day."
+      }
+    ],
+    "registeredName": "Prae Automation Systems"
+  },
+  "timeline": [
+    {
+      "year": "Foundation",
+      "title": "Learning design and software development",
+      "text": "Prae Technologies grew from hands-on learning in design, frontend development, product thinking, and practical software building."
+    },
+    {
+      "year": "Growth",
+      "title": "Completing Computer Science studies",
+      "text": "Jeremiah Adedurin deepened technical foundations while building real products — treating every project as a step toward stronger engineering depth."
+    },
+    {
+      "year": "Build phase",
+      "title": "Building multiple AI platforms",
+      "text": "The company direction became clearer through experiments in AI assistants, hiring tools, logistics, chat, memory, and developer systems."
+    },
+    {
+      "year": "Product",
+      "title": "Launching JerryAI",
+      "text": "JerryAI became the private career assistant for job search, CV tailoring, application tracking, and desktop automation with human approval."
+    },
+    {
+      "year": "Expansion",
+      "title": "Launching PraeHire, Farad AI, PraChat AI, and Mexty",
+      "text": "Each product explores a different real-world problem: work, logistics, communication, memory, and intelligent automation."
+    },
+    {
+      "year": "Platform",
+      "title": "Building the Prae AI Platform",
+      "text": "The long-term platform vision is to provide models, APIs, SDKs, billing, usage analytics, and developer tools under one Prae ecosystem."
+    }
+  ],
+  "roadmap": [
+    {
+      "title": "Robotics",
+      "status": "Planned",
+      "text": "Interfaces between AI reasoning and physical-world systems."
+    },
+    {
+      "title": "Autonomous Systems",
+      "status": "Planned",
+      "text": "Careful automation with audit trails and human oversight."
+    },
+    {
+      "title": "Healthcare AI",
+      "status": "Planned",
+      "text": "Human-centered support tools for safer information workflows."
+    },
+    {
+      "title": "Education AI",
+      "status": "Planned",
+      "text": "Learning assistants and accessible knowledge systems."
+    },
+    {
+      "title": "Logistics",
+      "status": "In progress",
+      "text": "Continued expansion of Farad AI routing and fleet intelligence."
+    },
+    {
+      "title": "Productivity",
+      "status": "In progress",
+      "text": "Assistants and automation that reduce busywork."
+    },
+    {
+      "title": "AI Infrastructure",
+      "status": "Live",
+      "text": "Prae API is live — keys, usage tracking, and monthly billing today; console and models next."
+    },
+    {
+      "title": "Enterprise AI",
+      "status": "Planned",
+      "text": "Secure deployments and team workflows for organizations."
+    },
+    {
+      "title": "Research",
+      "status": "Ongoing",
+      "text": "Applied research in agents, memory, safety, and robotics interfaces."
+    }
+  ],
+  "futureTechnologies": [
+    {
+      "title": "Reasoning systems",
+      "text": "Multi-step models for planning, analysis, and complex product workflows."
+    },
+    {
+      "title": "Vision intelligence",
+      "text": "Image understanding for logistics, robotics, and real-world interfaces."
+    },
+    {
+      "title": "Speech interfaces",
+      "text": "Voice input and natural speech experiences across Prae products."
+    },
+    {
+      "title": "Robotics APIs",
+      "text": "Bridges between software intelligence and physical systems."
+    },
+    {
+      "title": "Personal memory",
+      "text": "Private knowledge systems that stay under user control."
+    },
+    {
+      "title": "Enterprise platforms",
+      "text": "Secure, auditable AI infrastructure for teams and organizations."
+    }
+  ],
+  "platformVision": "Prae AI is the long-term intelligence layer for builders. The first piece — the Prae API — is live today with keys, usage tracking, and monthly billing. Over time it will grow into models, SDKs, hosting, and a full developer dashboard on one coherent foundation.",
+  "platformFeatures": [
+    {
+      "title": "Reasoning Models",
+      "status": "Planned",
+      "text": "Deeper multi-step reasoning for complex product tasks."
+    },
+    {
+      "title": "Vision Models",
+      "status": "Planned",
+      "text": "Image understanding for real-world applications."
+    },
+    {
+      "title": "Speech Models",
+      "status": "Planned",
+      "text": "Speech input and voice-enabled product experiences."
+    },
+    {
+      "title": "Embeddings",
+      "status": "Planned",
+      "text": "Semantic search and retrieval for apps and knowledge systems."
+    },
+    {
+      "title": "Robotics APIs",
+      "status": "Planned",
+      "text": "Interfaces for connecting intelligence to physical systems."
+    },
+    {
+      "title": "Developer Dashboard",
+      "status": "Live",
+      "text": "Look up your subscription, copy and rotate keys — right on this page."
+    },
+    {
+      "title": "Billing",
+      "status": "Live",
+      "text": "Monthly USD plans with Flutterwave checkout and backend verification."
+    },
+    {
+      "title": "API Keys",
+      "status": "Live",
+      "text": "Create, rotate, and revoke private keys — start free, no payment."
+    },
+    {
+      "title": "SDKs",
+      "status": "Planned",
+      "text": "JavaScript and Python SDKs for rapid integration."
+    },
+    {
+      "title": "Playground",
+      "status": "Planned",
+      "text": "Interactive model testing and prompt workspace."
+    },
+    {
+      "title": "Private Beta",
+      "status": "Open for requests",
+      "text": "Early access for selected builders and partners."
+    },
+    {
+      "title": "Model Hosting",
+      "status": "Planned",
+      "text": "Hosted inference paths for production applications."
+    },
+    {
+      "title": "Enterprise APIs",
+      "status": "Planned",
+      "text": "Hardened endpoints, quotas, and organization controls."
+    },
+    {
+      "title": "Foundation Models",
+      "status": "Planned",
+      "text": "General-purpose Prae models for product builders."
+    }
+  ],
+  "developerPortal": [
+    {
+      "title": "Getting Started",
+      "status": "Live",
+      "text": "Issue a free key and make your first request in under a minute."
+    },
+    {
+      "title": "API Documentation",
+      "status": "Live",
+      "text": "Full OpenAPI reference with examples at prae-api.vercel.app/docs."
+    },
+    {
+      "title": "API Keys",
+      "status": "Live",
+      "text": "Create and rotate private keys for secure access."
+    },
+    {
+      "title": "Authentication",
+      "status": "Live",
+      "text": "Send your key as the X-Prae-API-Key header on every request."
+    },
+    {
+      "title": "Examples",
+      "status": "Live",
+      "text": "Copy-ready curl snippets right here on this page."
+    },
+    {
+      "title": "Rate Limits",
+      "status": "Live",
+      "text": "Per-plan limits enforced live — free tier includes 15 requests/min."
+    },
+    {
+      "title": "Pricing",
+      "status": "Live",
+      "text": "Free tier plus transparent monthly USD plans below."
+    },
+    {
+      "title": "Status",
+      "status": "Live",
+      "text": "Health, provider config, and request IDs in every error response."
+    },
+    {
+      "title": "SDKs",
+      "status": "Planned",
+      "text": "Official JavaScript and Python client libraries."
+    },
+    {
+      "title": "Playground",
+      "status": "Planned",
+      "text": "Try models interactively before shipping."
+    },
+    {
+      "title": "Changelog",
+      "status": "Planned",
+      "text": "Model and API release notes over time."
+    },
+    {
+      "title": "Models",
+      "status": "Planned",
+      "text": "prae-fast, prae-smart, prae-heavy, prae-code, prae-vision."
+    }
+  ],
+  "developerModels": [
+    "prae-fast",
+    "prae-smart",
+    "prae-heavy",
+    "prae-code",
+    "prae-vision"
+  ],
+  "apiServices": [
+    "ai",
+    "weather",
+    "maps",
+    "geocode",
+    "search",
+    "time",
+    "currency",
+    "vision",
+    "text",
+    "health"
+  ],
+  "developerSteps": [
+    {
+      "step": "01",
+      "title": "Get a key",
+      "text": "Start free — no payment, no signup. Or pick a monthly plan via Flutterwave checkout."
+    },
+    {
+      "step": "02",
+      "title": "Call the API",
+      "text": "Send your key as the X-Prae-API-Key header to any /api/v1 route."
+    },
+    {
+      "step": "03",
+      "title": "Monitor usage",
+      "text": "Read remaining quota and rate limits from /api/v1/account/usage."
+    },
+    {
+      "step": "04",
+      "title": "Ship and scale",
+      "text": "Rotate or revoke keys anytime; upgrade your plan when you grow."
+    }
+  ],
+  "stats": [
+    {
+      "value": "5",
+      "label": "Product directions"
+    },
+    {
+      "value": "AI-first",
+      "label": "Company focus"
+    },
+    {
+      "value": "Private beta",
+      "label": "Prae AI roadmap"
+    },
+    {
+      "value": "Independent",
+      "label": "Company structure"
+    }
+  ],
+  "domains": [
+    {
+      "title": "Artificial Intelligence",
+      "text": "Assistants, reasoning systems, and applied model experiences."
+    },
+    {
+      "title": "Robotics",
+      "text": "Interfaces between software intelligence and physical systems."
+    },
+    {
+      "title": "Logistics",
+      "text": "Routing, fleet visibility, and operational automation via Farad AI."
+    },
+    {
+      "title": "Career Technology",
+      "text": "Hiring tools and private career systems that support real work."
+    },
+    {
+      "title": "Healthcare",
+      "text": "Planned human-centered support tools with careful safety framing."
+    },
+    {
+      "title": "Communication",
+      "text": "Conversational AI and product experiences for clear interaction."
+    },
+    {
+      "title": "Developer APIs",
+      "text": "Explore API plans, documentation and the developer dashboard."
+    },
+    {
+      "title": "Future Innovation",
+      "text": "Long-horizon research across agents, memory, and infrastructure."
+    }
+  ],
+  "research": [
+    {
+      "title": "AI assistants",
+      "text": "Personal and professional assistants that understand tasks, context, and user intent."
+    },
+    {
+      "title": "Agent automation",
+      "text": "Careful automation systems with human approval, audit trails, and recoverable workflows."
+    },
+    {
+      "title": "Developer APIs",
+      "text": "Future APIs and SDKs for building intelligent products on Prae infrastructure."
+    },
+    {
+      "title": "Robotics interfaces",
+      "text": "Early roadmap work for connecting AI reasoning to physical-world systems."
+    },
+    {
+      "title": "Memory systems",
+      "text": "Personal knowledge graphs and long-context product experiences."
+    },
+    {
+      "title": "Safety & privacy",
+      "text": "Practical safeguards for private data, approvals, and trustworthy automation."
+    }
+  ],
+  "careers": [
+    {
+      "title": "Engineering",
+      "text": "Product engineering across web, mobile, and AI systems."
+    },
+    {
+      "title": "AI Research",
+      "text": "Applied research for assistants, agents, and platforms."
+    },
+    {
+      "title": "Design",
+      "text": "Product design, brand systems, and interaction craft."
+    },
+    {
+      "title": "Product",
+      "text": "Shape roadmaps, user outcomes, and shipping quality."
+    },
+    {
+      "title": "Life at Prae",
+      "text": "Builder culture, clear communication, and long-term craft."
+    },
+    {
+      "title": "Remote-first",
+      "text": "Future roles designed for focused, distributed collaboration."
+    }
+  ],
+  "news": [
+    {
+      "title": "Company announcements",
+      "category": "Announcements",
+      "text": "Major milestones and company updates will appear here."
+    },
+    {
+      "title": "Engineering notes",
+      "category": "Engineering",
+      "text": "How Prae Technologies builds products, platforms, and tools."
+    },
+    {
+      "title": "Research direction",
+      "category": "Research",
+      "text": "Applied research themes across assistants, agents, and safety."
+    },
+    {
+      "title": "Product progress",
+      "category": "Products",
+      "text": "Updates from Farad AI, PraeHire, PraChat, Mexty, and JerryAI."
+    }
+  ],
+  "contactTopics": [
+    "Business enquiries",
+    "Media",
+    "Support",
+    "Developer support",
+    "Partnerships",
+    "Private Beta",
+    "Careers"
+  ],
+  "officeStatus": "Remote-first | Building globally | No physical office yet",
+  "social": [
+    {
+      "label": "Email",
+      "href": "mailto:JeremiahAdedurin@my.uopeople.edu"
+    },
+    {
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/jerronce"
+    },
+    {
+      "label": "Private Beta",
+      "href": "#beta"
+    }
+  ]
+}

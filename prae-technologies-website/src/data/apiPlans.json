@@ -1,0 +1,47 @@
+[
+  {
+    "id": "free",
+    "name": "Free",
+    "priceUsd": 0,
+    "monthlyRequests": 2000,
+    "rateLimitPerMinute": 15,
+    "description": "Try the gateway with a keyless-payment free tier. One key per email.",
+    "features": ["2,000 requests/month", "All keyless services (text, time, currency)", "15 requests/minute", "Community support"]
+  },
+  {
+    "id": "starter",
+    "name": "Starter",
+    "priceUsd": 9,
+    "monthlyRequests": 10000,
+    "rateLimitPerMinute": 60,
+    "description": "For prototypes, student projects, and early experiments.",
+    "features": ["Unified gateway access", "API key dashboard", "Basic usage tracking", "Community support"]
+  },
+  {
+    "id": "developer",
+    "name": "Developer",
+    "priceUsd": 29,
+    "monthlyRequests": 50000,
+    "rateLimitPerMinute": 180,
+    "description": "For builders shipping small production apps.",
+    "features": ["Higher request allowance", "AI and search routes when configured", "Usage analytics", "Email support"]
+  },
+  {
+    "id": "pro",
+    "name": "Pro",
+    "priceUsd": 79,
+    "monthlyRequests": 200000,
+    "rateLimitPerMinute": 600,
+    "description": "For teams building reliable customer-facing workflows.",
+    "features": ["Larger monthly quota", "Weather and geocoding routes when configured", "Priority support", "Provider abstraction layer"]
+  },
+  {
+    "id": "business",
+    "name": "Business",
+    "priceUsd": 199,
+    "monthlyRequests": 750000,
+    "rateLimitPerMinute": 1800,
+    "description": "For organizations that need predictable limits and support.",
+    "features": ["Business quota", "Custom provider routing", "Integration support", "Expandable usage policy"]
+  }
+]

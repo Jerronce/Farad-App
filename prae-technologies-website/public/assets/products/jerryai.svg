@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">JerryAI</title>
+  <defs>
+    <linearGradient id="jg" x1="18" y1="20" x2="110" y2="108">
+      <stop stop-color="#7cf8ff"/><stop offset="1" stop-color="#00e08a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="#061018"/>
+  <path d="M40 86V42h16c14 0 24 8 24 20s-10 20-24 20H56v4H40zm16-16h8c6 0 10-3 10-8s-4-8-10-8h-8v16z" fill="url(#jg)"/>
+  <path d="M88 42v44h-14" fill="none" stroke="#7cf8ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="96" cy="34" r="7" fill="#00e08a"/>
+</svg>

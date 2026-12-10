@@ -1,0 +1,10 @@
+{
+  "defaultLocale": "en",
+  "locales": {
+    "en": {
+      "company": "Prae Technologies",
+      "heroHeadline": "Technology for Humanity. AI for Everyone.",
+      "heroSubheading": "Prae Technologies builds AI software, intelligent platforms, automation systems, and future technologies designed to simplify life and solve real-world problems."
+    }
+  }
+}

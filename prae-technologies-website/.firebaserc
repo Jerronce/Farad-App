@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "farad-5bc61"
+  },
+  "targets": {
+    "farad-5bc61": {
+      "hosting": {
+        "prae-technologies": [
+          "prae-technologies"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
