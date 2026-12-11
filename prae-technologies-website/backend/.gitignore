@@ -1,0 +1,9 @@
+.vercel
+.env*
+!.env.example
+.venv/
+.build/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+*.sqlite3

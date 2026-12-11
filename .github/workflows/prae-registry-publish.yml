@@ -1,0 +1,43 @@
+name: Publish Prae MCP Registry listing
+on:
+  push:
+    branches: [release/prae-public-registry-20261211]
+    paths: [prae-technologies-mcp/server.json, .github/workflows/prae-registry-publish.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prae-official-registry-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Jerronce/Farad-App'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Confirm production endpoint and public materials
+        shell: bash
+        run: |
+          set -euo pipefail
+          node prae-technologies-mcp/scripts/check-public-listing.mjs
+      - name: Download pinned publisher with verified digest
+        working-directory: prae-technologies-mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --output publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.1/mcp-publisher_linux_amd64.tar.gz
+          echo 'a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc  publisher.tar.gz' | sha256sum --check --status
+          tar xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate
+      - name: Publish using short-lived GitHub OIDC identity
+        working-directory: prae-technologies-mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
+      - name: Verify the exact public listing
+        run: node prae-technologies-mcp/scripts/check-public-listing.mjs --published

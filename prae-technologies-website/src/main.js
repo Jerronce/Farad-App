@@ -8,7 +8,7 @@ const copy = locales.locales[locales.defaultLocale];
 const founder = site.founder;
 const app = document.querySelector("#app");
 const FORM_ENDPOINT = "https://formsubmit.co/ajax/JeremiahAdedurin@my.uopeople.edu";
-const API_BASE_URL = import.meta.env.VITE_PRAE_API_BASE_URL || "";
+const API_BASE_URL = new URLSearchParams(location.search).get('prae_api_test')==='1'?'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api-staging':(import.meta.env.VITE_PRAE_API_BASE_URL||'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api');
 const FLUTTERWAVE_PUBLIC_KEY = import.meta.env.VITE_FLUTTERWAVE_PUBLIC_KEY || "";
 
 const pageMarkup = `
@@ -23,6 +23,7 @@ const pageMarkup = `
       <a href="#top">Home</a>
       <a href="#products">Products</a>
       <a href="#developers">Developers</a>
+      <a href="/ai-integrations/">AI integrations</a>
       <a href="#research">Research</a>
       <a href="#platform">Prae AI</a>
       <a href="#careers">Careers</a>
@@ -192,21 +193,19 @@ const pageMarkup = `
     <section id="platform" class="section platform section-bleed">
       <div class="platform-inner">
         <div>
-          <span class="status-pill">Live Now — Prae API</span>
+          <span class="status-pill">Prae API — account access</span>
           <h2>Prae AI Platform</h2>
           <p>${site.platformVision}</p>
-          <p>Prae API is the developer gateway for Prae AI. It provides a clean public API over configured third-party providers for AI, weather, maps, geocoding, search, vision, embeddings, and other useful services. Provider services are not owned by Prae Technologies unless explicitly stated.</p>
+          <p>Prae API is the developer gateway for Prae AI. It provides customer API keys for configured services. Text, time and currency conversion are keyless upstream services; AI uses a configured third-party provider. Other provider routes become available only after their credentials and terms are verified. Provider services are not owned by Prae Technologies unless explicitly stated.</p>
           <p>The long-term vision is an independent developer platform for reasoning, vision, speech, embeddings, robotics APIs, model hosting, enterprise endpoints, billing, SDKs, and a full developer dashboard — built carefully and released when ready.</p>
           <img class="section-art tight" src="/assets/illustrations/developer.svg" alt="Prae AI developer platform preview" width="640" height="360" loading="lazy" decoding="async" />
         </div>
         <div class="platform-console" aria-label="Prae AI platform preview">
           <div class="console-bar"><span></span><span></span><span></span><em>prae-api · live</em></div>
-          <pre><code># Get a free API key — no payment, no signup
-curl -X POST https://prae-api.vercel.app/api/v1/billing/free-key
-
-# Use it immediately
-curl https://prae-api.vercel.app/api/v1/time?query=Nairobi \
-  -H "X-Prae-API-Key: prae_live_YOUR_KEY"</code></pre>
+          <pre><code># Sign in on this site and choose Get free access.
+# Keep your customer key on your own server.
+curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time?time_zone=Africa/Nairobi' \
+  -H "X-Prae-API-Key: YOUR_CUSTOMER_API_KEY"</code></pre>
           <div class="model-row">
             ${site.apiServices.map((service) => `<span>${service}</span>`).join("")}
           </div>
@@ -237,7 +236,7 @@ curl https://prae-api.vercel.app/api/v1/time?query=Nairobi \
             <div class="section-kicker">Prae API Pricing</div>
             <h2>One API. Many capabilities.</h2>
           </div>
-          <p>Start free without payment, then choose a monthly plan when you need more. Paid plans are activated only after backend Flutterwave verification — the frontend callback never grants access by itself.</p>
+          <p>Start free without payment, then choose a monthly plan when you need more. Sign in with a verified account first. Paid access lasts 30 days per verified Flutterwave payment; no automatic renewal is started. Capacity and provider limits apply.</p>
         </div>
         <div class="pricing-grid">
           ${apiPlans.map(renderApiPlanCard).join("")}
@@ -248,10 +247,10 @@ curl https://prae-api.vercel.app/api/v1/time?query=Nairobi \
           <div>
             <div class="section-kicker">Developer Dashboard</div>
             <h2 id="api-dashboard-title">Prae API access</h2>
-            <p>Enter a verified payment reference or transaction ID after checkout to retrieve the subscription status and issued API key.</p>
+            <p>Sign in to see your own plan and usage. After checkout, check its reference to verify payment. New keys appear once; you can rotate a lost key.</p>
           </div>
           <form class="dashboard-lookup" id="api-dashboard-form">
-            <label>Payment reference or transaction ID <input name="reference" required placeholder="prae_api_..." autocomplete="off" /></label>
+            <label>Checkout reference (optional) <input name="reference" placeholder="praeapi_live_..." autocomplete="off" /></label>
             <button class="button primary" type="submit">Check access</button>
           </form>
         </div>
@@ -262,14 +261,14 @@ curl https://prae-api.vercel.app/api/v1/time?query=Nairobi \
           <article><span>Rate limit</span><strong data-dashboard-field="rateLimit">-</strong></article>
         </div>
         <div class="api-key-panel">
-          <label>API key <input data-dashboard-field="apiKey" readonly value="API key appears after verified payment" /></label>
+          <label>API key <input data-dashboard-field="apiKey" readonly value="Sign in and choose a plan to create a key" /></label>
           <button class="button copy-api-key" type="button">Copy</button>
           <button class="button ghost rotate-api-key" type="button">Rotate key</button>
           <p class="form-note" data-dashboard-field="message" role="status" aria-live="polite"></p>
         </div>
         <div class="docs-grid">
           <article><strong>Authentication</strong><p>Send your customer key as <code>X-Prae-API-Key</code>. Keys identify plan, status, rate limit, and usage.</p></article>
-          <article><strong>Available routes</strong><p><code>/api/v1/health</code>, <code>/api/v1/ai</code>, <code>/api/v1/weather</code>, <code>/api/v1/maps</code>, <code>/api/v1/geocode</code>, <code>/api/v1/search</code>, <code>/api/v1/time</code>, <code>/api/v1/currency</code>, <code>/api/v1/vision</code>, and <code>/api/v1/text</code>.</p></article>
+          <article><strong>Available APIs</strong><p><code>/api/v1/health</code>, <code>/api/v1/text</code>, <code>/api/v1/time</code> and <code>/api/v1/currency</code>. AI is available to paid API accounts when the provider has capacity. Weather, maps, geocoding, search and vision remain unavailable until configured. Provider quotas can be lower than a plan’s overall request allowance.</p></article>
           <article><strong>Provider safety</strong><p>Prae API normalizes friendly errors and does not return raw upstream secrets, provider keys, or raw provider errors.</p></article>
           <article><strong>Self service</strong><p>Rotate or revoke keys and read usage from your dashboard or <code>/api/v1/account/usage</code>.</p></article>
         </div>
@@ -589,7 +588,8 @@ function renderProductCard(product) {
 function renderApiPlanCard(plan) {
   const isFree = plan.priceUsd === 0;
   const priceLine = isFree ? `<h3>Free<small>/month</small></h3>` : `<h3>$${plan.priceUsd}<small>/month</small></h3>`;
-  const action = isFree
+  const unavailable = plan.monthlyRequests > 200000;
+  const action = unavailable ? `<button class="button" type="button" disabled>Capacity not available yet</button>` : isFree
     ? `<button class="button primary api-plan-button" type="button" data-plan-id="${plan.id}">Start Free</button>`
     : `<button class="button primary api-plan-button" type="button" data-plan-id="${plan.id}">Choose ${plan.name}</button>`;
   return `
@@ -604,7 +604,8 @@ function renderApiPlanCard(plan) {
         <span>${plan.rateLimitPerMinute.toLocaleString()} requests/minute</span>
       </div>
       <ul>${plan.features.map((feature) => `<li>${feature}</li>`).join("")}</ul>
-      ${action}
+        ${action}
+        ${isFree ? '<p class="form-note">Limited pilot places. Sign-in and email verification required.</p>' : '<p class="form-note">30 days per verified payment. No automatic renewal. Provider quotas also apply.</p>'}
     </article>
   `;
 }
@@ -767,32 +768,8 @@ function bindApiProduct() {
   }
 }
 
-async function handleRotateApiKey() {
-  const keyInput = document.querySelector('[data-dashboard-field="apiKey"]');
-  if (!keyInput || !keyInput.value || keyInput.value.includes("appears after") || keyInput.value.includes("Rotate it")) {
-    setDashboardMessage("Paste your current key into the API key field first, then rotate.");
-    return;
-  }
-  if (!API_BASE_URL) {
-    setDashboardMessage("Set VITE_PRAE_API_BASE_URL to enable key rotation.");
-    return;
-  }
-  if (!window.confirm("Rotate this key? The current key stops working immediately.")) return;
-  setDashboardMessage("Rotating key...");
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/account/keys/rotate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ api_key: keyInput.value })
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(describeApiError(payload, "Rotation failed."));
-    keyInput.value = payload.api_key;
-    setDashboardMessage("New key issued. Save it now — the old key no longer works.");
-  } catch (error) {
-    setDashboardMessage(error.message || "Rotation failed.");
-  }
-}
+async function apiAccountRequest(path,{method='GET',body}={}){const company=await import('./concierge.js'),account=await company.requireCompanyAccount(),epoch=company.companyAccountEpoch();const response=await fetch(API_BASE_URL+'/api/v1'+path,{method,headers:{Authorization:'Bearer '+account.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(epoch!==company.companyAccountEpoch())throw Error('Your account changed. Please try again.');if(!response.ok)throw Error(describeApiError(data,'The API account could not respond.'));return {data,account};}
+async function handleRotateApiKey(){try{await(await import('./concierge.js')).requireCompanyAccount();if(!window.confirm('Create a replacement key? Your current key will stop working immediately.'))return;const {data}=await apiAccountRequest('/account/keys/rotate',{method:'POST',body:{}});renderDashboardSubscription(data);setDashboardMessage('Replacement key created. Copy it now; it will not be shown again.');}catch(error){setDashboardMessage(error.message);}}
 
 function describeApiError(payload, fallback) {
   // The backend returns { error: { code, message, request_id } }.
@@ -800,64 +777,7 @@ function describeApiError(payload, fallback) {
   return typeof detail === "string" ? detail : fallback;
 }
 
-async function handleApiPlanCheckout(event) {
-  const button = event.currentTarget;
-  const planId = button.dataset.planId;
-  const plan = apiPlans.find((item) => item.id === planId);
-  if (!plan) return;
-
-  if (!API_BASE_URL) {
-    setDashboardMessage("Set VITE_PRAE_API_BASE_URL to enable secure backend checkout.");
-    document.querySelector("#api-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    return;
-  }
-
-  const email = window.prompt(plan.priceUsd === 0
-    ? "Email for your free Prae API key (one key per email):"
-    : "Email for Prae API billing and dashboard access:");
-  if (!email) return;
-  const name = window.prompt("Name or company name:");
-
-  button.disabled = true;
-  const originalText = button.textContent;
-  button.textContent = plan.priceUsd === 0 ? "Issuing free key..." : "Starting checkout...";
-  try {
-    if (plan.priceUsd === 0) {
-      const freeResponse = await fetch(`${API_BASE_URL}/api/v1/billing/free-key?customer_email=${encodeURIComponent(email)}&customer_name=${encodeURIComponent(name || email)}`, {
-        method: "POST",
-        headers: { Accept: "application/json" }
-      });
-      const freePayload = await freeResponse.json().catch(() => ({}));
-      if (!freeResponse.ok) throw new Error(describeApiError(freePayload, "Free key could not be issued."));
-      window.localStorage.setItem("prae_api_reference", "free");
-      renderDashboardSubscription(freePayload);
-      setDashboardMessage("Free key issued. Save it now; the backend stores only a hash.");
-      document.querySelector("#api-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    const response = await fetch(`${API_BASE_URL}/api/v1/billing/checkout`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        plan_id: plan.id,
-        customer_email: email,
-        customer_name: name || email,
-        public_key_present: Boolean(FLUTTERWAVE_PUBLIC_KEY),
-        redirect_url: `${window.location.origin}${window.location.pathname}#api-dashboard`
-      })
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(describeApiError(payload, "Checkout could not be started."));
-    window.localStorage.setItem("prae_api_reference", payload.reference);
-    window.location.href = payload.payment_link;
-  } catch (error) {
-    setDashboardMessage(error.message || "Checkout failed. Confirm backend environment variables and try again.");
-    document.querySelector("#api-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  } finally {
-    button.disabled = false;
-    button.textContent = originalText;
-  }
-}
+async function handleApiPlanCheckout(event){const button=event.currentTarget,plan=apiPlans.find(p=>p.id===button.dataset.planId);if(!plan)return;const original=button.textContent;button.disabled=true;try{const account=await(await import('./concierge.js')).requireCompanyAccount();button.textContent=plan.priceUsd?'Opening secure checkout…':'Creating free API access…';const {data}=await apiAccountRequest(plan.priceUsd?'/billing/checkout':'/billing/free-key',{method:'POST',body:plan.priceUsd?{plan_id:plan.id}:{}});try{localStorage.setItem('prae_api_reference:'+account.uid,data.reference);}catch{}if(plan.priceUsd){const destination=new URL(data.payment_link);if(destination.protocol!=='https:'||!/(^|\.)(?:flutterwave\.com|dev-flutterwave\.com)$/.test(destination.hostname))throw Error('The checkout link could not be verified.');location.assign(destination.href);}else{renderDashboardSubscription(data);setDashboardMessage('Your free API key is ready. Copy it now; only its hash is stored.');document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}}catch(error){setDashboardMessage(error.message);document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}finally{button.disabled=false;button.textContent=original;}}
 
 async function handleDashboardLookup(event) {
   event.preventDefault();
@@ -865,33 +785,8 @@ async function handleDashboardLookup(event) {
   await loadDashboardAccess(reference);
 }
 
-async function handleBillingReturn() {
-  const params = new URLSearchParams(window.location.search);
-  const reference = params.get("tx_ref") || params.get("transaction_id") || window.localStorage.getItem("prae_api_reference");
-  if (reference && location.hash === "#api-dashboard") {
-    renderDeferredContent();
-    window.setTimeout(() => loadDashboardAccess(reference), 0);
-  }
-}
-
-async function loadDashboardAccess(reference) {
-  if (!API_BASE_URL) {
-    setDashboardMessage("Set VITE_PRAE_API_BASE_URL to connect the dashboard to the backend.");
-    return;
-  }
-  setDashboardMessage("Verifying payment with the backend...");
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/billing/subscription/${encodeURIComponent(reference)}`, {
-      headers: { Accept: "application/json" }
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(describeApiError(payload, "Subscription is not active yet."));
-    renderDashboardSubscription(payload);
-    setDashboardMessage(payload.api_key ? "Payment verified. Save this key now; the backend stores only a hash." : "Subscription found. Existing API keys are not re-displayed.");
-  } catch (error) {
-    setDashboardMessage(error.message || "Unable to verify subscription.");
-  }
-}
+async function handleBillingReturn(){const params=new URLSearchParams(location.search),reference=params.get('api_ref')||params.get('tx_ref');if(reference&&location.hash==='#api-dashboard'){renderDeferredContent();setTimeout(()=>loadDashboardAccess(reference,true,params.get('transaction_id')),0);}}
+async function loadDashboardAccess(reference,verify=false,transactionId=null){try{setDashboardMessage('Checking your signed-in API account…');const account=await(await import('./concierge.js')).requireCompanyAccount();if(!reference)try{reference=localStorage.getItem('prae_api_reference:'+account.uid);}catch{}let data;if(verify&&reference&&reference!=='free'){({data}=await apiAccountRequest('/billing/verify',{method:'POST',body:{reference,...(transactionId?{transaction_id:transactionId}:{})}}));}else if(reference&&reference!=='free'){({data}=await apiAccountRequest('/billing/subscription/'+encodeURIComponent(reference)));if(data.status==='pending'){({data}=await apiAccountRequest('/billing/verify',{method:'POST',body:{reference}}));}}else({data}=await apiAccountRequest('/account'));renderDashboardSubscription(data);setDashboardMessage(data.api_key?'Payment verified. Copy this key now; only its hash is stored.':data.status==='none'?'Choose a plan to create your API key.':'Your API account is up to date. Existing keys are not redisplayed.');}catch(error){setDashboardMessage(error.message);}}
 
 function renderDashboardSubscription(payload) {
   setDashboardField("plan", payload.plan_name || payload.plan_id || "Active plan");
@@ -899,15 +794,11 @@ function renderDashboardSubscription(payload) {
   setDashboardField("remaining", typeof payload.requests_remaining === "number" ? payload.requests_remaining.toLocaleString() : "-");
   setDashboardField("rateLimit", payload.rate_limit_per_minute ? `${payload.rate_limit_per_minute.toLocaleString()} requests/minute` : "-");
   const keyInput = document.querySelector('[data-dashboard-field="apiKey"]');
-  if (keyInput) keyInput.value = payload.api_key || "Key already issued. Rotate it from backend/admin tools.";
+  if (keyInput) keyInput.value = payload.api_key || (payload.key_prefix ? payload.key_prefix + "… — choose Rotate key for a replacement" : "Choose a plan to create a key");
 }
 
-async function copyDashboardApiKey() {
-  const input = document.querySelector('[data-dashboard-field="apiKey"]');
-  if (!input || !input.value || input.value.includes("appears after")) return;
-  await navigator.clipboard?.writeText(input.value);
-  setDashboardMessage("API key copied.");
-}
+async function copyDashboardApiKey(){try{await(await import('./concierge.js')).requireCompanyAccount();const input=document.querySelector('[data-dashboard-field="apiKey"]');if(!input||!/^prae_[-_A-Za-z0-9]{43}$/.test(input.value)){setDashboardMessage('Create or rotate your own key before copying.');return;}try{await navigator.clipboard.writeText(input.value);setDashboardMessage('API key copied. Keep it private.');}catch{input.select();setDashboardMessage('Select and copy your key from the field.');}}catch(error){setDashboardMessage(error.message);}}
+window.addEventListener('prae-account-change',()=>{const input=document.querySelector('[data-dashboard-field="apiKey"]');if(input)input.value='Sign in and choose a plan to create a key';for(const field of ['plan','status','remaining','rateLimit'])setDashboardField(field,'—');setDashboardMessage('Sign in with your own account to view API access.');});
 
 function setDashboardField(field, value) {
   const node = document.querySelector(`[data-dashboard-field="${field}"]`);
