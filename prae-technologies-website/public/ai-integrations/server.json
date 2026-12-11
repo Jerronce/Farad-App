@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.jerronce/prae-technologies",
+  "name": "io.github.Jerronce/prae-technologies",
   "title": "Prae Technologies",
   "description": "Secure product discovery, career drafts, PraChat support and Farad trip planning with your account.",
   "version": "2.0.0",
