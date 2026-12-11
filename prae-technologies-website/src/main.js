@@ -242,7 +242,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
           ${apiPlans.map(renderApiPlanCard).join("")}
         </div>
       </div>
-      <section id="api-dashboard" class="api-dashboard" aria-labelledby="api-dashboard-title">
+      <p class="form-note">Review <a href="/mcp/terms/">API purchase terms</a>, <a href="/mcp/privacy/">privacy</a> and the available services before paying. Each verified payment gives 30 days; no automatic renewal is started. <a href="/mcp/support/">Billing support</a>.</p><section id="api-dashboard" class="api-dashboard" aria-labelledby="api-dashboard-title">
         <div class="dashboard-header">
           <div>
             <div class="section-kicker">Developer Dashboard</div>
