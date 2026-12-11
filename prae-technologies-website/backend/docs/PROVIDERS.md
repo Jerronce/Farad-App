@@ -1,3 +1,9 @@
+# Active Supabase transport
+
+Production uses adapters/supabase, as documented in ../README.md. Text is local; time uses IANA Intl data; currency uses commercially permitted Frankfurter v2 blended rates; paid AI uses the configured Groq Free organization within shared quotas. Weather, maps, geocoding, search and vision are unavailable in the production adapter. Existing prices/allowances remain unchanged.
+
+The historical FastAPI provider catalogue below is retained for local development. It is not a statement that those providers are enabled in production. In particular, the old Open-Meteo time/geocoding adapter must not be activated for commercial API redistribution under its non-commercial free terms. No paid upstream tier is activated automatically.
+
 # Prae API — Provider & Limit Disclosures
 
 Prae API is an **aggregation/developer platform**. It does **not** own or operate
