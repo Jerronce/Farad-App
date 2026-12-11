@@ -24,7 +24,7 @@ Initial discovery requests public access and offline access. Additional product 
 
 ## Public installation
 
-The public [AI integrations page](https://praetechnologies.web.app/ai-integrations/) includes installation guides and downloadable configurations. The Official MCP Registry metadata is [server.json](./server.json), under `io.github.jerronce/prae-technologies`. Registry publication and curated directory approval are separate; consult the live listing rather than assuming approval from a working connection.
+The public [AI integrations page](https://praetechnologies.web.app/ai-integrations/) includes installation guides and downloadable configurations. The Official MCP Registry metadata is [server.json](./server.json), under `io.github.Jerronce/prae-technologies`. Registry publication and curated directory approval are separate; consult the live listing rather than assuming approval from a working connection.
 
 On 11 December 2026 the owner confirmed native ChatGPT, Grok and Claude connections. Automated OAuth/SDK tests are reported separately and do not certify every native-client workflow. Free client features, workspace policies and connector eligibility can vary. No subscription upgrade is required by this server.
 

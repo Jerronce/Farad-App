@@ -48,6 +48,6 @@ Farad/PraChat/PraeHire/Mexty deployments, customer data, live Flutterwave webhoo
 
 ## Public distribution
 
-Registry metadata is maintained in [server.json](./server.json) for `io.github.jerronce/prae-technologies`. The scoped publication workflow validates the production endpoint and public policy pages before using short-lived GitHub OIDC credentials. No provider key is included in the listing. Curated OpenAI, GitHub/VS Code and Claude listings have their own eligibility and review requirements.
+Registry metadata is maintained in [server.json](./server.json) for `io.github.Jerronce/prae-technologies`. The scoped publication workflow validates the production endpoint and public policy pages before using short-lived GitHub OIDC credentials. No provider key is included in the listing. Curated OpenAI, GitHub/VS Code and Claude listings have their own eligibility and review requirements.
 
 Public materials: [installation](https://praetechnologies.web.app/ai-integrations/), [privacy](https://praetechnologies.web.app/mcp/privacy/), [terms](https://praetechnologies.web.app/mcp/terms/), [support](https://praetechnologies.web.app/mcp/support/). Connecting the MCP has no separate fee; connected product allowances and optional product/API purchases apply. No MCP tool initiates a purchase, booking or administrative action.
