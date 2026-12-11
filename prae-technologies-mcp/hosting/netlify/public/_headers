@@ -1,0 +1,10 @@
+/*
+  Cache-Control: no-store
+  Netlify-CDN-Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/.well-known/openai-apps-challenge
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-store
+/.well-known/prae-mcp-domain-check
+  Content-Type: text/plain; charset=utf-8

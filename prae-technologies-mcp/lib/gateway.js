@@ -4,7 +4,7 @@ import {VERSION} from './catalog.js';
 import {RELEASE_ID} from './release-id.js';
 import {digest,SCOPES} from './oauth.js';
 import {Fault,fail} from './fault.js';
-const ORIGINS=['https://praetechnologies.web.app','https://praetechnologies.firebaseapp.com','https://prae-technologies.web.app','https://prae-technologies.firebaseapp.com','https://chatgpt.com','https://chat.openai.com','https://claude.ai','https://grok.com','https://console.x.ai','https://vscode.dev','https://insiders.vscode.dev'];
+const ORIGINS=['https://praetechnologies.online','https://praetechnologies.web.app','https://praetechnologies.firebaseapp.com','https://prae-technologies.web.app','https://prae-technologies.firebaseapp.com','https://chatgpt.com','https://chat.openai.com','https://claude.ai','https://grok.com','https://console.x.ai','https://vscode.dev','https://insiders.vscode.dev'];
 const compare=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const buckets=new Map();
 export function memoryRate(key,limit=30,now=Date.now()){
@@ -17,7 +17,7 @@ async function body(request,form=false){
   const reader=request.body?.getReader();let size=0;const chunks=[];if(reader)while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>24000){await reader.cancel();fail(413,'BODY_TOO_LARGE','Use a shorter request.');}chunks.push(value);}
   const raw=Buffer.concat(chunks).toString();try{const result=form?Object.fromEntries(new URLSearchParams(raw)):JSON.parse(raw);if(!result||typeof result!=='object'||Array.isArray(result))throw Error();return result;}catch{fail(400,'INVALID_BODY','That request could not be read.');}
 }
-export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],testOnly=false}){
+export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],testOnly=false,consentPage=issuer,domainTransport=false}){
   const protocol=createProtocol(runtime);
   return async function handler(request){
     const url=new URL(request.url),route=(url.pathname.replace(/^\/(?:functions\/v1\/)?prae-mcp(?:-staging)?(?=\/|$)/,'')||'/').replace(/^\/api\/mcp$/,'/mcp'),origin=request.headers.get('Origin');
@@ -33,7 +33,7 @@ export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],tes
       if(route==='/.well-known/oauth-protected-resource')return json({resource,authorization_servers:[issuer],scopes_supported:SCOPES,bearer_methods_supported:['header']});
       if(route==='/.well-known/oauth-authorization-server')return json({issuer,authorization_endpoint:resource.replace(/\/mcp$/,'')+'/oauth/authorize',token_endpoint:resource.replace(/\/mcp$/,'')+'/oauth/token',registration_endpoint:resource.replace(/\/mcp$/,'')+'/oauth/register',revocation_endpoint:resource.replace(/\/mcp$/,'')+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none','client_secret_post','client_secret_basic'],scopes_supported:SCOPES,authorization_response_iss_parameter_supported:true,client_id_metadata_document_supported:true});
       if(route==='/oauth/register'&&request.method==='POST'){await runtime.rate('register:'+digest(ip),5);return json(await oauth.register(await body(request)),201);}
-      if(route==='/oauth/authorize'&&request.method==='GET'){await runtime.rate('authorize:'+digest(ip),10);const id=await oauth.begin(Object.fromEntries(url.searchParams));const destination=new URL(issuer);destination.searchParams.set('mcp_request',id);if(testOnly)destination.searchParams.set('mcp_stage','1');destination.hash='talk';return new Response(null,{status:302,headers:{...headers,Location:destination.href}});}
+      if(route==='/oauth/authorize'&&request.method==='GET'){await runtime.rate('authorize:'+digest(ip),10);const id=await oauth.begin(Object.fromEntries(url.searchParams));const destination=new URL(consentPage);if(domainTransport)destination.searchParams.set('mcp_domain','1');destination.searchParams.set('mcp_request',id);if(testOnly)destination.searchParams.set('mcp_stage','1');destination.hash='talk';return new Response(null,{status:302,headers:{...headers,Location:destination.href}});}
       if(route==='/oauth/request'&&request.method==='GET'){const details=await oauth.details(url.searchParams.get('id'));return json({clientName:details.clientName,scope:details.scope,expiresAt:details.expiresAt,redirectOrigin:new URL(details.redirectUri).origin});}
       if(route==='/oauth/approve'&&request.method==='POST'){const input=await body(request);if(typeof input.id!=='string'||typeof input.approve!=='boolean'||Object.keys(input).some(k=>!['id','approve'].includes(k)))fail(400,'INVALID_BODY','Choose Allow or Cancel.');const firebase=request.headers.get('Authorization')?.match(/^Bearer +(\S+)$/i)?.[1];if(!firebase)fail(401,'SIGN_IN_REQUIRED','Sign in to approve this connection.');return json(await oauth.approve(input.id,firebase,input.approve));}
       if(route==='/oauth/token'&&request.method==='POST'){await runtime.rate('token:'+digest(ip),20);return json(await oauth.token(await body(request,true),request.headers.get('Authorization')?.match(/^Basic +(.+)$/i)?.[1]));}

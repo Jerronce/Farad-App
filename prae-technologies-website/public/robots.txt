@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://praetechnologies.web.app/sitemap.xml
+Sitemap: https://praetechnologies.online/sitemap.xml

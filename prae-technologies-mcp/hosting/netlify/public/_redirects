@@ -1,0 +1,13 @@
+/mcp https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/mcp 200!
+/health https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/health 200!
+/status https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/status 200!
+/.well-known/oauth-protected-resource https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/.well-known/oauth-protected-resource 200!
+/.well-known/oauth-authorization-server https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/.well-known/oauth-authorization-server 200!
+/oauth/register https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/register 200!
+/oauth/authorize https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/authorize 200!
+/oauth/request https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/request 200!
+/oauth/approve https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/approve 200!
+/oauth/token https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/token 200!
+/oauth/revoke https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/oauth/revoke 200!
+/.well-known/oauth-protected-resource/mcp https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp-domain/.well-known/oauth-protected-resource 200!
+/* /404.html 404

@@ -3,7 +3,7 @@ import {postgresStore} from './store.mjs';import {paymentProvider,gatewayProvide
 import accounts from '../../../../prae-technologies-mcp/lib/adapters/google.cjs';
 import plans from '../../../src/data/apiPlans.json' with {type:'json'};
 import {createHash} from 'node:crypto';
-const ORIGINS=['https://praetechnologies.web.app','https://praetechnologies.firebaseapp.com'];
+const ORIGINS=['https://praetechnologies.online','https://praetechnologies.web.app','https://praetechnologies.firebaseapp.com'];
 const digest=s=>createHash('sha256').update(s).digest('hex');
 export function createApiHandler(env,{testOnly=false,makeRuntime}={}){let instance;return async request=>{
  const origin=request.headers.get('Origin'),headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin',...(ORIGINS.includes(origin)?{'Access-Control-Allow-Origin':origin}:{})},json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers});

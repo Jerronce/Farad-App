@@ -10,7 +10,7 @@ const PROJECT='praehire-ai';
 const BASE='https://ghilioncpsqcaixzppid.supabase.co/functions/v1/';
 const ENDPOINTS={prachat:BASE+'prachat/api/prachat',farad:BASE+'farad-production/api/farad'};
 export function namespace(raw,prefix){const table=n=>{if(!/^[a-z][a-z_]{0,40}$/.test(n))throw Error('Invalid collection');return prefix+n;};return {get:(t,id)=>raw.get(table(t),id),run:fn=>raw.run(tx=>fn({get:(t,id)=>tx.get(table(t),id),set:(t,id,v)=>tx.set(table(t),id,v)}))};}
-export function makeRuntime(env,{store:providedStore,fetchImpl=fetch,clock=Date.now,verifyFirebase:providedVerifier,lookupUser:providedLookup}={}){
+export function makeRuntime(env,{store:providedStore,authorizationStore:providedAuthStore,fetchImpl=fetch,clock=Date.now,verifyFirebase:providedVerifier,lookupUser:providedLookup}={}){
   const google=accounts.googleAccess({credentials:env.FARAD_PRODUCTION_PRAEHIRE_SERVICE_ACCOUNT_JSON,fetchImpl,clock});
   const foreign=accounts.googleAccess({credentials:env.FARAD_PRODUCTION_FIREBASE_SERVICE_ACCOUNT_JSON,fetchImpl,clock});
   const raw=database.firestoreRest({project:PROJECT,google});
@@ -19,7 +19,7 @@ export function makeRuntime(env,{store:providedStore,fetchImpl=fetch,clock=Date.
   const verifyFirebase=async token=>{const user=await checkFirebase(token);if(stage&&(!env.MCP_STAGE_OWNER_UID_SHA256||digest(user.uid)!==env.MCP_STAGE_OWNER_UID_SHA256))fail(403,'OWNER_TEST_ONLY','This isolated connection test is for the authorized owner.');return user;};
   const lookupUser=providedLookup||(uid=>google.lookup(PROJECT,{localId:[uid]}));
   const delegatedVerifiers={prachat:accounts.firebaseVerifier({project:PROJECT,google,fetchImpl,clock}),farad:accounts.firebaseVerifier({project:'farad-5bc61',google:foreign,fetchImpl,clock})};
-  const resource=BASE+(stage?'prae-mcp-staging':'prae-mcp')+'/mcp',issuer='https://praetechnologies.web.app';
+  const domain=env.MCP_CORPORATE_DOMAIN==='true';if(domain&&stage)throw Error('Domain and staging transports must stay separate');const resource=domain?'https://mcp.praetechnologies.online/mcp':BASE+(stage?'prae-mcp-staging':'prae-mcp')+'/mcp',issuer=domain?'https://mcp.praetechnologies.online':'https://praetechnologies.web.app',consentPage=domain?'https://praetechnologies.online':'https://praetechnologies.web.app';const authStore=providedAuthStore||(domain?namespace(raw,'domain_prae_mcp_v2_'):store);
   async function rate(key,limit){const id=digest([key,Math.floor(clock()/60000)].join(':'));await store.run(async tx=>{const r=await tx.get('rates',id),dailyId='requests_'+new Date(clock()).toISOString().slice(0,10),daily=await tx.get('budgets',dailyId);if((daily?.count||0)>=600)fail(429,'DAILY_LIMIT','The shared MCP beta has reached its daily free allowance. Please use the product directly.');if((r?.count||0)>=limit)fail(429,'RATE_LIMIT','Please wait a minute before trying again.');tx.set('rates',id,{count:(r?.count||0)+1,expiresAt:clock()+120000});tx.set('budgets',dailyId,{count:(daily?.count||0)+1,expiresAt:clock()+2*86400000});});}
   async function reserveModel(actor){const day=new Date(clock()).toISOString().slice(0,10),minute=String(Math.floor(clock()/60000));await store.run(async tx=>{const d=await tx.get('budgets',day),m=await tx.get('budgets',minute),id=digest((actor.uid||actor.clientId||'public')+day),u=await tx.get('budgets',id);if((d?.count||0)>=75||(m?.count||0)>=3||(u?.count||0)>=10)fail(429,'AI_BUSY','The shared assistant has reached its free allowance for now. You can still open any product below.');for(const [k,r,expiry]of [[day,d,clock()+2*86400000],[minute,m,clock()+120000],[id,u,clock()+2*86400000]])tx.set('budgets',k,{count:(r?.count||0)+1,expiresAt:expiry});});}
   async function answer(surface,prompt,actor){
@@ -53,9 +53,9 @@ export function makeRuntime(env,{store:providedStore,fetchImpl=fetch,clock=Date.
     return {intent:data.intent,missing:data.missing,reply:data.reply||data.message,usage:data.usage,planningOnly:true};
   }
   const runtime={rate,answer,health,product,concierge};
-  const oauth=createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clock});
+  const oauth=createOAuth({store:authStore,verifyFirebase,lookupUser,issuer,resource,clock});
   const apiKeyHashes=String(env.MCP_API_KEY_SHA256||'').split(',').map(x=>x.trim()).filter(Boolean);
-  return {handler:createGateway({runtime,oauth,resource,issuer,apiKeyHashes,testOnly:stage}),runtime,oauth,store,resource,issuer};
+  return {handler:createGateway({runtime,oauth,resource,issuer,consentPage,domainTransport:domain,apiKeyHashes,testOnly:stage}),runtime,oauth,store,resource,issuer};
 }
 export async function verifiedProductToken(result,uid,verify){if(!result.idToken||result.isNewUser===true)fail(503,'ACCOUNT_UNAVAILABLE','The product identity could not be confirmed.');let verified;try{verified=await verify(result.idToken);}catch{fail(503,'ACCOUNT_UNAVAILABLE','The product identity signature could not be confirmed.');}if(verified.uid!==uid)fail(503,'ACCOUNT_UNAVAILABLE','The product identity did not match this account.');return result.idToken;}
 export function pickAccount(data){if(!data)return {};return {planId:data.planId,planName:data.planName,limit:data.limit,used:data.used,remaining:data.remaining,period:data.period,subscription:data.subscription?{status:data.subscription.status,expiresAt:data.subscription.expiresAt}:null};}

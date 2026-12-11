@@ -1,0 +1,4 @@
+import {makeRuntime} from '../lib/runtime.js';
+const names=['FARAD_PRODUCTION_PRAEHIRE_SERVICE_ACCOUNT_JSON','FARAD_PRODUCTION_FIREBASE_SERVICE_ACCOUNT_JSON','FARAD_PRODUCTION_GROQ_API_KEY','FARAD_PRODUCTION_GROQ_FREE_TIER_CONFIRMED','MCP_API_KEY_SHA256'];
+export function domainRequest(request){const u=new URL(request.url),target=new URL('https://mcp.praetechnologies.online');target.pathname=u.pathname.replace(/^\/(?:functions\/v1\/)?prae-mcp-domain(?=\/|$)/,'')||'/';target.search=u.search;return new Request(target,{method:request.method,headers:request.headers,signal:request.signal,...(['GET','HEAD'].includes(request.method)?{}:{body:request.body,duplex:'half'})});}
+if(typeof Deno!=='undefined'){const runtime=makeRuntime({...Object.fromEntries(names.map(n=>[n,Deno.env.get(n)||''])),MCP_STAGE:'false',MCP_CORPORATE_DOMAIN:'true'});Deno.serve(request=>runtime.handler(domainRequest(request)));}
