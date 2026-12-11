@@ -46,3 +46,4 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       # No credentials, external payments, customer writes or deployments in CI.
+      - run: node --test backend/tests/supabase-api.test.mjs tests/xr.test.mjs

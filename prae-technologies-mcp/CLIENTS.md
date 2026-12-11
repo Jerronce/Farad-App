@@ -22,9 +22,15 @@ OAuth is recommended for personal product tools. It uses your own verified PraeH
 
 Initial discovery requests public access and offline access. Additional product permissions require a separate authorization step when used. Review the consent page; only approve an app you recognize. Existing product agreements and quotas still apply. Private administrative tools and JerryAI are never exposed.
 
+## Public installation
+
+The public [AI integrations page](https://praetechnologies.web.app/ai-integrations/) includes installation guides and downloadable configurations. The Official MCP Registry metadata is [server.json](./server.json), under `io.github.jerronce/prae-technologies`. Registry publication and curated directory approval are separate; consult the live listing rather than assuming approval from a working connection.
+
+On 11 December 2026 the owner confirmed native ChatGPT, Grok and Claude connections. Automated OAuth/SDK tests are reported separately and do not certify every native-client workflow. Free client features, workspace policies and connector eligibility can vary. No subscription upgrade is required by this server.
+
 ## Grok / xAI — exact OAuth fields
 
-Grok's official [client metadata](https://grok.com/oauth/mcp-client.json) declares a public client with authentication method `none`. The deployed staging server successfully resolved this document and began its PKCE authorization flow; that is distinct from a completed native Grok sign-in.
+Grok's official [client metadata](https://grok.com/oauth/mcp-client.json) declares a public client with authentication method `none`. The deployed server resolves this document and begins its PKCE authorization flow; the owner also confirmed a native connection.
 
 | Field | Value |
 |---|---|
@@ -99,7 +105,7 @@ Use one header. Store the value in the client's secret storage or private enviro
 
 ## What has and has not been verified
 
-The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. Those results do not claim completed native UI sign-ins in ChatGPT, Grok, Claude, Cursor or VS Code. Native account eligibility, organization approval and client authorization still need confirmation in each installed client.
+The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. The owner separately confirmed native ChatGPT, Grok and Claude connections. Cursor and VS Code native sign-in/tool-case verification remain unconfirmed; account eligibility, workspace approval and client permissions still apply.
 
 No tool can take payment, dispatch a vehicle, approve a driver, submit an application, send a notification, retrieve medical notes or access private memory. Continue consequential workflows in the relevant product and explicitly review them there. Never treat a draft, parsed intent, reachable homepage or AI sentence as confirmation of an external action.
 

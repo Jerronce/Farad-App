@@ -44,4 +44,10 @@ See [CLIENTS.md](./CLIENTS.md) for exact OAuth fields, Grok CIMD/callbacks, plat
 
 ## Release boundaries
 
-Farad/PraChat/PraeHire/Mexty deployments, customer data, live Flutterwave webhooks and subscriptions are outside this release. Existing USD29/USD39 product pricing and product allowances remain unchanged. Developer API pricing is separate and unchanged. The legacy developer checkout on the company site was already unconfigured; do not fake activation. Native client UI sign-ins are not claimed merely because SDK tests pass.
+Farad/PraChat/PraeHire/Mexty deployments, customer data, live Flutterwave webhooks and subscriptions are outside this release. Existing USD29/USD39 product pricing and product allowances remain unchanged. Developer API pricing is separate and unchanged. The company API gateway requires verified account sign-in, hashed customer keys and authoritative server payment verification; directory installation never grants a paid plan. The owner confirmed native ChatGPT, Grok and Claude connections on 11 December 2026; automated protocol checks remain distinct from native tool-case review.
+
+## Public distribution
+
+Registry metadata is maintained in [server.json](./server.json) for `io.github.jerronce/prae-technologies`. The scoped publication workflow validates the production endpoint and public policy pages before using short-lived GitHub OIDC credentials. No provider key is included in the listing. Curated OpenAI, GitHub/VS Code and Claude listings have their own eligibility and review requirements.
+
+Public materials: [installation](https://praetechnologies.web.app/ai-integrations/), [privacy](https://praetechnologies.web.app/mcp/privacy/), [terms](https://praetechnologies.web.app/mcp/terms/), [support](https://praetechnologies.web.app/mcp/support/). Connecting the MCP has no separate fee; connected product allowances and optional product/API purchases apply. No MCP tool initiates a purchase, booking or administrative action.

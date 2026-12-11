@@ -13,3 +13,7 @@ dist/
 .env*
 !.env.example
 .private/
+
+.mcpregistry*
+publisher.tar.gz
+mcp-publisher*

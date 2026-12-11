@@ -1,0 +1,2 @@
+import {createApiHandler} from './handler.mjs';
+if(typeof Deno!=='undefined')Deno.serve(createApiHandler(Object.fromEntries(['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','FARAD_PRODUCTION_PRAEHIRE_SERVICE_ACCOUNT_JSON','FLUTTERWAVE_SECRET_KEY','FARAD_PRODUCTION_GROQ_API_KEY','FARAD_PRODUCTION_GROQ_FREE_TIER_CONFIRMED','MCP_STAGE_OWNER_UID_SHA256','PRAE_API_STAGE_ALLOWED_UIDS_SHA256'].map(name=>[name,Deno.env.get(name)||''])),{testOnly:true}));

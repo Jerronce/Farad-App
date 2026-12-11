@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "builds": [
+    {
+      "src": "main.py",
+      "use": "@vercel/python",
+      "config": { "maxDuration": 30 }
+    }
+  ],
+  "routes": [
+    { "src": "/api/v1/(.*)", "dest": "main.py" },
+    { "src": "/docs", "dest": "main.py" },
+    { "src": "/openapi.json", "dest": "main.py" }
+  ]
+}
