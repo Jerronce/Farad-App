@@ -1,0 +1,5 @@
+# Corporate MCP hostname adapter
+
+Fixed Netlify proxy routes to the existing Supabase MCP runtime, deployed as an additive domain transport. No arbitrary proxy destination, application secrets, payment endpoint, customer database, form, session recorder or chat cache is hosted here. TLS and DNS must be verified before the hostname is advertised. Keep Namecheap DNS and the Firebase corporate apex unchanged. Netlify proxy rewrites have a26second timeout and Free hard usage limits; there is no paid SLA. Do not use this adapter to process card data or store protected health information.
+
+The actual OpenAI challenge is not included. After an authorized representative obtains the portal token, put only that exact text at public/.well-known/openai-apps-challenge and deploy this small adapter again; no placeholder or fake verification token should be published. A harmless separate diagnostic path is provided. OpenAI may accept the verified corporate parent origin for its challenge; use only the URL the portal allows.

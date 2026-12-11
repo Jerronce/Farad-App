@@ -2,6 +2,7 @@ import products from "./data/products.json";
 import site from "./data/site.json";
 import locales from "./data/locales.json";
 import apiPlans from "./data/apiPlans.json";
+import {hostedCheckoutUrl,renderPendingCheckouts} from './apiCheckout.js';
 import "./styles.css";
 
 const copy = locales.locales[locales.defaultLocale];
@@ -266,6 +267,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
           <button class="button ghost rotate-api-key" type="button">Rotate key</button>
           <p class="form-note" data-dashboard-field="message" role="status" aria-live="polite"></p>
         </div>
+        <div id="api-pending-checkouts" aria-label="Your unfinished checkouts"></div>
         <div class="docs-grid">
           <article><strong>Authentication</strong><p>Send your customer key as <code>X-Prae-API-Key</code>. Keys identify plan, status, rate limit, and usage.</p></article>
           <article><strong>Available APIs</strong><p><code>/api/v1/health</code>, <code>/api/v1/text</code>, <code>/api/v1/time</code> and <code>/api/v1/currency</code>. AI is available to paid API accounts when the provider has capacity. Weather, maps, geocoding, search and vision remain unavailable until configured. Provider quotas can be lower than a plan’s overall request allowance.</p></article>
@@ -777,7 +779,7 @@ function describeApiError(payload, fallback) {
   return typeof detail === "string" ? detail : fallback;
 }
 
-async function handleApiPlanCheckout(event){const button=event.currentTarget,plan=apiPlans.find(p=>p.id===button.dataset.planId);if(!plan)return;const original=button.textContent;button.disabled=true;try{const account=await(await import('./concierge.js')).requireCompanyAccount();button.textContent=plan.priceUsd?'Opening secure checkout…':'Creating free API access…';const {data}=await apiAccountRequest(plan.priceUsd?'/billing/checkout':'/billing/free-key',{method:'POST',body:plan.priceUsd?{plan_id:plan.id}:{}});try{localStorage.setItem('prae_api_reference:'+account.uid,data.reference);}catch{}if(plan.priceUsd){const destination=new URL(data.payment_link);if(destination.protocol!=='https:'||!/(^|\.)(?:flutterwave\.com|dev-flutterwave\.com)$/.test(destination.hostname))throw Error('The checkout link could not be verified.');location.assign(destination.href);}else{renderDashboardSubscription(data);setDashboardMessage('Your free API key is ready. Copy it now; only its hash is stored.');document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}}catch(error){setDashboardMessage(error.message);document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}finally{button.disabled=false;button.textContent=original;}}
+async function handleApiPlanCheckout(event){const button=event.currentTarget,plan=apiPlans.find(p=>p.id===button.dataset.planId);if(!plan)return;const original=button.textContent;button.disabled=true;try{const account=await(await import('./concierge.js')).requireCompanyAccount();button.textContent=plan.priceUsd?'Opening secure checkout…':'Creating free API access…';const {data}=await apiAccountRequest(plan.priceUsd?'/billing/checkout':'/billing/free-key',{method:'POST',body:plan.priceUsd?{plan_id:plan.id}:{}});try{localStorage.setItem('prae_api_reference:'+account.uid,data.reference);}catch{}if(plan.priceUsd){const destination=hostedCheckoutUrl(data.payment_link);if(!destination)throw Error('The checkout link could not be verified.');location.assign(destination);}else{renderDashboardSubscription(data);setDashboardMessage('Your free API key is ready. Copy it now; only its hash is stored.');document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}}catch(error){setDashboardMessage(error.message);document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}finally{button.disabled=false;button.textContent=original;}}
 
 async function handleDashboardLookup(event) {
   event.preventDefault();
@@ -786,9 +788,25 @@ async function handleDashboardLookup(event) {
 }
 
 async function handleBillingReturn(){const params=new URLSearchParams(location.search),reference=params.get('api_ref')||params.get('tx_ref');if(reference&&location.hash==='#api-dashboard'){renderDeferredContent();setTimeout(()=>loadDashboardAccess(reference,true,params.get('transaction_id')),0);}}
-async function loadDashboardAccess(reference,verify=false,transactionId=null){try{setDashboardMessage('Checking your signed-in API account…');const account=await(await import('./concierge.js')).requireCompanyAccount();if(!reference)try{reference=localStorage.getItem('prae_api_reference:'+account.uid);}catch{}let data;if(verify&&reference&&reference!=='free'){({data}=await apiAccountRequest('/billing/verify',{method:'POST',body:{reference,...(transactionId?{transaction_id:transactionId}:{})}}));}else if(reference&&reference!=='free'){({data}=await apiAccountRequest('/billing/subscription/'+encodeURIComponent(reference)));if(data.status==='pending'){({data}=await apiAccountRequest('/billing/verify',{method:'POST',body:{reference}}));}}else({data}=await apiAccountRequest('/account'));renderDashboardSubscription(data);setDashboardMessage(data.api_key?'Payment verified. Copy this key now; only its hash is stored.':data.status==='none'?'Choose a plan to create your API key.':'Your API account is up to date. Existing keys are not redisplayed.');}catch(error){setDashboardMessage(error.message);}}
+async function loadDashboardAccess(reference,verify=false,transactionId=null){
+  try{
+    setDashboardMessage('Checking your signed-in API account…');const company=await import('./concierge.js');await company.requireCompanyAccount();const epoch=company.companyAccountEpoch();
+    let result,verificationMessage='';
+    // Only a payment return or an explicit check requests authoritative verification.
+    if(reference&&reference!=='free'){
+      try{({data:result}=await apiAccountRequest('/billing/verify',{method:'POST',body:{reference,...(transactionId?{transaction_id:transactionId}:{})}}));}
+      catch(error){verificationMessage=error.message;}
+    }
+    const {data:account}=await apiAccountRequest('/account');
+    if(epoch!==company.companyAccountEpoch())throw Error('Your account changed. Please check access again.');
+    renderDashboardSubscription({...account,...(result?.api_key?{api_key:result.api_key}:{})});
+    setDashboardMessage(result?.api_key?'Payment verified. Copy this key now; only its hash is stored.':account.pending_checkouts?.length?'You can continue an unfinished payment below, or choose another available plan. Access starts after verification.':account.status==='none'?'Choose a plan to create your API key.':'Your API account is up to date. Existing keys are not redisplayed.');
+    if(verificationMessage)setDashboardMessage(verificationMessage+' You can continue an unfinished checkout below.');
+  }catch(error){setDashboardMessage(error.message);}
+}
 
 function renderDashboardSubscription(payload) {
+  const pending=document.querySelector('#api-pending-checkouts');if(pending)renderPendingCheckouts(pending,payload.pending_checkouts,reference=>loadDashboardAccess(reference,true));
   setDashboardField("plan", payload.plan_name || payload.plan_id || "Active plan");
   setDashboardField("status", payload.status || "active");
   setDashboardField("remaining", typeof payload.requests_remaining === "number" ? payload.requests_remaining.toLocaleString() : "-");
@@ -798,7 +816,7 @@ function renderDashboardSubscription(payload) {
 }
 
 async function copyDashboardApiKey(){try{await(await import('./concierge.js')).requireCompanyAccount();const input=document.querySelector('[data-dashboard-field="apiKey"]');if(!input||!/^prae_[-_A-Za-z0-9]{43}$/.test(input.value)){setDashboardMessage('Create or rotate your own key before copying.');return;}try{await navigator.clipboard.writeText(input.value);setDashboardMessage('API key copied. Keep it private.');}catch{input.select();setDashboardMessage('Select and copy your key from the field.');}}catch(error){setDashboardMessage(error.message);}}
-window.addEventListener('prae-account-change',()=>{const input=document.querySelector('[data-dashboard-field="apiKey"]');if(input)input.value='Sign in and choose a plan to create a key';for(const field of ['plan','status','remaining','rateLimit'])setDashboardField(field,'—');setDashboardMessage('Sign in with your own account to view API access.');});
+window.addEventListener('prae-account-change',()=>{document.querySelector('#api-pending-checkouts')?.replaceChildren();const input=document.querySelector('[data-dashboard-field="apiKey"]');if(input)input.value='Sign in and choose a plan to create a key';for(const field of ['plan','status','remaining','rateLimit'])setDashboardField(field,'—');setDashboardMessage('Sign in with your own account to view API access.');});
 
 function setDashboardField(field, value) {
   const node = document.querySelector(`[data-dashboard-field="${field}"]`);

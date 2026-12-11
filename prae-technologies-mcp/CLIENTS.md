@@ -120,3 +120,10 @@ Codex stable metadata https://chatgpt.com/oauth/codex/client.json and callback-s
 DCR remains available at the advertised registration_endpoint. Existing Grok registration, scopes, tokens and callbacks are preserved; the owner confirmed that native Grok is connected. Real deployed tests exercise official ChatGPT stable and callback-specific metadata, owner consent, issuer/state/resource binding, PKCE, token/refresh exchange and revocation. These are automated protocol checks, not a claim that the native ChatGPT Connect screen finished.
 
 References: [OpenAI authentication](https://developers.openai.com/plugins/build/auth), [official ChatGPT metadata](https://chatgpt.com/oauth/client.json), [Codex metadata](https://chatgpt.com/oauth/codex/client.json).
+
+
+## Corporate domain and checkout recovery (11 December 2026)
+
+The verified company website is https://praetechnologies.online. The original Firebase hostname remains available. Corporate sign-in is allowed by Firebase and backend CORS. MCP custom-host transport is additive: see hosting/netlify/README.md. Do not replace working client connections until DNS, TLS, public access and the full OAuth flow have passed at the new hostname. OpenAI domain proof still requires the real portal challenge; a diagnostic file is not proof.
+
+API checkout resumes an existing pending session for the same plan. Customers may select another supported plan without losing the prior order, key or usage. Every order still requires exact server-side Flutterwave verification. Old hosted links remain payable, so their capacity reservations are retained conservatively. Ambiguous provider timeouts do not release capacity; after a short retry delay a new unique reference can recover a missing link. No card charge is initiated by creating a hosted checkout. Business stays unavailable on current free capacity; other paid plans are admission-controlled. No product prices, automatic-renewal configuration or merchant webhook is changed.

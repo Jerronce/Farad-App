@@ -1,0 +1,5 @@
+[build]
+  publish = "public"
+  command = ""
+[build.processing]
+  skip_processing = true

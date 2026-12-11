@@ -51,3 +51,10 @@ Farad/PraChat/PraeHire/Mexty deployments, customer data, live Flutterwave webhoo
 Registry metadata is maintained in [server.json](./server.json) for `io.github.Jerronce/prae-technologies`. The scoped publication workflow validates the production endpoint and public policy pages before using short-lived GitHub OIDC credentials. No provider key is included in the listing. Curated OpenAI, GitHub/VS Code and Claude listings have their own eligibility and review requirements.
 
 Public materials: [installation](https://praetechnologies.web.app/ai-integrations/), [privacy](https://praetechnologies.web.app/mcp/privacy/), [terms](https://praetechnologies.web.app/mcp/terms/), [support](https://praetechnologies.web.app/mcp/support/). Connecting the MCP has no separate fee; connected product allowances and optional product/API purchases apply. No MCP tool initiates a purchase, booking or administrative action.
+
+
+## Corporate domain and checkout recovery (11 December 2026)
+
+The verified company website is https://praetechnologies.online. The original Firebase hostname remains available. Corporate sign-in is allowed by Firebase and backend CORS. MCP custom-host transport is additive: see hosting/netlify/README.md. Do not replace working client connections until DNS, TLS, public access and the full OAuth flow have passed at the new hostname. OpenAI domain proof still requires the real portal challenge; a diagnostic file is not proof.
+
+API checkout resumes an existing pending session for the same plan. Customers may select another supported plan without losing the prior order, key or usage. Every order still requires exact server-side Flutterwave verification. Old hosted links remain payable, so their capacity reservations are retained conservatively. Ambiguous provider timeouts do not release capacity; after a short retry delay a new unique reference can recover a missing link. No card charge is initiated by creating a hosted checkout. Business stays unavailable on current free capacity; other paid plans are admission-controlled. No product prices, automatic-renewal configuration or merchant webhook is changed.
