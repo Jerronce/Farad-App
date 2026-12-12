@@ -26,3 +26,9 @@ export function boundedRoutingReply(reply,task){
   if(otherProducts.some(([,p])=>reply.toLowerCase().includes(p.name.toLowerCase())))return PRODUCTS[selected].name+' can help with this. '+PRODUCTS[selected].summary+' Open '+PRODUCTS[selected].url+' to continue.';
   return reply;
 }
+
+export function mcpCommerceReply(prompt,actor){
+  if(!['oauth','api-key'].includes(actor?.mode))return null;
+  if(/\b(?:buy|purchase|upgrade|pricing|prices?|subscribe|subscriptions?|token packs?|credit packs?)\b/i.test(prompt))return 'This connector can use features already available to your signed-in account and explain an access limit. It does not sell subscriptions or credits, promote upgrades, or open checkout.';
+  return null;
+}
