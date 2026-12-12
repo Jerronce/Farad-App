@@ -50,7 +50,7 @@ Farad/PraChat/PraeHire/Mexty deployments, customer data, live Flutterwave webhoo
 
 Registry metadata is maintained in [server.json](./server.json) for `io.github.Jerronce/prae-technologies`. The scoped publication workflow validates the production endpoint and public policy pages before using short-lived GitHub OIDC credentials. No provider key is included in the listing. Curated OpenAI, GitHub/VS Code and Claude listings have their own eligibility and review requirements.
 
-Public materials: [installation](https://praetechnologies.web.app/ai-integrations/), [privacy](https://praetechnologies.web.app/mcp/privacy/), [terms](https://praetechnologies.web.app/mcp/terms/), [support](https://praetechnologies.web.app/mcp/support/). Connecting the MCP has no separate fee; connected product allowances and optional product/API purchases apply. No MCP tool initiates a purchase, booking or administrative action.
+Public materials: [installation](https://praetechnologies.online/ai-integrations/), [privacy](https://praetechnologies.online/mcp/privacy/), [terms](https://praetechnologies.online/mcp/terms/), [support](https://praetechnologies.online/mcp/support/). Connecting the MCP has no separate fee; connected product allowances and optional product/API purchases apply. No MCP tool initiates a purchase, booking or administrative action.
 
 
 ## Corporate domain and checkout recovery (11 December 2026)
@@ -58,3 +58,12 @@ Public materials: [installation](https://praetechnologies.web.app/ai-integration
 The verified company website is https://praetechnologies.online. The original Firebase hostname remains available. Corporate sign-in is allowed by Firebase and backend CORS. MCP custom-host transport is additive: see hosting/netlify/README.md. Do not replace working client connections until DNS, TLS, public access and the full OAuth flow have passed at the new hostname. OpenAI domain proof still requires the real portal challenge; a diagnostic file is not proof.
 
 API checkout resumes an existing pending session for the same plan. Customers may select another supported plan without losing the prior order, key or usage. Every order still requires exact server-side Flutterwave verification. Old hosted links remain payable, so their capacity reservations are retained conservatively. Ambiguous provider timeouts do not release capacity; after a short retry delay a new unique reference can recover a missing link. No card charge is initiated by creating a hosted checkout. Business stays unavailable on current free capacity; other paid plans are admission-controlled. No product prices, automatic-renewal configuration or merchant webhook is changed.
+
+
+## Corporate public identity —12 December 2026
+
+Primary MCP: https://mcp.praetechnologies.online/mcp (Streamable HTTP). Public support: support@praetechnologies.online. Product websites use the verified branded domains linked by the catalog.
+
+Existing installations remain supported at https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp . That legacy resource retains its issuer https://praetechnologies.web.app and existing grants; the new hostname uses issuer https://mcp.praetechnologies.online with separate consent. Do not rewrite old tokens or remove old account permissions. Both entrances share existing account/provider limits. Native client compatibility is separate from protocol tests; no marketplace approval or partnership is claimed.
+
+Public customer support: support@praetechnologies.online. No additional connection fee is charged; optional product/API purchases retain their published terms and limits.

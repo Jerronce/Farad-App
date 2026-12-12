@@ -170,7 +170,7 @@ const pageMarkup = `
             ${founder.roles.map((item) => `<span>${item}</span>`).join("")}
           </div>
           <div class="card-actions">
-            <a class="button small" href="mailto:${founder.email}">Email</a>
+            <a class="button small" href="mailto:${site.company.supportEmail}">Email</a>
             <a class="button small" href="${founder.linkedin}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
             <a class="button small ghost" href="#contact">Contact</a>
           </div>
@@ -279,7 +279,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
         <div>
           <span class="status-pill">Private Beta Request</span>
           <h3>Join the Prae AI Private Beta</h3>
-          <p>Tell us what you want to build. Requests go directly to ${founder.name} at <a href="mailto:${founder.email}">${founder.email}</a>. No backend account required.</p>
+          <p>Tell us what you want to build. Contact Prae Technologies support at <a href="mailto:${site.company.supportEmail}">${site.company.supportEmail}</a>. No backend account required.</p>
         </div>
         <label>Name <input name="name" autocomplete="name" required placeholder="Your name" /></label>
         <label>Email <input name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
@@ -474,7 +474,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
             <div>
               <strong>${founder.name}</strong>
               <span>Founder · AI Engineer · Software Engineer · Product Builder</span>
-              <a href="mailto:${founder.email}">${founder.email}</a>
+              <a href="mailto:${site.company.supportEmail}">${site.company.supportEmail}</a>
             </div>
           </div>
           <div class="contact-meta">
@@ -484,7 +484,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
             </article>
             <article>
               <span>Email</span>
-              <strong><a href="mailto:${founder.email}">${founder.email}</a></strong>
+              <strong><a href="mailto:${site.company.supportEmail}">${site.company.supportEmail}</a></strong>
             </article>
             <article>
               <span>Office status</span>
@@ -857,8 +857,8 @@ async function handlePraeFormSubmit(event) {
   } catch {
     const subject = encodeURIComponent(isBeta ? "Prae AI Private Beta Request" : `Prae Technologies enquiry: ${data.get("topic") || "Contact"}`);
     const body = encodeURIComponent([...data.entries()].filter(([key]) => !key.startsWith("_")).map(([key, value]) => `${key}: ${value}`).join("\n"));
-    window.location.href = `mailto:JeremiahAdedurin@my.uopeople.edu?subject=${subject}&body=${body}`;
-    if (note) note.textContent = "If your email app did not open, email JeremiahAdedurin@my.uopeople.edu directly.";
+    window.location.href = `mailto:support@praetechnologies.online?subject=${subject}&body=${body}`;
+    if (note) note.textContent = "If your email app did not open, email support@praetechnologies.online directly.";
   } finally {
     if (submit) submit.disabled = false;
   }

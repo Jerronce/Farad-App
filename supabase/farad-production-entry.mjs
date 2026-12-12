@@ -2,7 +2,7 @@
 // fixture namespaces or synthetic ecosystem access.
 import gateway from '../workers/index.mjs';
 const keys=['FARAD_PRODUCTION_ENABLED','FARAD_PRODUCTION_POLICY_CONFIRMED','FARAD_PRODUCTION_WEBHOOK_ROUTING_CONFIRMED','FARAD_PRODUCTION_FIREBASE_SERVICE_ACCOUNT_JSON','FARAD_PRODUCTION_PRAEHIRE_SERVICE_ACCOUNT_JSON','FARAD_PRODUCTION_FLUTTERWAVE_SECRET_KEY','FARAD_PRODUCTION_FLUTTERWAVE_WEBHOOK_SECRET','FARAD_PRODUCTION_NOMINATIM_ENABLED','FARAD_PRODUCTION_GEOCODER_BASE_URL','FARAD_PRODUCTION_RELEASE_ID','FARAD_PRODUCTION_GEOAPIFY_API_KEY','FARAD_PRODUCTION_CREDIT_PURCHASES_ENABLED','FARAD_PRODUCTION_AI_ENABLED','FARAD_PRODUCTION_GROQ_API_KEY','FARAD_PRODUCTION_GROQ_MODEL','FARAD_PRODUCTION_GROQ_FREE_TIER_CONFIRMED'];
-const origins=['https://farad.web.app','https://farad.firebaseapp.com'];
+const origins=['https://farad.praetechnologies.online','https://farad.web.app','https://farad.firebaseapp.com'];
 function json(body,status=200,headers={}){return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});}
 function accountMatches(text,project){try{const c=JSON.parse(text);return c.project_id===project&&typeof c.client_email==='string'&&typeof c.private_key==='string'&&c.private_key.includes('PRIVATE KEY');}catch{return false;}}
 export function createProductionHandler(input){

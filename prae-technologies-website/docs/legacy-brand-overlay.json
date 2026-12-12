@@ -1,0 +1,22 @@
+{
+  "purpose": "Rebrand existing legacy deployment without replacing it with the modern corporate application",
+  "site": "prae-technologies",
+  "sourceVersion": "projects/farad-5bc61/sites/prae-technologies/versions/3fa4e3c58a2190f1",
+  "canonical": "https://praetechnologies.online",
+  "supportEmail": "support@praetechnologies.online",
+  "preserve": {
+    "runtimeEnv": true,
+    "formsProcessor": true,
+    "unmodifiedAssets": true,
+    "servingConfiguration": true
+  },
+  "assetChanges": [
+    {
+      "oldPath": "/assets/index-BX2RYMbI.js",
+      "newPath": "/assets/index-BX2RYMbI-brand-cf702e7d4b.js",
+      "beforeSha256": "a4fb35e6b49a5779476680c9f78ce522e7b95bc4fd0632c8e5afa4efe3751f4b",
+      "afterSha256": "cf702e7d4bf78aff10830dc7cd813278050f3cbbaca252776a96a584ee8c0a4e"
+    }
+  ],
+  "mobileContactWrapping": "Long corporate email wraps within the existing contact layout; no logic or assets removed."
+}

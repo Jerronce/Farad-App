@@ -2,7 +2,7 @@
   "founder": {
     "name": "Jeremiah Adedurin",
     "roles": [
-      "Founder of Prae Technologies",
+      "Founder & CTO, Prae Technologies",
       "Computer Science Graduate, Magna Cum Laude",
       "AI Engineer",
       "Software Engineer",
@@ -11,7 +11,7 @@
     "email": "JeremiahAdedurin@my.uopeople.edu",
     "photo": "/assets/people/jeremiah-adedurin.webp",
     "linkedin": "https://www.linkedin.com/in/jerronce",
-    "summary": "Jeremiah Adedurin is an AI Engineer, Software Engineer, and Founder of Prae Technologies. He graduated from the University of the People with a Bachelor of Science in Computer Science, earning Magna Cum Laude (High Honors). He develops AI-powered products and software solutions for a global audience.",
+    "summary": "Jeremiah Adedurin is an AI Engineer, Software Engineer, and Founder & CTO of Prae Technologies. He graduated from the University of the People with a Bachelor of Science in Computer Science, earning Magna Cum Laude (High Honors). He develops AI-powered products and software solutions for a global audience.",
     "why": "Prae Technologies started from a practical conviction: powerful technology should feel useful, clear, and human. After years of learning design, software engineering, and product craft, Jeremiah began shipping AI products that solve everyday problems rather than only demonstrating technical possibility.",
     "vision": "A world where intelligent software, automation, and future systems expand human potential without sacrificing privacy, clarity, or agency.",
     "mission": "Build AI products and developer platforms that simplify real work — hiring, logistics, communication, career growth, and personal knowledge — while preparing Prae AI as a long-term foundation for builders.",
@@ -54,7 +54,14 @@
         "text": "Care about clarity, performance, design quality, and the details users feel every day."
       }
     ],
-    "registeredName": "Prae Automation Systems"
+    "registeredName": "Prae Automation Systems",
+    "supportEmail": "support@praetechnologies.online",
+    "productEmails": {
+      "praehire": "praehire@praetechnologies.online",
+      "farad": "farad@praetechnologies.online",
+      "prachat": "prachat@praetechnologies.online",
+      "mexty": "mexty@praetechnologies.online"
+    }
   },
   "timeline": [
     {
