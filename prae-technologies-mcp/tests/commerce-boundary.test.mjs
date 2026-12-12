@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mcpCommerceReply} from '../lib/catalog.js';
+test('MCP purchase and upgrade requests do not initiate digital commerce',()=>{for(const mode of ['oauth','api-key'])for(const prompt of ['Buy a token pack','Upgrade my subscription','What are the prices?']){const reply=mcpCommerceReply(prompt,{mode});assert.ok(reply.includes('does not sell'));assert.ok(!/checkout\.flutterwave|https?:/i.test(reply));}});
+test('ordinary account assistance is not mistaken for a purchase',()=>{assert.equal(mcpCommerceReply('Help me plan an interview',{mode:'oauth'}),null);});
+test('public corporate website retains its separate existing pricing flow',()=>{assert.equal(mcpCommerceReply('What subscription plans can I buy?',{clientId:'public:fixture'}),null);});

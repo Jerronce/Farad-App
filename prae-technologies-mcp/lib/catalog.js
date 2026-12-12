@@ -18,3 +18,17 @@ export function routeTask(text){
 }
 export function emergency(text){return recovery.emergency(text);}
 export const EMERGENCY=recovery.emergencyMessage;
+
+// Keep routing recommendations within the selected product's verified purpose.
+export function boundedRoutingReply(reply,task){
+  const selected=routeTask(task);if(selected==='prae-technologies')return reply;
+  const otherProducts=Object.entries(PRODUCTS).filter(([id])=>id!==selected&&id!=='prae-technologies');
+  if(otherProducts.some(([,p])=>reply.toLowerCase().includes(p.name.toLowerCase())))return PRODUCTS[selected].name+' can help with this. '+PRODUCTS[selected].summary+' Open '+PRODUCTS[selected].url+' to continue.';
+  return reply;
+}
+
+export function mcpCommerceReply(prompt,actor){
+  if(!['oauth','api-key'].includes(actor?.mode))return null;
+  if(/\b(?:buy|purchase|upgrade|pricing|prices?|subscribe|subscriptions?|token packs?|credit packs?)\b/i.test(prompt))return 'This connector can use features already available to your signed-in account and explain an access limit. It does not sell subscriptions or credits, promote upgrades, or open checkout.';
+  return null;
+}
