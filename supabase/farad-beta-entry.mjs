@@ -4,7 +4,7 @@ import database from '../workers/firestore.cjs';
 import staging from '../workers/staging.cjs';
 import groq from '../workers/groq.cjs';
 import core from '../functions/logistics/core.cjs';
-const origins=['https://farad.web.app','https://farad.firebaseapp.com'];
+const origins=['https://farad.praetechnologies.online','https://farad.web.app','https://farad.firebaseapp.com'];
 export function createBetaHandler(input,{makeBeta}={}){
  let app;
  return async request=>{

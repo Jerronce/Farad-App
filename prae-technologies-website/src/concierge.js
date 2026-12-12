@@ -1,7 +1,7 @@
 import firebaseConfig from './data/firebase-public.json';
 import './concierge.css';
 const DOMAIN_CONSENT=new URLSearchParams(location.search).get('mcp_domain')==='1';const BASE=DOMAIN_CONSENT?'https://mcp.praetechnologies.online':'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/'+(new URLSearchParams(location.search).get('mcp_stage')==='1'?'prae-mcp-staging':'prae-mcp');
-const LINKS={'prae-technologies':'https://praetechnologies.online',praehire:'https://praehire.com',farad:'https://farad.web.app',prachat:'https://prachat.web.app',mexty:'https://mexty.web.app'};
+const LINKS={'prae-technologies':'https://praetechnologies.online',praehire:'https://praehire.com',farad:'https://farad.praetechnologies.online',prachat:'https://prachat.praetechnologies.online',mexty:'https://mexty.praetechnologies.online'};
 let authModule,auth,user,recognition,requestPending=false,authEpoch=0;
 const $=id=>document.getElementById(id);
 const scopeText={'catalog:read':'Read public product information','tasks:assist':'Create AI drafts from text you choose to share','prachat:assist':'Use your own PraChat allowance and send text you choose to PraChat AI; saved medical notes are not retrieved','farad:plan':'Interpret trip requests using your own Farad allowance; no payments, bookings or dispatch','offline_access':'Stay connected using revocable, rotating refresh tokens for up to 30 days'};

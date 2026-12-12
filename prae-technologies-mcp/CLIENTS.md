@@ -6,7 +6,7 @@ Prae Technologies is the public brand of **Prae Automation Systems**. Use an exi
 
 Production MCP URL:
 
-`https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp`
+`https://mcp.praetechnologies.online/mcp`
 
 Transport: **Streamable HTTP**, official MCP SDK 2.5.0. This is not the former JSON-RPC-lite or custom SSE stream. Current SDK traffic and compatible 2025 Streamable HTTP clients use the same endpoint. Legacy SSE-only clients must update; `/sse` is not advertised as a legacy SSE session transport.
 
@@ -24,7 +24,7 @@ Initial discovery requests public access and offline access. Additional product 
 
 ## Public installation
 
-The public [AI integrations page](https://praetechnologies.web.app/ai-integrations/) includes installation guides and downloadable configurations. The Official MCP Registry metadata is [server.json](./server.json), under `io.github.Jerronce/prae-technologies`. Registry publication and curated directory approval are separate; consult the live listing rather than assuming approval from a working connection.
+The public [AI integrations page](https://praetechnologies.online/ai-integrations/) includes installation guides and downloadable configurations. The Official MCP Registry metadata is [server.json](./server.json), under `io.github.Jerronce/prae-technologies`. Registry publication and curated directory approval are separate; consult the live listing rather than assuming approval from a working connection.
 
 On 11 December 2026 the owner confirmed native ChatGPT, Grok and Claude connections. Automated OAuth/SDK tests are reported separately and do not certify every native-client workflow. Free client features, workspace policies and connector eligibility can vary. No subscription upgrade is required by this server.
 
@@ -34,10 +34,10 @@ Grok's official [client metadata](https://grok.com/oauth/mcp-client.json) declar
 
 | Field | Value |
 |---|---|
-| MCP/server URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp` |
-| OAuth issuer | `https://praetechnologies.web.app` |
-| Authorization URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/oauth/authorize` |
-| Token URL | `https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/oauth/token` |
+| MCP/server URL | `https://mcp.praetechnologies.online/mcp` |
+| OAuth issuer | `https://praetechnologies.online` |
+| Authorization URL | `https://mcp.praetechnologies.online/oauth/authorize` |
+| Token URL | `https://mcp.praetechnologies.online/oauth/token` |
 | Client ID, when requested | `https://grok.com/oauth/mcp-client.json` |
 | Client secret | Leave blank; public client, method `none` |
 | PKCE | Required, `S256` |
@@ -66,7 +66,7 @@ Use the supported remote-server entry in the editor's `mcp.json`:
 {
   "mcpServers": {
     "prae-technologies": {
-      "url": "https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp"
+      "url": "https://mcp.praetechnologies.online/mcp"
     }
   }
 }
@@ -83,7 +83,7 @@ For the editor-managed `.vscode/mcp.json` format:
   "servers": {
     "prae-technologies": {
       "type": "http",
-      "url": "https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp"
+      "url": "https://mcp.praetechnologies.online/mcp"
     }
   }
 }
@@ -127,3 +127,10 @@ References: [OpenAI authentication](https://developers.openai.com/plugins/build/
 The verified company website is https://praetechnologies.online. The original Firebase hostname remains available. Corporate sign-in is allowed by Firebase and backend CORS. MCP custom-host transport is additive: see hosting/netlify/README.md. Do not replace working client connections until DNS, TLS, public access and the full OAuth flow have passed at the new hostname. OpenAI domain proof still requires the real portal challenge; a diagnostic file is not proof.
 
 API checkout resumes an existing pending session for the same plan. Customers may select another supported plan without losing the prior order, key or usage. Every order still requires exact server-side Flutterwave verification. Old hosted links remain payable, so their capacity reservations are retained conservatively. Ambiguous provider timeouts do not release capacity; after a short retry delay a new unique reference can recover a missing link. No card charge is initiated by creating a hosted checkout. Business stays unavailable on current free capacity; other paid plans are admission-controlled. No product prices, automatic-renewal configuration or merchant webhook is changed.
+
+
+## Corporate public identity —12 December 2026
+
+Primary MCP: https://mcp.praetechnologies.online/mcp (Streamable HTTP). Public support: support@praetechnologies.online. Product websites use the verified branded domains linked by the catalog.
+
+Existing installations remain supported at https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp . That legacy resource retains its issuer https://praetechnologies.web.app and existing grants; the new hostname uses issuer https://mcp.praetechnologies.online with separate consent. Do not rewrite old tokens or remove old account permissions. Both entrances share existing account/provider limits. Native client compatibility is separate from protocol tests; no marketplace approval or partnership is claimed.

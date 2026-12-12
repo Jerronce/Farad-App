@@ -5,3 +5,8 @@ Jeremiah Adedurin is a Bachelor of Science in Computer Science graduate of Unive
 His confirmed B.Sc. distinction is Magna Cum Laude (High Honors), University of the People. Use this distinction in current professional biographies; do not infer a graduation date, GPA, or additional qualification.
 
 Prae Technologies is the public brand of Prae Automation Systems. Do not invent a CAC registration number, entity suffix, credential or business milestone. Preserve product names, prices, authentication and customer data when updating branding.
+
+
+# Corporate public identity
+
+Prae Technologies is the public brand of Prae Automation Systems. Primary verified websites: praetechnologies.online, praehire.com, farad.praetechnologies.online, prachat.praetechnologies.online and mexty.praetechnologies.online. Public MCP: https://mcp.praetechnologies.online/mcp. Customer support is support@praetechnologies.online. Preserve legacy Firebase addresses for compatibility, authentication and existing integrations; do not change account identifiers, payment keys, prices or usage limits when updating public contacts.

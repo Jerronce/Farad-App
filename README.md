@@ -1,6 +1,10 @@
 ﻿# Farad Fleet AI
 
-Farad Fleet AI is a premium autonomous mobility and decentralized driver marketplace built for GitHub Codespaces and Firebase Hosting on `farad.web.app`.
+Farad AI is a prompt-first assistant for transportation, ride and delivery planning at [farad.praetechnologies.online](https://farad.praetechnologies.online). Actual trips depend on approved driver coverage and release safety controls; planning does not confirm a booking. The existing `farad.web.app` address remains supported.
+
+Public support: [support@praetechnologies.online](mailto:support@praetechnologies.online). Product correspondence: [farad@praetechnologies.online](mailto:farad@praetechnologies.online). Company: [Prae Technologies](https://praetechnologies.online).
+
+See the existing release and volunteer-beta documentation for the current server-backed architecture and deployment gates; the original bootstrap notes below are historical and do not replace those instructions.
 
 ## Stack
 

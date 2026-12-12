@@ -3,8 +3,8 @@
   "name": "io.github.Jerronce/prae-technologies",
   "title": "Prae Technologies",
   "description": "Secure product discovery, career drafts, PraChat support and Farad trip planning with your account.",
-  "version": "2.0.0",
-  "websiteUrl": "https://praetechnologies.web.app/ai-integrations/",
+  "version": "2.0.1",
+  "websiteUrl": "https://praetechnologies.online/ai-integrations/",
   "repository": {
     "url": "https://github.com/Jerronce/Farad-App",
     "source": "github",
@@ -12,23 +12,25 @@
   },
   "icons": [
     {
-      "src": "https://praetechnologies.web.app/ai-integrations/prae-icon-512.png",
+      "src": "https://praetechnologies.online/ai-integrations/prae-icon-512.png",
       "mimeType": "image/png",
-      "sizes": ["512x512"]
+      "sizes": [
+        "512x512"
+      ]
     }
   ],
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp"
+      "url": "https://mcp.praetechnologies.online/mcp"
     }
   ],
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "authentication": "OAuth with PKCE S256 and explicit scoped consent",
-      "privacyPolicy": "https://praetechnologies.web.app/mcp/privacy/",
-      "termsOfService": "https://praetechnologies.web.app/mcp/terms/",
-      "support": "https://praetechnologies.web.app/mcp/support/",
+      "privacyPolicy": "https://praetechnologies.online/mcp/privacy/",
+      "termsOfService": "https://praetechnologies.online/mcp/terms/",
+      "support": "https://praetechnologies.online/mcp/support/",
       "connectionFee": "No separate MCP connection fee; existing product allowances apply",
       "registeredName": "Prae Automation Systems"
     }

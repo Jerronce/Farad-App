@@ -1,12 +1,12 @@
 import recovery from './adapters/prachat-conversation.cjs';
-export const VERSION = '2.0.0';
-export const COMPANY = {brand:'Prae Technologies',registeredName:'Prae Automation Systems',founder:'Jeremiah Adedurin'};
+export const VERSION = '2.0.1';
+export const COMPANY = {brand:'Prae Technologies',registeredName:'Prae Automation Systems',founder:'Jeremiah Adedurin',supportEmail:'support@praetechnologies.online'};
 export const PRODUCTS = Object.freeze({
-  'prae-technologies':{name:'Prae Technologies',url:'https://praetechnologies.web.app',summary:'The public home of Prae Automation Systems: products, developer information and business enquiries.'},
+  'prae-technologies':{name:'Prae Technologies',url:'https://praetechnologies.online',summary:'The public home of Prae Automation Systems: products, developer information and business enquiries.'},
   praehire:{name:'PraeHire',url:'https://praehire.com',summary:'Career tools for resumes and interview preparation. Applications and employer communications require the user’s own review.'},
-  farad:{name:'Farad AI',url:'https://farad.web.app',summary:'Prompt-first ride, transport and delivery planning. This MCP connection cannot charge, dispatch, book, approve drivers or change trip status.'},
-  prachat:{name:'PraChat',url:'https://prachat.web.app',summary:'Conversation-first support for stroke survivors and caregivers. Notes, support outlines and reports; not diagnosis, treatment or emergency care.'},
-  mexty:{name:'Mexty',url:'https://mexty.web.app',summary:'Jerry Adedurin’s public portfolio and conversational public persona. No private assistant memory is available.'}
+  farad:{name:'Farad AI',url:'https://farad.praetechnologies.online',summary:'Prompt-first ride, transport and delivery planning. This MCP connection cannot charge, dispatch, book, approve drivers or change trip status.'},
+  prachat:{name:'PraChat',url:'https://prachat.praetechnologies.online',summary:'Conversation-first support for stroke survivors and caregivers. Notes, support outlines and reports; not diagnosis, treatment or emergency care.'},
+  mexty:{name:'Mexty',url:'https://mexty.praetechnologies.online',summary:'Jerry Adedurin’s public portfolio and conversational public persona. No private assistant memory is available.'}
 });
 export const SAFETY = 'Only report actions actually returned by a supported API. Never claim a booking, payment, application, notification or clinical assessment. Never access private administrative tools. Current prices and product quotas belong to the product, not this assistant.';
 export function routeTask(text){

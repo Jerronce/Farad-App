@@ -4,7 +4,7 @@ Prepared 10 December 2026. The owner chose simulated trips only for the first be
 
 ## Entry and approval
 
-The prepared entry point is `https://farad.web.app/beta.html`. Use it only after the release report confirms deployment. The existing homepage and paid service continue separately.
+The prepared entry point is `https://farad.praetechnologies.online/beta.html`. Use it only after the release report confirms deployment. The existing homepage and paid service continue separately.
 
 1. Invite a small group of adults you know, starting with one volunteer driver and one customer. No invitations or messages are sent automatically.
 2. Each person signs in with their own Google or email account, verifies their email, chooses a nickname and one role, and accepts the simulation rules.
@@ -45,8 +45,11 @@ Stop invitations and revoke beta access if any production data is affected, an u
 
 ## Copy-ready invitation (not sent)
 
-“I’m inviting a few volunteers to help test Farad. We’ll practice asking for rides or small deliveries and responding as drivers, entirely on screen. There are no real trips, deliveries or payments. You must be 18 or older. Use your own account and a nickname, choose customer or volunteer driver, and wait for my approval. Please use only the supplied public test places and share no private details. You can leave whenever you want. Beta link: https://farad.web.app/beta.html”
+“I’m inviting a few volunteers to help test Farad. We’ll practice asking for rides or small deliveries and responding as drivers, entirely on screen. There are no real trips, deliveries or payments. You must be 18 or older. Use your own account and a nickname, choose customer or volunteer driver, and wait for my approval. Please use only the supplied public test places and share no private details. You can leave whenever you want. Beta link: https://farad.praetechnologies.online/beta.html”
 
 ## Before physical trials
 
 Real rides/deliveries require a separate reviewed launch: verified identity, licence, vehicle and capacity, insurance and local permissions, truthful approved city/country coverage, real driver opt-in, operational support, incident handling and appropriate commercial/legal checks. Volunteer participation alone satisfies none of those gates. The simulation beta does not enable physical trips or change PraeHire's webhook.
+
+
+Public customer support: support@praetechnologies.online. Product correspondence: farad@praetechnologies.online. The original Firebase URL remains supported.
