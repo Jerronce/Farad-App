@@ -18,3 +18,11 @@ export function routeTask(text){
 }
 export function emergency(text){return recovery.emergency(text);}
 export const EMERGENCY=recovery.emergencyMessage;
+
+// Keep routing recommendations within the selected product's verified purpose.
+export function boundedRoutingReply(reply,task){
+  const selected=routeTask(task);if(selected==='prae-technologies')return reply;
+  const otherProducts=Object.entries(PRODUCTS).filter(([id])=>id!==selected&&id!=='prae-technologies');
+  if(otherProducts.some(([,p])=>reply.toLowerCase().includes(p.name.toLowerCase())))return PRODUCTS[selected].name+' can help with this. '+PRODUCTS[selected].summary+' Open '+PRODUCTS[selected].url+' to continue.';
+  return reply;
+}
