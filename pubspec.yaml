@@ -42,6 +42,7 @@ flutter:
     - assets/mobile/
     - functions/logistics/plans.json
     - functions/logistics/countries.json
+    - lib/mobile/public-auth.json
 
 flutter_launcher_icons:
   android: "launcher_icon"

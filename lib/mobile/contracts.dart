@@ -48,6 +48,13 @@ class ChatLine {
   const ChatLine(this.text, {this.fromUser = false});
 }
 
+String trackingLabel(Map<dynamic, dynamic> point) {
+  final lat = point['lat'], lon = point['lon'], at = point['at'];
+  if (lat is! num || lon is! num || at is! num || !lat.isFinite || !lon.isFinite || lat.abs() > 90 || lon.abs() > 180) return 'A location update could not be read. Check the trip status instead.';
+  final date = DateTime.fromMillisecondsSinceEpoch(at.toInt()).toLocal();
+  return 'Last shared location: $lat, $lon. Updated $date. Updates can be delayed.';
+}
+
 /// Only known lifecycle actions may leave the app. No prompt can grant admin
 /// rights, approve a driver, charge a card or mark a payment as verified.
 const tripActions = ['accept', 'reject', 'cancel', 'en_route', 'arrived', 'in_transit', 'completed'];

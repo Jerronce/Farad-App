@@ -35,22 +35,40 @@ jobs:
         run: flutter test test/mobile --reporter expanded
       - name: Build review-only Android App Bundle (unsigned)
         run: flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
-      - name: Build installable preview APK (debug, not a store release)
-        run: flutter build apk --debug --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=preview
+      - name: Build optimized preview APKs (debug certificate, not store releases)
+        env:
+          FARAD_PREVIEW_SIGNING: 'true'
+        run: flutter build apk --release --split-per-abi --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=preview
       - name: Save bounded review artifacts
         run: |
           mkdir -p mobile-preview
           cp build/app/outputs/bundle/release/*.aab mobile-preview/
-          cp build/app/outputs/flutter-apk/app-debug.apk mobile-preview/
+          cp build/app/outputs/flutter-apk/app-*-release.apk mobile-preview/
           cp pubspec.lock mobile-preview/resolved-pubspec.lock
           cp mobile-screenshots/*.png mobile-preview/
           sha256sum mobile-preview/* > mobile-preview/SHA256SUMS.txt
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | grep -E 'SHA1:|SHA256:' > mobile-preview/PREVIEW_CERTIFICATE.txt
           du -b mobile-preview/*
-          test $(du -sb mobile-preview | cut -f1) -lt 260000000
+          test $(du -sb mobile-preview | cut -f1) -lt 200000000
       - uses: actions/upload-artifact@v4
         with:
-          name: farad-native-android-preview
-          path: mobile-preview/
+          name: farad-preview-arm64
+          path: mobile-preview/app-arm64-v8a-release.apk
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-review-unsigned-bundle
+          path: mobile-preview/*.aab
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-native-review-evidence
+          path: |
+            mobile-preview/*.png
+            mobile-preview/*.txt
+            mobile-preview/resolved-pubspec.lock
           retention-days: 1
           compression-level: 0
   ios:

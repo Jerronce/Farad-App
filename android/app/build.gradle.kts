@@ -20,6 +20,7 @@ fun localProperties(): Properties {
 // This is a safe way to read the version properties
 val flutterVersionCode: String by lazy { localProperties().getProperty("flutter.versionCode") ?: "1" }
 val flutterVersionName: String by lazy { localProperties().getProperty("flutter.versionName") ?: "1.0" }
+val previewSigning = System.getenv("FARAD_PREVIEW_SIGNING") == "true"
 
 android {
     namespace = "com.example.farad"
@@ -49,6 +50,7 @@ android {
         versionCode = flutterVersionCode.toInt()
         versionName = flutterVersionName
         multiDexEnabled = true
+        manifestPlaceholders["faradApplicationLabel"] = if (previewSigning) "Farad Preview" else "Farad"
     }
 
     val uploadStore = System.getenv("FARAD_UPLOAD_STORE_FILE")
@@ -65,6 +67,10 @@ android {
             // An unsigned bundle can be reviewed but cannot be submitted.
             // Never disguise a debug-signed app as a production store release.
             if (!uploadStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("upload")
+            else if (previewSigning) {
+                signingConfig = signingConfigs.getByName("debug")
+                versionNameSuffix = "-preview"
+            }
         }
     }
     

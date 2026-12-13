@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,7 @@ class AppPreferences extends ChangeNotifier {
 class AccountService {
   final FirebaseAuth auth;
   final FirebaseFirestore db;
+  Future<void>? _googleInitialization;
   AccountService({FirebaseAuth? auth, FirebaseFirestore? db})
       : auth = auth ?? FirebaseAuth.instance, db = db ?? FirebaseFirestore.instance;
   Future<Map<String, dynamic>?> profile(String uid, String role) async {
@@ -77,7 +79,12 @@ class AccountService {
     if (!MobileConfig.enabledProviders.contains(provider)) throw const FaradFailure('This sign-in option is not ready. Please use Google or email.');
     UserCredential result;
     if (provider == 'google.com' && !kIsWeb) {
-      await GoogleSignIn.instance.initialize();
+      _googleInitialization ??= (() async {
+        final config = jsonDecode(await rootBundle.loadString('lib/mobile/public-auth.json')) as Map;
+        await GoogleSignIn.instance.initialize(serverClientId: config['googleWebClientId'] as String,
+            clientId: defaultTargetPlatform == TargetPlatform.iOS ? config['googleIosClientId'] as String? : null);
+      })();
+      await _googleInitialization;
       final google = await GoogleSignIn.instance.authenticate();
       final token = google.authentication.idToken;
       if (token == null) throw const FaradFailure('Google sign-in could not finish. Please use email.');
