@@ -35,6 +35,15 @@ jobs:
         run: flutter analyze lib/mobile test/mobile
       - name: Native behavior and accessibility layout tests
         run: flutter test test/mobile --reporter expanded --timeout 2m
+      - name: Preserve independently validated native screenshots and dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: farad-native-ui-evidence
+          path: |
+            mobile-screenshots/*.png
+            pubspec.lock
+          retention-days: 1
+          compression-level: 0
       - name: Build review-only Android App Bundle (unsigned)
         run: flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
       - name: Build optimized preview APKs (debug certificate, not store releases)

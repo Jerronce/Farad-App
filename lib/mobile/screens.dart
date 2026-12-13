@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -129,6 +131,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   int onboardingStep = -1;
   final bookingAttempts = <String, String>{};
   late final Future<Map<String, dynamic>> plans;
+  StreamSubscription<User?>? session;
+  bool sessionEnded = false;
   static const driverQuestions = [
     ['fullName', 'What name should appear on your driver profile?'],
     ['phone', 'What contact phone number should customers use? Include + and your country code.'],
@@ -142,9 +146,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   ];
   bool get driver => widget.role == 'driver';
   @override
-  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); location = TripLocation(api); plans = rootBundle.loadString('functions/logistics/plans.json').then((value) => Map<String, dynamic>.from(jsonDecode(value) as Map)); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh(); }
+  void initState() {
+    super.initState(); WidgetsBinding.instance.addObserver(this); location = TripLocation(api);
+    final initialUid = widget.account.auth.currentUser?.uid;
+    session = widget.account.auth.authStateChanges().listen((current) {
+      if (!mounted || sessionEnded || current?.uid == initialUid) return;
+      sessionEnded = true; location.stop(); speech.cancel(); lines.clear(); trips.clear(); quotes.clear();
+      widget.onSignOut();
+    });
+    plans = rootBundle.loadString('functions/logistics/plans.json').then((value) => Map<String, dynamic>.from(jsonDecode(value) as Map)); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh();
+  }
   @override
-  void dispose() { WidgetsBinding.instance.removeObserver(this); location.stop(); speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); super.dispose(); }
+  void dispose() { WidgetsBinding.instance.removeObserver(this); session?.cancel(); location.stop(); speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); super.dispose(); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) { if (state != AppLifecycleState.resumed) { speech.cancel(); location.stop(); if (mounted) setState(() { listening = false; sharingTrip = null; }); } }
   Future<void> refresh() async {
@@ -156,6 +169,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final records = await api.request('/bookings');
       if (!mounted) return;
       setState(() { account = profile ?? {}; phone.text = account['phone'] as String? ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
+      if (sharingTrip != null && !trips.any((trip) => trip['id'] == sharingTrip && ['confirmed', 'en_route', 'arrived', 'in_transit'].contains(trip['status']))) { await location.stop(); if (mounted) setState(() => sharingTrip = null); }
     } catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
   }
   List<Map<String, dynamic>> _rows(dynamic value) => value is List ? value.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : [];
@@ -232,7 +246,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final id = trip['id'] as String;
     if (sharingTrip == id) { await location.stop(); if (mounted) setState(() { sharingTrip = null; status = 'Location sharing is off.'; }); return; }
     if (!await confirm('Share your location for this trip?', 'Only this trip’s participants can see updates. Sharing stops when Farad is hidden or closed, or when you choose Stop. Your device will ask for permission.')) return;
-    await safe(() async { await location.start(id, (message) { if (mounted) setState(() => status = message); }); if (mounted) setState(() => sharingTrip = id); });
+    await safe(() async { await location.start(id, (message) { if (mounted) setState(() { status = message; if (!location.active) sharingTrip = null; }); }); if (mounted) setState(() => sharingTrip = location.active ? id : null); });
   }
   Future<void> changeTrip(Map<String, dynamic> trip, String action) async {
     if (!await confirm('Update this trip?', 'Change the trip to ${action.replaceAll('_', ' ')}? This will be sent to Farad.')) return;

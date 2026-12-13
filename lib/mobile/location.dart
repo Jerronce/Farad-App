@@ -12,6 +12,7 @@ class TripLocation {
   bool _sending = false;
   int _generation = 0;
   TripLocation(this.api);
+  bool get active => _watch != null;
   Future<void> start(String tripId, void Function(String) notice) async {
     await stop(); final generation = _generation;
     if (!await Geolocator.isLocationServiceEnabled()) throw const FaradFailure('Location is off on this device. You can still update trip status.');
