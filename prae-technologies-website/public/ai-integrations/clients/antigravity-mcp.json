@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "prae-technologies": {
+      "serverUrl": "https://mcp.praetechnologies.online/mcp",
+      "enabledTools": [
+        "prae_list_products",
+        "prae_get_product",
+        "prae_health",
+        "prae_status"
+      ],
+      "timeoutSeconds": 30
+    }
+  }
+}

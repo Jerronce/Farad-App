@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "prae-technologies": {
+      "type": "http",
+      "url": "https://mcp.praetechnologies.online/mcp"
+    }
+  }
+}

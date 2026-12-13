@@ -1,0 +1,16 @@
+{
+  "name": "Prae Technologies",
+  "serverUrl": "https://mcp.praetechnologies.online/mcp",
+  "authentication": "OAuth",
+  "issuer": "https://mcp.praetechnologies.online",
+  "authorizationUrl": "https://mcp.praetechnologies.online/oauth/authorize",
+  "tokenUrl": "https://mcp.praetechnologies.online/oauth/token",
+  "clientId": "https://grok.com/oauth/mcp-client.json",
+  "clientSecretRequired": false,
+  "pkce": "S256",
+  "scopes": [
+    "catalog:read",
+    "offline_access"
+  ],
+  "resource": "https://mcp.praetechnologies.online/mcp"
+}

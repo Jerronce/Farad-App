@@ -1,10 +1,11 @@
 import {fail} from './fault.js';
 export const METADATA_POLICY=2;
-const TRUSTED=['grok.com','chatgpt.com','claude.ai','cursor.com','vscode.dev'];
+const TRUSTED=['grok.com','chatgpt.com','claude.ai','cursor.com','vscode.dev','antigravity.google'];
 export function metadataUrl(clientId){
  let u;try{u=new URL(clientId);}catch{fail(400,'invalid_client','Use an official metadata URL or register this client.');}
  if(u.protocol!=='https:'||u.username||u.password||u.hash||u.search||u.port||!TRUSTED.includes(u.hostname))fail(400,'invalid_client','Use an official metadata URL or register this client.');
  if(u.hostname==='chatgpt.com'&&!/^\/oauth\/(?:codex\/)?(?:[A-Za-z0-9_-]{1,128}\/)?client\.json$/.test(u.pathname))fail(400,'invalid_client','Use the official ChatGPT or Codex client metadata document.');
+ if(u.hostname==='antigravity.google'&&u.pathname!=='/oauth/client-metadata.json')fail(400,'invalid_client','Use the official Antigravity client metadata document.');
  return u;
 }
 export function publicClientMethod(data){

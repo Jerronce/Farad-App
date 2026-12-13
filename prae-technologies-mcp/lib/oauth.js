@@ -6,7 +6,7 @@ const random=()=>randomBytes(32).toString('base64url');
 const equal=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export const SCOPES=['catalog:read','tasks:assist','prachat:assist','farad:plan','offline_access'];
 const PUBLIC_CALLBACK_HOSTS=['chatgpt.com','chat.openai.com','claude.ai','grok.com','console.x.ai','cursor.com','vscode.dev','insiders.vscode.dev'];
-export function validRedirect(value){try{const u=new URL(value);return !u.username&&!u.password&&!u.hash&&((u.protocol==='https:'&&PUBLIC_CALLBACK_HOSTS.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)))||(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)));}catch{return false;}}
+export function validRedirect(value){try{const u=new URL(value);if(['antigravity.google','antigravity.google.com'].includes(u.hostname))return ['https://antigravity.google/oauth-callback','https://antigravity.google.com/oauth/callback'].includes(u.href);return !u.username&&!u.password&&!u.hash&&((u.protocol==='https:'&&PUBLIC_CALLBACK_HOSTS.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)))||(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)));}catch{return false;}}
 function scopes(value){const s=String(value||'catalog:read').split(/\s+/).filter(Boolean);if(!s.length||s.some(x=>!SCOPES.includes(x)))fail(400,'invalid_scope','Choose only supported permissions.');return [...new Set(s)];}
 export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clock=Date.now,fetchImpl=fetch}){
   const expired=row=>!row||row.expiresAt<=clock();
@@ -35,10 +35,17 @@ export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clo
     }
     if(!/^prae_[-_A-Za-z0-9]{43}$/.test(clientId))fail(400,'invalid_client','Unknown client.');const row=await store.get('clients',clientId);if(!row)fail(400,'invalid_client','Register this client before connecting.');return row;
   }
-  function requestedResource(value){if(value!==resource)fail(400,'invalid_target','This token must be requested for this MCP endpoint.');}
+  function requestedResource(value,c){
+    if(value===resource)return;
+    // OpenAI's submission portal can omit RFC8707's optional resource parameter.
+    // Only validated official CIMD clients may use this server's single fixed
+    // resource as the default. Explicit mismatches and all other clients fail.
+    if(value===undefined&&c.clientId.startsWith('https://chatgpt.com/oauth/'))return;
+    fail(400,'invalid_target','This token must be requested for this MCP endpoint.');
+  }
   async function begin(params){
     const c=await client(params.client_id);if(params.response_type!=='code'||!matchesRedirect(c,params.redirect_uri))fail(400,'invalid_request','The callback must match client registration.');
-    requestedResource(params.resource);if(params.code_challenge_method!=='S256'||!/^[-_A-Za-z0-9]{43}$/.test(params.code_challenge||''))fail(400,'invalid_request','PKCE S256 is required.');
+    requestedResource(params.resource,c);if(params.code_challenge_method!=='S256'||!/^[-_A-Za-z0-9]{43}$/.test(params.code_challenge||''))fail(400,'invalid_request','PKCE S256 is required.');
     if(typeof params.state!=='string'||params.state.length<16||params.state.length>1024)fail(400,'invalid_request','A fresh client state is required.');
     const id=random(),row={clientId:c.clientId,clientName:c.name,redirectUri:params.redirect_uri,challenge:params.code_challenge,scope:scopes(params.scope),state:params.state,expiresAt:clock()+600000,used:false};await store.run(tx=>tx.set('requests',digest(id),row));return id;
   }
@@ -56,7 +63,7 @@ export function createOAuth({store,verifyFirebase,lookupUser,issuer,resource,clo
   }
   async function token(body,basic){
     let cid=body.client_id;if(basic){try{cid=decodeURIComponent(Buffer.from(basic,'base64').toString().split(':')[0]);}catch{fail(401,'invalid_client','Invalid client authentication.');}}
-    const c=await client(cid);authenticateClient(c,body,basic);requestedResource(body.resource);
+    const c=await client(cid);authenticateClient(c,body,basic);requestedResource(body.resource,c);
     const access=random(),refresh=random(),family=random(),now=clock();
     const result=await store.run(async tx=>{
       let grant,generation=0,familyId=family;

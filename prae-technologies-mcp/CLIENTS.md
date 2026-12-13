@@ -35,7 +35,7 @@ Grok's official [client metadata](https://grok.com/oauth/mcp-client.json) declar
 | Field | Value |
 |---|---|
 | MCP/server URL | `https://mcp.praetechnologies.online/mcp` |
-| OAuth issuer | `https://praetechnologies.online` |
+| OAuth issuer | `https://mcp.praetechnologies.online` |
 | Authorization URL | `https://mcp.praetechnologies.online/oauth/authorize` |
 | Token URL | `https://mcp.praetechnologies.online/oauth/token` |
 | Client ID, when requested | `https://grok.com/oauth/mcp-client.json` |
@@ -105,7 +105,7 @@ Use one header. Store the value in the client's secret storage or private enviro
 
 ## What has and has not been verified
 
-The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. The owner separately confirmed native ChatGPT, Grok and Claude connections. Cursor and VS Code native sign-in/tool-case verification remain unconfirmed; account eligibility, workspace approval and client permissions still apply.
+The official SDK was used against the actual deployed staging service: authentication, tool discovery/calls, real Firebase identity, real PraChat account delegation, a real Groq reply, concurrent code replay rejection and refresh rotation/replay revocation passed. Grok's actual public metadata resolved from the deployed server. The owner separately confirmed native ChatGPT, Grok and Claude connections. Subsequent native checks on 13 December 2026 completed VS Code/Copilot and Cursor/Grok Build sign-in and real public catalog/status calls; account eligibility, workspace approval and client permissions still apply.
 
 No tool can take payment, dispatch a vehicle, approve a driver, submit an application, send a notification, retrieve medical notes or access private memory. Continue consequential workflows in the relevant product and explicitly review them there. Never treat a draft, parsed intent, reachable homepage or AI sentence as confirmation of an external action.
 
@@ -121,6 +121,12 @@ DCR remains available at the advertised registration_endpoint. Existing Grok reg
 
 References: [OpenAI authentication](https://developers.openai.com/plugins/build/auth), [official ChatGPT metadata](https://chatgpt.com/oauth/client.json), [Codex metadata](https://chatgpt.com/oauth/codex/client.json).
 
+### OpenAI submission portal resource default
+
+Observed 12 December 2026: the native OpenAI submission portal sends its official callback-specific CIMD authorization request without a `resource` parameter. The branded transport accepts that omission only after validating an official `https://chatgpt.com/oauth/.../client.json` identity and its exact callback. It defaults to this transport's single configured MCP resource, as permitted by RFC 8707 section 2.1. Token and refresh exchanges retain that fixed audience; explicit wrong, empty or null resources still fail. All other clients, including Grok and dynamic registrations, continue to require their explicit resource. PKCE, user consent, scopes, client checks and token audience verification remain enforced.
+
+The native submission portal then completed sign-in and public-catalog consent with a dedicated synthetic non-administrator reviewer account. The existing draft displayed Configured, Authorized, Domain verified, eleven discovered tools and No findings in the latest MCP scan. This is verified draft setup, not final review submission or publication. Sixty-one automated security/regression tests also passed. The original Supabase transport and unrelated product backends were not redeployed.
+
 
 ## Corporate domain and checkout recovery (11 December 2026)
 
@@ -134,3 +140,29 @@ API checkout resumes an existing pending session for the same plan. Customers ma
 Primary MCP: https://mcp.praetechnologies.online/mcp (Streamable HTTP). Public support: support@praetechnologies.online. Product websites use the verified branded domains linked by the catalog.
 
 Existing installations remain supported at https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp . That legacy resource retains its issuer https://praetechnologies.web.app and existing grants; the new hostname uses issuer https://mcp.praetechnologies.online with separate consent. Do not rewrite old tokens or remove old account permissions. Both entrances share existing account/provider limits. Native client compatibility is separate from protocol tests; no marketplace approval or partnership is claimed.
+
+
+## Native client verification — 13 December 2026
+
+VS Code 1.149.1 completed its official-CIMD OAuth browser flow and authenticated successfully. A real model-driven Copilot conversation then executed prae_list_products and prae_status, returning the five-product catalog and version 2.0.1. The initial stale catalog failed; reconnecting and allowing each public tool succeeded. Only existing included access was used; no upgrade or trial. The separate VS Code native tool-API fixture test also passed and its temporary grant was revoked.
+
+### Google client compatibility
+
+Google ended consumer Gemini CLI/Code Assist service on 18 June 2026. For existing personal Google accounts, use the current official Antigravity CLI. A successful old Gemini Google login does not restore retired model service. Do not create a billed Cloud project or buy an API key to work around this restriction.
+
+Merge antigravity-mcp.json into the current client's workspace .agents/mcp_config.json or global ~/.gemini/config/mcp_config.json. Its remote field is serverUrl; legacy httpUrl/sseUrl are unsupported in the new client. Start with the four public tools in this configuration. Sign in using the official client's Google flow, then open /mcp, select prae-technologies and choose Authenticate. Complete Prae sign-in and review the requested scopes. The official client may ask you to paste its one-time authorization code directly into the client; never send codes or tokens to support or commit them. Keep permission prompts enabled.
+
+Prae accepts the exact official https://antigravity.google/oauth/client-metadata.json public-client document. Documented callbacks are https://antigravity.google/oauth-callback and https://antigravity.google.com/oauth/callback; each must also match the fetched document. PKCE S256, account verification, consent, resource binding and rotating revocable tokens remain required. Google account eligibility, free quotas and any client setup agreement apply. Installing this file does not enable a paid plan.
+
+Official current configuration and OAuth: https://antigravity.google/docs/mcp/
+Consumer migration notice: https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/
+
+The preserved gemini-settings.json is for the legacy Gemini CLI, whose OAuth to Prae was verified with eleven-tool discovery and real catalog/status responses. Keep its httpUrl and trust=false. Consumer Google model calls in that old client are retired; do not mistake SDK verification of its native OAuth token for a native model-driven tool call.
+
+
+The compatible Google metadata/callback addition passed 67 security/regression tests, a cached-dependency build, isolated deployed PKCE/token/public-tool tests, and branded production authorization checks. Only the branded MCP transport and isolated staging transport changed; the legacy Supabase function, account scopes, eleven tools, product restrictions, Registry 2.0.1 and submitted OpenAI ZIP remain unchanged. The separate native Google check subsequently passed: Antigravity CLI 1.5.30 completed the official OAuth flow, connected with catalog-only scopes and called the real catalog/status tools using the existing Starter quota and Gemini 4 Hydrogen Low.
+
+
+### Verified native Cursor / Grok Build result
+
+On 13 December 2026, the official current installer (3.34.14, valid Anysphere signature) restored the existing client. The existing account showed Free Plan; no upgrade or trial was selected. In an isolated public test workspace, the native client completed Prae OAuth with catalog:read and offline_access, discovered eleven tools and executed prae_list_products and prae_status using Grok 4.7. Both raw tool responses were expanded and verified: five public products, server version 2.0.1 and all five safety flags false. The native Google CLI and VS Code/Copilot also executed these two public tools. These selected calls do not claim that every account/medical/planning tool was tested in every client, and do not imply directory approval. See docs/native-client-verification-2026-12-13.json.

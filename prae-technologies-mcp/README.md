@@ -67,3 +67,10 @@ Primary MCP: https://mcp.praetechnologies.online/mcp (Streamable HTTP). Public s
 Existing installations remain supported at https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-mcp/mcp . That legacy resource retains its issuer https://praetechnologies.web.app and existing grants; the new hostname uses issuer https://mcp.praetechnologies.online with separate consent. Do not rewrite old tokens or remove old account permissions. Both entrances share existing account/provider limits. Native client compatibility is separate from protocol tests; no marketplace approval or partnership is claimed.
 
 Public customer support: support@praetechnologies.online. No additional connection fee is charged; optional product/API purchases retain their published terms and limits.
+
+
+## Native client verification — 13 December 2026
+
+Real public catalog/status calls passed in VS Code/Copilot, Cursor/Grok Build 3.34.14 and Google Antigravity CLI 1.5.30, following their native sign-in and scoped OAuth flows. Existing Claude and Grok web connections also have selected native-call verification. See [CLIENTS.md](./CLIENTS.md) and [public verification evidence](./docs/native-client-verification-2026-12-13.json) for precise limits. Only public data was used; no private records, charges, bookings or dispatch were involved.
+
+Google retired consumer Gemini CLI service in June 2026; use its current Antigravity CLI for personal Google accounts. Its exact official metadata and documented callbacks are supported with PKCE and existing resource/scope checks. Current installation downloads are at https://praetechnologies.online/ai-integrations/. Registry version 2.0.1 and the submitted OpenAI package remain unchanged.

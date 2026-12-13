@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "prae-technologies": {
+      "httpUrl": "https://mcp.praetechnologies.online/mcp",
+      "timeout": 30000,
+      "trust": false,
+      "oauth": {
+        "enabled": true,
+        "scopes": [
+          "catalog:read",
+          "offline_access"
+        ]
+      }
+    }
+  }
+}
