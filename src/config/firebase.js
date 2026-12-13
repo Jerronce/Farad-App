@@ -1,5 +1,7 @@
+import {createSocialProvider,configuredProviders} from '../auth/social-providers.js';
+import providerConfig from '../auth/provider-config.json';
 import { initializeApp } from "firebase/app";
-import { browserLocalPersistence, connectAuthEmulator, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, OAuthProvider, GithubAuthProvider, FacebookAuthProvider, TwitterAuthProvider, linkWithPopup, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import {
   addDoc,
   collection,
@@ -59,7 +61,7 @@ export async function signUpAccount({
   role,
   fullName,
   email,
-  phone,
+  phone = "",
   password
 }) {
   if (!auth || !db) {
@@ -247,23 +249,37 @@ export async function waitForCurrentAuthUser(timeoutMs=5000) {
  if(!auth)return null;await ensureAuthPersistence();if(auth.currentUser)return auth.currentUser;
  return new Promise(resolve=>{let stop=()=>{};let done=false;const finish=user=>{if(done)return;done=true;clearTimeout(timer);stop();resolve(user);};const timer=setTimeout(()=>finish(auth.currentUser),Math.min(Math.max(Number(timeoutMs)||5000,100),10000));stop=onAuthStateChanged(auth,user=>finish(user),()=>finish(null));if(done)stop();});
 }
-export async function ensureGoogleAccountRecord(user, {intent='login'}={}) {
+export async function ensureSocialAccountRecord(user, {intent='login'}={}) {
  if(window.env?.FARAD_STAGE_MODE===true)return loadAccountRecord(user.uid);
  if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
  const role=readPreferredRole();
  const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(own.exists())return {id:own.id,...own.data()};
- if(intent!=='signup'){const existing=await loadAccountRecord(user.uid);if(existing)return existing;await signOut(auth);throw new Error('Create your Farad account with Google first, then sign in.');}
+ if(intent!=='signup'){const existing=await loadAccountRecord(user.uid);if(existing)return existing;await signOut(auth);throw new Error('Create your Farad account first, then sign in.');}
  const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  const extra=role==='driver'?{status:'pending_profile',verification:{approved:false,state:'not_started'},pricing:{currency:'USD',baseFeeUsd:0,perKmUsd:0},contact:{phone:user.phoneNumber||'',country:'',countryCode:''}}:{subscription_status:'inactive',premium_access:{farad:false,praehire:false}};
  await setDoc(doc(db,role==='driver'?'drivers':'users',user.uid),{...record,...extra});return {...record,...extra};
 }
-export async function signInWithGoogleFlow({role='user',intent='login'}={}) {
- if(!auth||!db)throw Error('Firebase is not configured yet.');await ensureAuthPersistence();rememberPreferredRole(role);const flow={role:roleValue(role),intent:intent==='signup'?'signup':'login'};local.set(GOOGLE_FLOW_KEY,JSON.stringify(flow));const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
- try {const credential=await signInWithPopup(auth,provider);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});local.remove(GOOGLE_FLOW_KEY);return {user:credential.user,...flow};}
- catch(error){if(error?.code!=='auth/popup-blocked')throw error;await signInWithRedirect(auth,provider);return null;}
+export const ensureGoogleAccountRecord=ensureSocialAccountRecord;
+const SOCIAL_FLOW_KEY='farad_social_flow';
+const socialSdk={OAuthProvider,GoogleAuthProvider,GithubAuthProvider,FacebookAuthProvider,TwitterAuthProvider};
+export async function signInWithSocialFlow(name,{role='user',intent='login'}={}) {
+ if(!auth||!db)throw Error('Firebase is not configured yet.');
+ if(!configuredProviders(providerConfig).includes(name))throw Object.assign(Error('This sign-in option is not available yet.'),{code:'auth/operation-not-allowed'});
+ await ensureAuthPersistence();rememberPreferredRole(role);
+ const flow={provider:name,role:roleValue(role),intent:intent==='signup'?'signup':'login'};
+ local.set(SOCIAL_FLOW_KEY,JSON.stringify(flow));const provider=createSocialProvider(name,socialSdk);
+ try{const credential=await signInWithPopup(auth,provider);await ensureSocialAccountRecord(credential.user,{intent:flow.intent});local.remove(SOCIAL_FLOW_KEY);return {user:credential.user,...flow};}
+ catch(error){if(error?.code==='auth/popup-blocked'){await signInWithRedirect(auth,provider);return null;}local.remove(SOCIAL_FLOW_KEY);throw error;}
+}
+export function signInWithGoogleFlow(options){return signInWithSocialFlow('google',options);}
+export async function linkSocialAccount(name){
+ if(!auth?.currentUser)throw Error('Sign in first.');
+ if(!configuredProviders(providerConfig).includes(name))throw Object.assign(Error('This option is not ready.'),{code:'auth/operation-not-allowed'});
+ const uid=auth.currentUser.uid;const result=await linkWithPopup(auth.currentUser,createSocialProvider(name,socialSdk));
+ if(result.user.uid!==uid)throw Error('Your account changed. Sign in again.');return result.user;
 }
 export async function resolveGoogleRedirectFlow() {
- if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
+ if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(SOCIAL_FLOW_KEY)||local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);local.remove(SOCIAL_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
 }
 export async function loadAccessApprovalByEmail(email) {
  if(!auth?.currentUser||auth.currentUser.email?.toLowerCase()!==String(email).trim().toLowerCase())return null;

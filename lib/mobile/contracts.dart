@@ -1,0 +1,59 @@
+class FaradFailure implements Exception {
+  final String message;
+  const FaradFailure(this.message);
+  @override
+  String toString() => message;
+}
+
+String internationalPhone(String value) {
+  final phone = value.trim().replaceAll(RegExp(r'[\s().-]'), '');
+  if (!RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(phone)) {
+    throw const FaradFailure('Include + and your country code, such as +2348012345678.');
+  }
+  return phone;
+}
+
+String plainReply(String text) => text
+    .replaceAll(RegExp(r'[*#`]+'), '')
+    .replaceAll(RegExp(r'[\u{1F000}-\u{1FAFF}\u2600-\u27BF]', unicode: true), '')
+    .replaceAll(RegExp(r'^\s*\d+[.)]\s+', multiLine: true), '')
+    .trim();
+
+/// The backend owns plans, balances, fare estimates and operations. These values
+/// are read from the existing shared plan file for presentation, never authority.
+class Allowance {
+  final String planId;
+  final String status;
+  final Map<String, dynamic> limits;
+  final Map<String, dynamic> usage;
+  final Map<String, dynamic> remaining;
+  Allowance(Map<String, dynamic> json)
+      : planId = json['planId'] is String ? json['planId'] as String : 'free',
+        status = json['status'] is String ? json['status'] as String : 'unavailable',
+        limits = Map<String, dynamic>.from(json['limits'] as Map? ?? {}),
+        usage = Map<String, dynamic>.from(json['usage'] as Map? ?? {}),
+        remaining = Map<String, dynamic>.from(json['remaining'] as Map? ?? {});
+  int? left(String key) {
+    final explicit = remaining[key];
+    if (explicit is int && explicit >= 0) return explicit;
+    final limit = limits[key], used = usage[key];
+    if (limit is! int || used is! int || limit < 0 || used < 0) return null;
+    return (limit - used).clamp(0, limit);
+  }
+}
+
+class ChatLine {
+  final String text;
+  final bool fromUser;
+  const ChatLine(this.text, {this.fromUser = false});
+}
+
+/// Only known lifecycle actions may leave the app. No prompt can grant admin
+/// rights, approve a driver, charge a card or mark a payment as verified.
+const tripActions = ['accept', 'reject', 'cancel', 'en_route', 'arrived', 'in_transit', 'completed'];
+String bookingPath(String id, [String? action]) {
+  if (!RegExp(r'^[\w-]{1,128}$').hasMatch(id) || (action != null && !tripActions.contains(action))) {
+    throw const FaradFailure('Choose a trip and an available action.');
+  }
+  return '/bookings/$id${action == null ? '' : '/$action'}';
+}

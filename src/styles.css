@@ -659,3 +659,5 @@ html[data-theme="light"],html[data-theme="light"] body{background:radial-gradien
 .trip-position-view{margin:1rem 0}.trip-position-view svg{display:block;width:100%;height:auto}.trip-position-view figcaption{color:var(--muted);font-size:.85rem;line-height:1.6}
 
 .staging-notice{padding:1rem;background:#fff3cc;color:#47340b;border-bottom:2px solid #b68d14;text-align:center;line-height:1.6;font-weight:600}
+
+.account-settings-dialog{width:min(92vw,34rem);border:1px solid var(--border,#557086);border-radius:1.25rem;padding:1.5rem;background:var(--surface,#102235);color:var(--text,#eef6ff);}.account-settings-dialog::backdrop{background:#0009}.account-settings-dialog form{display:grid;gap:.8rem}.account-settings-dialog input{font:inherit;padding:.9rem;border-radius:.6rem;min-height:48px}.account-settings-dialog button{min-height:48px;margin:.3rem}.account-settings-dialog p{line-height:1.65}

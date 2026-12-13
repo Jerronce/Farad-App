@@ -23,7 +23,7 @@ val flutterVersionName: String by lazy { localProperties().getProperty("flutter.
 
 android {
     namespace = "com.example.farad"
-    compileSdk = 34
+    compileSdk = 36
 
     ndkVersion = "27.0.12077973"
 
@@ -45,15 +45,26 @@ android {
     defaultConfig {
         applicationId = "com.example.farad"
         minSdk = flutter.minSdkVersion
-        targetSdk = 34
+        targetSdk = 36
         versionCode = flutterVersionCode.toInt()
         versionName = flutterVersionName
         multiDexEnabled = true
     }
 
+    val uploadStore = System.getenv("FARAD_UPLOAD_STORE_FILE")
+    if (!uploadStore.isNullOrBlank()) {
+        signingConfigs.create("upload") {
+            storeFile = file(uploadStore)
+            storePassword = System.getenv("FARAD_UPLOAD_STORE_PASSWORD")
+            keyAlias = System.getenv("FARAD_UPLOAD_KEY_ALIAS")
+            keyPassword = System.getenv("FARAD_UPLOAD_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            // An unsigned bundle can be reviewed but cannot be submitted.
+            // Never disguise a debug-signed app as a production store release.
+            if (!uploadStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("upload")
         }
     }
     

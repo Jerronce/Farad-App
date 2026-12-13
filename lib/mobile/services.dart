@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'config.dart';
+import 'contracts.dart';
+
+class AppPreferences extends ChangeNotifier {
+  ThemeMode theme = ThemeMode.system;
+  bool sounds = false;
+  bool spacious = false;
+  Future<void> load() async {
+    final saved = await SharedPreferences.getInstance();
+    theme = ThemeMode.values.firstWhere((v) => v.name == saved.getString('farad_theme'), orElse: () => ThemeMode.system);
+    sounds = saved.getBool('farad_sounds') ?? false;
+    spacious = saved.getBool('farad_spacious') ?? false;
+    notifyListeners();
+  }
+  Future<void> save({ThemeMode? appearance, bool? sound, bool? largeControls}) async {
+    theme = appearance ?? theme; sounds = sound ?? sounds; spacious = largeControls ?? spacious;
+    notifyListeners();
+    final saved = await SharedPreferences.getInstance();
+    await saved.setString('farad_theme', theme.name);
+    await saved.setBool('farad_sounds', sounds);
+    await saved.setBool('farad_spacious', spacious);
+  }
+}
+
+class AccountService {
+  final FirebaseAuth auth;
+  final FirebaseFirestore db;
+  AccountService({FirebaseAuth? auth, FirebaseFirestore? db})
+      : auth = auth ?? FirebaseAuth.instance, db = db ?? FirebaseFirestore.instance;
+  Future<Map<String, dynamic>?> profile(String uid, String role) async {
+    if (auth.currentUser?.uid != uid) throw const FaradFailure('Sign in again to open your account.');
+    for (final table in role == 'driver' ? ['drivers', 'users'] : ['users', 'drivers']) {
+      final record = await db.collection(table).doc(uid).get();
+      if (record.exists) return {...record.data()!, 'collection': table};
+    }
+    return null;
+  }
+  Future<void> ensureProfile(User user, {required String role, required bool signup, String name = ''}) async {
+    final table = role == 'driver' ? 'drivers' : 'users';
+    final ref = db.collection(table).doc(user.uid);
+    // Existing records are never replaced: preserving UIDs preserves entitlements.
+    if ((await ref.get()).exists) return;
+    if (!signup) {
+      if (await profile(user.uid, role) != null) return;
+      await auth.signOut();
+      throw const FaradFailure('Create your Farad account first, then sign in.');
+    }
+    if (user.email == null || user.email!.isEmpty) {
+      await auth.signOut();
+      throw const FaradFailure('This sign-in did not share an email. Please use your existing sign-in method.');
+    }
+    final base = <String, dynamic>{'uid': user.uid, 'role': role, 'fullName': name.isNotEmpty ? name : user.displayName ?? '', 'email': user.email, 'emailLower': user.email!.toLowerCase(), 'phone': '', 'createdAt': FieldValue.serverTimestamp(), 'updatedAt': FieldValue.serverTimestamp()};
+    if (role == 'driver') {
+      base.addAll({'status': 'pending_profile', 'verification': {'state': 'not_started', 'approved': false}, 'pricing': {'currency': 'USD', 'baseFeeUsd': 0, 'perKmUsd': 0}, 'contact': {'phone': '', 'countryCode': '', 'country': ''}});
+    } else {
+      base.addAll({'subscription_status': 'inactive', 'premium_access': {'farad': false, 'praehire': false}});
+    }
+    // Transaction also protects against a retry overwriting an existing record.
+    await db.runTransaction((tx) async { if (!(await tx.get(ref)).exists) tx.set(ref, base); });
+  }
+  Future<void> email(String email, String password, {required String role, bool signup = false, String name = ''}) async {
+    final result = signup ? await auth.createUserWithEmailAndPassword(email: email.trim(), password: password) : await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+    final user = result.user!;
+    await ensureProfile(user, role: role, signup: signup, name: name.trim());
+    if (signup) { await user.updateDisplayName(name.trim()); await user.sendEmailVerification(); }
+  }
+  Future<void> social(String provider, {required String role, bool signup = false, bool link = false}) async {
+    if (!MobileConfig.enabledProviders.contains(provider)) throw const FaradFailure('This sign-in option is not ready. Please use Google or email.');
+    UserCredential result;
+    if (provider == 'google.com' && !kIsWeb) {
+      await GoogleSignIn.instance.initialize();
+      final google = await GoogleSignIn.instance.authenticate();
+      final token = google.authentication.idToken;
+      if (token == null) throw const FaradFailure('Google sign-in could not finish. Please use email.');
+      final credential = GoogleAuthProvider.credential(idToken: token);
+      result = link ? await auth.currentUser!.linkWithCredential(credential) : await auth.signInWithCredential(credential);
+    } else {
+      final AuthProvider oauth = provider == 'google.com' ? GoogleAuthProvider() : OAuthProvider(provider);
+      if (provider == 'apple.com') { (oauth as OAuthProvider).addScope('email'); oauth.addScope('name'); }
+      if (link) {
+        if (auth.currentUser == null) throw const FaradFailure('Sign in before connecting another method.');
+        result = kIsWeb ? await auth.currentUser!.linkWithPopup(oauth) : await auth.currentUser!.linkWithProvider(oauth);
+      } else {
+        result = kIsWeb ? await auth.signInWithPopup(oauth) : await auth.signInWithProvider(oauth);
+      }
+    }
+    if (!link) await ensureProfile(result.user!, role: role, signup: signup);
+  }
+  Future<void> savePhone(String value, String role) async {
+    final user = auth.currentUser;
+    if (user == null) throw const FaradFailure('Sign in again.');
+    final record = await profile(user.uid, role);
+    if (record == null) throw const FaradFailure('Your account could not be loaded.');
+    final phone = value.trim().isEmpty ? '' : internationalPhone(value);
+    await db.collection(record['collection'] as String).doc(user.uid).update({'phone': phone, 'updatedAt': FieldValue.serverTimestamp()});
+  }
+  Future<void> reset(String email) async {
+    try { await auth.sendPasswordResetEmail(email: email.trim()); }
+    on FirebaseAuthException catch (e) { if (e.code != 'user-not-found') rethrow; }
+  }
+}
+
+String friendlyError(Object error) {
+  if (error is FaradFailure) return error.message;
+  if (error is FirebaseAuthException) {
+    if (error.code == 'account-exists-with-different-credential') return 'Use your existing sign-in method. Connect another method from Settings after signing in.';
+    if (error.code == 'requires-recent-login') return 'Sign in again before changing this detail.';
+    if (error.code == 'network-request-failed') return 'Check your internet connection and try again.';
+    if (error.code == 'email-already-in-use') return 'This email already has an account. Choose Sign in or Forgot password.';
+    if (['invalid-credential', 'wrong-password', 'user-not-found'].contains(error.code)) return 'Check your sign-in details or use Forgot password.';
+  }
+  return 'That did not finish. Please try again. No success or payment is implied.';
+}
+
+class FaradApi {
+  final Future<String> Function() getToken;
+  final http.Client client;
+  FaradApi({Future<String> Function()? token, http.Client? client})
+      : getToken = token ?? (() async => (await FirebaseAuth.instance.currentUser?.getIdToken()) ?? ''), client = client ?? http.Client();
+  Future<Map<String, dynamic>> request(String route, [Map<String, dynamic>? body]) async {
+    final token = await getToken();
+    if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
+    final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability'];
+    if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
+    final request = http.Request(body == null ? 'GET' : 'POST', Uri.parse(MobileConfig.apiBase + route));
+    request.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
+    if (body != null) { request.body = jsonEncode(body); if (utf8.encode(request.body).length > 16384) throw const FaradFailure('Please send a shorter request.'); }
+    try {
+      final response = await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 25))).timeout(const Duration(seconds: 25));
+      if (!response.headers['content-type'].toString().contains('application/json') || response.bodyBytes.length > 262144) throw const FaradFailure('Farad could not read the reply. Please try again.');
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw const FaradFailure('Farad could not read the reply.');
+      if (response.statusCode < 200 || response.statusCode >= 300 || decoded['ok'] != true) {
+        // Never display arbitrary provider JSON/errors, IDs, tokens or stack traces.
+        final code = decoded['error'] is Map ? decoded['error']['code'] : null;
+        const messages = {'AUTH_REQUIRED': 'Your session expired. Sign in again.', 'FREE_LIMIT_REACHED': 'You have used this part of your one-time free allowance. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s allowance. Your existing trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please confirm that you are using public pickup and destination landmarks.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
+        throw FaradFailure(messages[code] ?? 'Farad could not complete that request. Please try again or contact support.');
+      }
+      return decoded;
+    } on TimeoutException { throw const FaradFailure('The connection took too long. Check Trips before repeating a request.'); }
+    on FormatException { throw const FaradFailure('Farad could not read the reply. Please try again.'); }
+  }
+  void close() => client.close();
+}

@@ -1,3 +1,6 @@
+import {openAccountSettings} from './auth/account-settings.js';
+import {configuredProviders,providerDetails,socialAuthMessage} from './auth/social-providers.js';
+import providerConfig from './auth/provider-config.json';
 import {trackingMap} from './prompt/tracking-map.js';
 import {tripStatusReply} from './prompt/replies.js';
 import {createLocationTools,trackingDescription} from './prompt/location.js';
@@ -10,7 +13,7 @@ import {readPreferences,voiceAvailable} from './prompt/preferences.js';
 import { faradRequest, requestKey } from './services/farad-api.js';
 import "./styles.css";
 import { captureAppError, initProductionMonitoring, setMonitoringUser } from "./services/monitoring.js";
-import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
+import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, signInWithSocialFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
 import { geocodePlace, runFleetConversation } from "./services/gemini.js";
 import { fetchAvailableDrivers, saveDriverOnboarding, createMarketplaceTrip, getTripRecord, updateTripLifecycle, listTripRecords } from "./services/driver.js";
 import { planConfiguration, FARAD_USAGE_LIMITS, ECOSYSTEM_PLAN_USD, ECOSYSTEM_TIER, MONTHLY_PLAN_USD, PLAN_NAME, PRODUCT_TIER, buildSubscriptionRecord, hasActivePremium, openCreditCheckout, openSubscriptionCheckout, openTripSettlementCheckout, verifyPaymentReturn } from "./services/billing.js";
@@ -1330,8 +1333,8 @@ async function handleActivationSubmit(event) {
     if (data.password !== data.confirmPassword) {
       throw new Error("Your passwords do not match. Please make sure both password fields are the same.");
     }
-    if (!data.fullName.trim() || !data.email.trim() || !data.phone.trim() || !data.password.trim()) {
-      throw new Error("Complete your full name, email, phone number, and password before activating your account.");
+    if (!data.fullName.trim() || !data.email.trim() || !data.password.trim()) {
+      throw new Error("Complete your name, email and password. You can add a phone number in Settings later.");
     }
     const createdUser = await signUpAccount({role,...data});
     await hydrateSession(createdUser);
@@ -1438,6 +1441,7 @@ function updateActivationLookupField(key, value) {
   state.activationLookup[key] = value;
 }
 function renderLanding(){return promptViews.home({prompt:assistantUI.homePrompt,driver:landingPage()==='driver-portal'});}
+function extraSocialButtons(intent){return configuredProviders(providerConfig).filter(name=>name!=='google').map(name=>'<button class="button secondary" type="button" data-social-provider="'+name+'" data-social-intent="'+intent+'" '+(state.busy.auth?'disabled':'')+'>Continue with '+providerDetails(name).label+'</button>').join('')+'<p class="muted">Apple sign-in is awaiting provider setup. Google and email are available.</p>';}
 function renderAuth() {
   const mode = state.roleView;
   const form = state.authForms[mode];
@@ -1473,7 +1477,7 @@ function renderAuth() {
           <div class="form-foot">
             <button class="button secondary" id="google-auth-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               Continue with Google for ${isDriverPortal ? "Driver Login" : "User Login"}
-            </button>
+            </button>${extraSocialButtons("login")}
           </div>
         </div>
         <form id="activation-form" class="stack-form compact">
@@ -1483,7 +1487,6 @@ function renderAuth() {
           </div>
           <label><span>Full Name</span><input data-activation-auth-key="fullName" value="${escapeHtml(activationForm.fullName || "")}" placeholder="Your full name" required></label>
           <label><span>Active Email</span><input type="email" data-activation-auth-key="email" value="${escapeHtml(activationForm.email || form.email || "")}" placeholder="name@example.com" required></label>
-          <label><span>Phone Number</span><input data-activation-auth-key="phone" value="${escapeHtml(activationForm.phone || "")}" placeholder="Active phone number" required></label>
           ${renderPasswordField({
     mode: activationMode,
     key: "password",
@@ -1500,7 +1503,7 @@ function renderAuth() {
             <button class="button primary" id="activate-account-submit" type="submit" ${state.busy.auth ? "disabled" : ""}>${state.busy.auth ? "Please wait..." : isDriverPortal ? "Create Free Driver Account" : "Create Free Account"}</button>
             <button class="button secondary" id="google-signup-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               ${isDriverPortal ? "Continue with Google Free" : "Continue with Google Free"}
-            </button>
+            </button>${extraSocialButtons("signup")}
           </div>
         </form>
         <div class="detail-card success-soft">
@@ -1843,6 +1846,13 @@ function renderApp(){
 }
 function wireEvents() {
   promptController.wire();
+  document.querySelector('[data-account-settings]')?.addEventListener('click',()=>openAccountSettings().catch(()=>setAlert('error','Settings could not open. Please sign in again.')));
+  document.querySelectorAll('[data-social-provider]').forEach(button=>button.addEventListener('click',async()=>{
+   const name=button.dataset.socialProvider,intent=button.dataset.socialIntent;state.busy.auth=true;
+   const role=state.roleView.startsWith('driver')?'driver':'user';render();
+   try{const result=await signInWithSocialFlow(name,{role,intent});if(result?.user){await hydrateSession(result.user);setAlert('success','You’re signed in.');}}
+   catch(error){setAlert('error',socialAuthMessage(error));}finally{state.busy.auth=false;render();}
+  }));
   document.querySelector('#run-staging-checks')?.addEventListener('click',async()=>{if(assistantUI.stageChecking)return;assistantUI.stageChecking=true;assistantUI.stageResults='Checking the deployed isolated environment…';render();try{const {runStagingChecks}=await import('./prompt/staging-checks.js');const result=await runStagingChecks(faradRequest,text=>{assistantUI.stageResults=text;const output=document.querySelector('#staging-check-results');if(output)output.textContent=text;});assistantUI.stageResults+=(result.passed?'\nAll non-payment sandbox checks passed.':'');}catch(error){assistantUI.stageResults+='\nStopped: '+error.message;}finally{assistantUI.stageChecking=false;await hydrateSession(state.authUser);render();}});
   document.querySelector('[data-location-find]')?.addEventListener('click',()=>locationTools.locate());
   document.querySelector('[data-location-use]')?.addEventListener('click',()=>{

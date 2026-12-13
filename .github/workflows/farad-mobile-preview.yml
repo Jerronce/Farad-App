@@ -1,0 +1,70 @@
+name: Farad native preview
+on:
+  push:
+    branches: [codex/farad-mobile-auth-20261213]
+    paths: ['lib/mobile/**', 'test/mobile/**', 'pubspec.yaml', 'pubspec.lock', 'android/**', 'ios/**', 'assets/mobile/**', '.github/workflows/farad-mobile-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: farad-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    # Standard hosted runner on this PUBLIC repository. No paid/larger runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: stable
+          cache: false
+      - name: Resolve native dependencies on the runner, not the owner's data connection
+        run: flutter pub get
+      - name: Analyze native release entry point
+        run: flutter analyze lib/mobile test/mobile
+      - name: Native behavior and accessibility layout tests
+        run: flutter test test/mobile --reporter expanded
+      - name: Build review-only Android App Bundle (unsigned)
+        run: flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
+      - name: Build installable preview APK (debug, not a store release)
+        run: flutter build apk --debug --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=preview
+      - name: Save bounded review artifacts
+        run: |
+          mkdir -p mobile-preview
+          cp build/app/outputs/bundle/release/*.aab mobile-preview/
+          cp build/app/outputs/flutter-apk/app-debug.apk mobile-preview/
+          cp pubspec.lock mobile-preview/resolved-pubspec.lock
+          sha256sum mobile-preview/* > mobile-preview/SHA256SUMS.txt
+          du -b mobile-preview/*
+          test $(du -sb mobile-preview | cut -f1) -lt 260000000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-native-android-preview
+          path: mobile-preview/
+          retention-days: 1
+          compression-level: 0
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: stable
+          cache: false
+      - run: flutter pub get
+      - name: Compile iOS without signing or submitting to Apple
+        run: flutter build ios --release --no-codesign --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
+      # No IPA or store upload: owner signing, Apple provider and billing are pending.
