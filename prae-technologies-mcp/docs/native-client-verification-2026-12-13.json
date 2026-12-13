@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-13",
+  "endpoint": "https://mcp.praetechnologies.online/mcp",
+  "version": "2.0.1",
+  "scope": "Selected public catalog/status calls; not all eleven tools or marketplace approval",
+  "clients": [
+    {
+      "client": "VS Code / GitHub Copilot",
+      "version": "1.149.1",
+      "nativeOAuthCompleted": true,
+      "nativeModelDrivenCalls": [
+        "prae_list_products",
+        "prae_status"
+      ],
+      "fiveProductCatalogVerified": true,
+      "safetyFlagsFalse": true,
+      "passed": true
+    },
+    {
+      "client": "Cursor / Grok Build",
+      "version": "3.34.14",
+      "planObserved": "Free Plan",
+      "nativeOAuthCompleted": true,
+      "nativeToolsDiscovered": 11,
+      "nativeModelDrivenCalls": [
+        "prae_list_products",
+        "prae_status"
+      ],
+      "rawResponsesVerified": true,
+      "passed": true
+    },
+    {
+      "client": "Google Antigravity CLI",
+      "version": "1.5.30",
+      "planObserved": "Antigravity Starter Quota",
+      "model": "Gemini 4 Hydrogen Low",
+      "nativeOAuthCompleted": true,
+      "nativeModelDrivenCalls": [
+        "prae_list_products",
+        "prae_status"
+      ],
+      "nativeTraceVerified": true,
+      "passed": true
+    }
+  ],
+  "allElevenToolsExecutedInEachClient": false,
+  "newPaidServices": 0,
+  "privateCustomerDataUsed": false,
+  "credentialsIncluded": false,
+  "openAiSubmittedZipChanged": false,
+  "registryRepublished": false
+}
