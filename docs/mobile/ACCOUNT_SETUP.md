@@ -38,6 +38,8 @@ Native Apple login also needs the app's confirmed bundle ID, a provisioning prof
 
 Each service needs its own registered OAuth application. A Flutterwave key or Groq API key cannot enable social sign-in. Use provider-specific client IDs publicly and keep provider client secrets only in server administration. Read and accept legal/provider account agreements only through the authorized owner process.
 
+The public SHA-1/SHA-256 fingerprints of a verified preview APK have been registered with the existing Farad Android Firebase app, preserving earlier fingerprints. Preview cloud builds use temporary debug certificates; register the certificate of the exact APK being tested. Production uses the owner's stable upload/Play app-signing identity, not a preview certificate. No Firebase service-account key was created or exported.
+
 ## Phone — existing accounts only
 
 The website now collects an optional contact number in signed-in Settings, not in signup. Saving it does **not** prove ownership and does not authorize login. Current Firebase verification SMS requires paid billing. Neither Blaze nor another paid SMS service was enabled. The native phone-login entry explains availability and does not start phone registration.

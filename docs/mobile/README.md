@@ -7,6 +7,7 @@ This is an additive native flow in the existing Flutter project, not a WebView o
 - Native customer and driver sign-in screens; email/password and the configured Google provider. Password reveal, password-reset email, optional contact number in Settings and authenticated provider linking.
 - Apple web/native adapter preparation. Firebase currently enables **Google only** in both identity projects. Apple and other unconfigured methods do not pretend to work.
 - Prompt-first customer proposals, follow-up questions, public-landmark consent, real backend driver search, estimate review, explicit booking approval and receipt/status validation.
+- Explicit permission before trip messages go to Groq. Changing accounts clears the workspace and rejects requests or delayed replies belonging to the previous session.
 - Driver conversation for vehicle onboarding, availability and assigned trips; all consequential actions need confirmation and existing server authorization. Driver verification remains a human decision.
 - Native Trips view and foreground, opt-in location updates for an assigned active trip. Stops on backgrounding, sign-out, disposal or failed uploads. No background-location permission.
 - Persistent light/dark/device appearance, adaptive phone/tablet layout, large-text tests, optional voice drafts and opt-in device sounds. Voice never sends a request automatically.
@@ -44,3 +45,5 @@ The adaptive layout can be a **2D panel candidate** for Meta Quest or a compatib
 ## Security
 
 Firebase/provider server credentials are never packaged in apps. Native files contain only public Firebase configuration and OAuth client IDs. Firebase and the existing API enforce account isolation and plan limits. No native route can approve drivers, verify payments, refund funds or expose private administrative tools. No sensitive request bodies or bearer tokens are logged. Contact-phone updates modify only the signed-in account's contact field, never authentication ownership or billing state.
+
+The current APK is a developer preview connected to the existing production API; it is not a separate simulated customer/driver environment. Existing operational restrictions remain enforced. Do not use it to make real trips or charges during validation. The existing web volunteer beta at https://farad.web.app/beta.html remains the isolated simulation path.
