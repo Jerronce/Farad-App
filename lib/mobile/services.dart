@@ -77,6 +77,8 @@ class AccountService {
   }
   Future<void> social(String provider, {required String role, bool signup = false, bool link = false}) async {
     if (!MobileConfig.enabledProviders.contains(provider)) throw const FaradFailure('This sign-in option is not ready. Please use Google or email.');
+    final linkingUid = link ? auth.currentUser?.uid : null;
+    if (link && linkingUid == null) throw const FaradFailure('Sign in before connecting another method.');
     UserCredential result;
     if (provider == 'google.com' && !kIsWeb) {
       _googleInitialization ??= (() async {
@@ -89,6 +91,7 @@ class AccountService {
       final token = google.authentication.idToken;
       if (token == null) throw const FaradFailure('Google sign-in could not finish. Please use email.');
       final credential = GoogleAuthProvider.credential(idToken: token);
+      if (link && auth.currentUser?.uid != linkingUid) throw const FaradFailure('Your session changed. Sign in again.');
       result = link ? await auth.currentUser!.linkWithCredential(credential) : await auth.signInWithCredential(credential);
     } else {
       final AuthProvider oauth = provider == 'google.com' ? GoogleAuthProvider() : OAuthProvider(provider);
@@ -101,6 +104,7 @@ class AccountService {
       }
     }
     if (!link) await ensureProfile(result.user!, role: role, signup: signup);
+    if (link && result.user?.uid != linkingUid) throw const FaradFailure('Your session changed. Sign in again.');
   }
   Future<void> savePhone(String value, String role) async {
     final user = auth.currentUser;

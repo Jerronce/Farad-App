@@ -50,11 +50,14 @@ void main() {
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(theme: faradTheme(brightness), home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
       await tester.pumpAndSettle();
-      final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
-      final image = await render.toImage(pixelRatio: 1);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes != null) { final file = File('mobile-screenshots/login-${brightness.name}.png'); await file.parent.create(recursive: true); await file.writeAsBytes(bytes.buffer.asUint8List()); }
-      image.dispose(); expect(tester.takeException(), isNull);
+      await tester.runAsync(() async {
+        final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
+        final image = await render.toImage(pixelRatio: 1);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (bytes != null) { final file = File('mobile-screenshots/login-${brightness.name}.png'); await file.parent.create(recursive: true); await file.writeAsBytes(bytes.buffer.asUint8List()); }
+        image.dispose();
+      });
+      expect(tester.takeException(), isNull);
     }
   });
 }

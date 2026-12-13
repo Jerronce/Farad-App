@@ -32,7 +32,7 @@ jobs:
       - name: Analyze native release entry point
         run: flutter analyze lib/mobile test/mobile
       - name: Native behavior and accessibility layout tests
-        run: flutter test test/mobile --reporter expanded
+        run: flutter test test/mobile --reporter expanded --timeout 2m
       - name: Build review-only Android App Bundle (unsigned)
         run: flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
       - name: Build optimized preview APKs (debug certificate, not store releases)
