@@ -47,8 +47,9 @@ void main() {
     }));
     await tester.pumpWidget(MaterialApp(home: Workspace(account: DemoAccount(), preferences: AppPreferences(), role: 'user', onSignOut: () async {}, api: api)));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byType(TextField), 250, scrollable: find.byType(Scrollable).first);
     final composer = find.byType(TextField).first;
-    await tester.ensureVisible(composer); await tester.enterText(composer, 'I need a ride');
+    await tester.enterText(composer, 'I need a ride');
     final send = find.widgetWithText(FilledButton, 'Send');
     await tester.ensureVisible(send); await tester.tap(send); await tester.pumpAndSettle();
     expect(intentCalls, 0); expect(find.text('Use AI to help plan your trip?'), findsOneWidget);

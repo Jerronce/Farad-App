@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:farad_app/mobile/contracts.dart';
 import 'package:farad_app/mobile/services.dart';
@@ -69,4 +70,3 @@ void main() {
     expect(() => bookingReply('payment_verified'), throwsA(isA<FaradFailure>()));
   });
 }
-import 'dart:async';
