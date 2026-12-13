@@ -130,7 +130,7 @@ class FaradApi {
     final token = await getToken();
     if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
     final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability'];
-    if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
+    if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed|tracking))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
     final request = http.Request(body == null ? 'GET' : 'POST', Uri.parse(MobileConfig.apiBase + route));
     request.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
     if (body != null) { request.body = jsonEncode(body); if (utf8.encode(request.body).length > 16384) throw const FaradFailure('Please send a shorter request.'); }

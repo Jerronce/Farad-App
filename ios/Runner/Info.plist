@@ -4,6 +4,8 @@
 <dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>Farad uses your microphone only when you choose Use voice to draft a message. You review it before sending.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Only when you choose to share it, Farad shows your location to participants of your assigned active trip while the app is open.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Your device speech service turns your words into a draft. You can always type instead.</string>
 	<key>CFBundleDevelopmentRegion</key>

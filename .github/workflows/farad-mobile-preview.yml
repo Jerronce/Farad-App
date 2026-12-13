@@ -43,6 +43,7 @@ jobs:
           cp build/app/outputs/bundle/release/*.aab mobile-preview/
           cp build/app/outputs/flutter-apk/app-debug.apk mobile-preview/
           cp pubspec.lock mobile-preview/resolved-pubspec.lock
+          cp mobile-screenshots/*.png mobile-preview/
           sha256sum mobile-preview/* > mobile-preview/SHA256SUMS.txt
           du -b mobile-preview/*
           test $(du -sb mobile-preview | cut -f1) -lt 260000000

@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:farad_app/mobile/main.dart';
 import 'package:farad_app/mobile/screens.dart';
@@ -10,6 +15,13 @@ class UnusedAccount implements AccountService {
 }
 
 void main() {
+  setUpAll(() async {
+    final sdk = Platform.environment['FLUTTER_ROOT'];
+    if (sdk != null) {
+      final font = File('$sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
+      if (font.existsSync()) { final loader = FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(await font.readAsBytes()))); await loader.load(); }
+    }
+  });
   for (final width in [320.0, 390.0, 1024.0]) {
     for (final brightness in Brightness.values) {
       testWidgets('Login supports $width pixels, $brightness and large text', (tester) async {
@@ -31,5 +43,19 @@ void main() {
     await tester.ensureVisible(find.text('Create an account')); await tester.tap(find.text('Create an account')); await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsNWidgets(3)); expect(find.text('Phone login'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('Capture actual native login layouts without real account data', (tester) async {
+    const capture = ValueKey('capture');
+    tester.view.physicalSize = const Size(420, 900); tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(theme: faradTheme(brightness), home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
+      await tester.pumpAndSettle();
+      final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
+      final image = await render.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes != null) { final file = File('mobile-screenshots/login-${brightness.name}.png'); await file.parent.create(recursive: true); await file.writeAsBytes(bytes.buffer.asUint8List()); }
+      image.dispose(); expect(tester.takeException(), isNull);
+    }
   });
 }

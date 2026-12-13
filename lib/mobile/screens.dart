@@ -6,6 +6,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'config.dart';
 import 'contracts.dart';
+import 'location.dart';
 import 'services.dart';
 
 class AccountGate extends StatefulWidget {
@@ -86,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
       const SizedBox(height: 12), const Text('Global trip planning. Rides and deliveries depend on approved drivers and local service coverage.'),
     ]);
     final fields = Form(key: form, child: AutofillGroup(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SegmentedButton<bool>(segments: const [ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Customer')), ButtonSegment(value: true, icon: Icon(Icons.directions_car_outlined), label: Text('Driver'))], selected: {driver}, onSelectionChanged: busy ? null : (v) => setState(() => driver = v.first)),
+      Wrap(spacing: 12, runSpacing: 12, children: [ChoiceChip(label: const Text('Customer'), selected: !driver, onSelected: busy ? null : (_) => setState(() => driver = false)), ChoiceChip(label: const Text('Driver'), selected: driver, onSelected: busy ? null : (_) => setState(() => driver = true))]),
       const SizedBox(height: 22), Text(signup ? 'Let’s get you started' : 'Welcome back', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)), const SizedBox(height: 8), Text(driver ? 'Drivers join free. Your profile needs approval before receiving requests.' : 'Your existing account, trips and plan stay with you.'), const SizedBox(height: 20),
       if (MobileConfig.enabledProviders.contains('google.com')) OutlinedButton.icon(onPressed: busy ? null : () => run(() => widget.account.social('google.com', role: role, signup: signup)), icon: const Icon(Icons.account_circle_outlined), label: const Text('Continue with Google')),
       if (MobileConfig.enabledProviders.contains('apple.com')) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(onPressed: busy ? null : () => run(() => widget.account.social('apple.com', role: role, signup: signup)), icon: const Icon(Icons.apple), label: const Text('Continue with Apple'))),
@@ -112,7 +113,7 @@ class Workspace extends StatefulWidget {
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
-class _WorkspaceState extends State<Workspace> {
+class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   final api = FaradApi(), prompt = TextEditingController(), phone = TextEditingController(), speech = SpeechToText();
   final lines = <ChatLine>[];
   List<Map<String, dynamic>> trips = [], quotes = [];
@@ -121,11 +122,29 @@ class _WorkspaceState extends State<Workspace> {
   String answerTo = '', status = '';
   bool busy = false, landmarks = false, listening = false;
   int selected = 0;
+  late final TripLocation location;
+  String? sharingTrip;
+  final driverDraft = <String, dynamic>{};
+  int onboardingStep = -1;
+  final bookingAttempts = <String, String>{};
+  static const driverQuestions = [
+    ['fullName', 'What name should appear on your driver profile?'],
+    ['phone', 'What contact phone number should customers use? Include + and your country code.'],
+    ['country', 'Which country will you drive in?'],
+    ['serviceCities', 'Which cities would you like to serve?'],
+    ['vehicleType', 'Is your vehicle a car, SUV or truck?'],
+    ['brandModel', 'What is the vehicle make and model?'],
+    ['modelYear', 'What is its model year?'],
+    ['baseFeeUsd', 'What starting fare do you set, in US dollars?'],
+    ['perKmUsd', 'What fare per kilometre do you set, in US dollars?'],
+  ];
   bool get driver => widget.role == 'driver';
   @override
-  void initState() { super.initState(); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh(); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); location = TripLocation(api); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh(); }
   @override
-  void dispose() { speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); super.dispose(); }
+  void dispose() { WidgetsBinding.instance.removeObserver(this); location.stop(); speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); super.dispose(); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { if (state != AppLifecycleState.resumed) { speech.cancel(); location.stop(); if (mounted) setState(() { listening = false; sharingTrip = null; }); } }
   Future<void> refresh() async {
     try {
       final uid = widget.account.auth.currentUser?.uid;
@@ -151,6 +170,7 @@ class _WorkspaceState extends State<Workspace> {
     prompt.clear(); setState(() => lines.add(ChatLine(text, fromUser: true)));
     await safe(() async {
       final lower = text.toLowerCase();
+      if (driver && onboardingStep >= 0) { await driverAnswer(text); return; }
       if (RegExp(r'\b(track|status|my trips|assigned|jobs)\b').hasMatch(lower)) { await refresh(); setState(() => selected = 1); say(trips.isEmpty ? 'You have no trips to show right now.' : 'Your trips are in Trips. Open the one you want to review.'); return; }
       if (driver) {
         if (RegExp(r'\b(available|offline|unavailable)\b').hasMatch(lower)) {
@@ -159,7 +179,7 @@ class _WorkspaceState extends State<Workspace> {
           return;
         }
         if (RegExp(r'\b(accept|reject|cancel|start|arrived|complete)\b').hasMatch(lower)) { await refresh(); setState(() => selected = 1); say('Choose the assigned trip in Trips. I’ll show the details before you confirm a change.'); return; }
-        if (RegExp(r'\b(profile|vehicle|register|setup)\b').hasMatch(lower)) { say('Your vehicle profile and service areas need a human review. Open driver setup to send your details. No driver is approved automatically.'); await launchUrl(Uri.parse('${MobileConfig.website}/#driver-portal'), mode: LaunchMode.externalApplication); return; }
+        if (RegExp(r'\b(profile|vehicle|register|setup)\b').hasMatch(lower)) { driverDraft.clear(); onboardingStep = 0; say('Let’s prepare your vehicle profile. You can type cancel at any time. ${driverQuestions.first[1]}'); return; }
         say('I can show assigned trips, help with vehicle setup or change your availability. Try “show my trips” or “make me available”.'); return;
       }
       final result = await api.request('/intent', {'message': text, 'previous': intent, if (answerTo.isNotEmpty) 'answerTo': answerTo});
@@ -171,6 +191,26 @@ class _WorkspaceState extends State<Workspace> {
       final resultAllowance = await api.request('/subscription'); if (mounted) setState(() => allowance = Allowance(resultAllowance));
     });
   }
+  Future<void> driverAnswer(String text) async {
+    if (text.toLowerCase().trim() == 'cancel') { onboardingStep = -1; driverDraft.clear(); say('That’s fine. Your saved profile is unchanged.'); return; }
+    final key = driverQuestions[onboardingStep][0]; dynamic value = text.trim();
+    if (key == 'phone') value = internationalPhone(text);
+    if (key == 'country') {
+      final data = jsonDecode(await rootBundle.loadString('functions/logistics/countries.json')) as Map;
+      final aliases = data['aliases'] as Map; value = aliases[text.toLowerCase().trim()] ?? text.toUpperCase().trim();
+      if (!(data['codes'] as List).contains(value)) { say('Which country is that? Please enter its full name.'); return; }
+    }
+    if (key == 'vehicleType') { value = text.toLowerCase().trim(); if (!['car', 'suv', 'truck'].contains(value)) { say('Is that a car, SUV or truck?'); return; } }
+    if (key == 'modelYear') { value = int.tryParse(text); if (value == null || value < 2020 || value > DateTime.now().year + 1) { say('Please enter a model year from 2020 to ${DateTime.now().year + 1}.'); return; } }
+    if (['baseFeeUsd', 'perKmUsd'].contains(key)) { value = double.tryParse(text.replaceAll(RegExp(r'[$,]'), '').trim()); if (value == null || value <= 0 || value > 1000000) { say('Please enter your own fare as a positive number in US dollars.'); return; } }
+    if (value is String && (value.isEmpty || value.length > 300)) { say('Please keep that detail between 1 and 300 characters.'); return; }
+    driverDraft[key] = value; onboardingStep++;
+    if (onboardingStep < driverQuestions.length) { say(driverQuestions[onboardingStep][1]); return; }
+    onboardingStep = -1;
+    final approved = await confirm('Send your vehicle profile for review?', '${driverDraft['fullName']} · ${driverDraft['brandModel']} (${driverDraft['modelYear']}) · ${driverDraft['vehicleType']} in ${driverDraft['serviceCities']}, ${driverDraft['country']}. Your starting fare: USD ${driverDraft['baseFeeUsd']}, plus USD ${driverDraft['perKmUsd']} per kilometre. A human must verify your identity, licence, vehicle and service areas. Sending does not approve you.');
+    if (!approved) { say('Nothing was sent. Your saved profile is unchanged.'); return; }
+    await api.request('/drivers/profile', {...driverDraft, 'countryCode': '', 'vehicleImagePath': ''}); driverDraft.clear(); say('Your vehicle profile has been sent for review. You are not available for trip requests until it is approved.'); await refresh();
+  }
   Future<void> findDrivers() => safe(() async {
     if (!landmarks) throw const FaradFailure('Confirm that both places are public landmarks first.');
     final result = await api.request('/quotes', {'intent': {...intent, 'publicLandmarksConfirmed': true}});
@@ -180,9 +220,17 @@ class _WorkspaceState extends State<Workspace> {
     final amount = (quote['amountCents'] as num?)?.toDouble();
     if (amount == null || quote['currency'] != 'USD') { setState(() => status = 'This estimate could not be read. Please search again.'); return; }
     if (!await confirm('Send this trip request?', '${intent['pickup']} to ${intent['destination']}. Estimated USD ${(amount / 100).toStringAsFixed(2)}. A request becomes confirmed only when the assigned driver accepts.')) return;
-    final key = base64UrlEncode(List<int>.generate(24, (_) => Random.secure().nextInt(256))).replaceAll('=', '');
+    // Reuse the same idempotency key after a lost response. A retry cannot fund
+    // or create a second request for the same reviewed estimate.
+    final key = bookingAttempts.putIfAbsent(quote['quoteId'] as String, () => base64UrlEncode(List<int>.generate(24, (_) => Random.secure().nextInt(256))).replaceAll('=', ''));
     await safe(() async { final result = await api.request('/bookings', {'quoteId': quote['quoteId'], 'approvalToken': quote['approvalToken'], 'idempotencyKey': key, 'approved': true});
       say(result['status'] == 'confirmed' ? 'The driver has confirmed your trip. Open Trips for the details.' : 'Your request has been sent. It is waiting for the driver’s response.'); quotes = []; await refresh(); setState(() => selected = 1); });
+  }
+  Future<void> shareLocation(Map<String, dynamic> trip) async {
+    final id = trip['id'] as String;
+    if (sharingTrip == id) { await location.stop(); if (mounted) setState(() { sharingTrip = null; status = 'Location sharing is off.'; }); return; }
+    if (!await confirm('Share your location for this trip?', 'Only this trip’s participants can see updates. Sharing stops when Farad is hidden or closed, or when you choose Stop. Your device will ask for permission.')) return;
+    await safe(() async { await location.start(id, (message) { if (mounted) setState(() => status = message); }); if (mounted) setState(() => sharingTrip = id); });
   }
   Future<void> changeTrip(Map<String, dynamic> trip, String action) async {
     if (!await confirm('Update this trip?', 'Change the trip to ${action.replaceAll('_', ' ')}? This will be sent to Farad.')) return;
@@ -213,7 +261,7 @@ class _WorkspaceState extends State<Workspace> {
   Widget tripList() => RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(20), physics: const AlwaysScrollableScrollPhysics(), children: [Text(driver ? 'Assigned trips' : 'Your trips', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16), OutlinedButton.icon(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh), label: const Text('Refresh trips')), if (trips.isEmpty) section('Nothing here yet', const Text('Trip requests will appear here. A request is not confirmed until the assigned driver accepts.')),
     ...trips.map((trip) { final status = trip['status'] as String? ?? 'unknown'; final data = trip['intent'] is Map ? trip['intent'] as Map : <String, dynamic>{};
       final actions = driver ? (status == 'awaiting_driver_response' ? ['accept', 'reject'] : status == 'confirmed' ? ['en_route'] : status == 'en_route' ? ['arrived'] : status == 'arrived' ? ['in_transit'] : status == 'in_transit' ? ['completed'] : <String>[]) : (['awaiting_driver_response', 'confirmed'].contains(status) ? ['cancel'] : <String>[]);
-      return section(status.replaceAll('_', ' '), Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('${data['pickup'] ?? 'Pickup'} → ${data['destination'] ?? 'Destination'}'), if (trip['simulationOnly'] == true) const Text('Practice trip only. No travel or payment is due.'), Text('Trip reference: ${trip['id'] ?? 'Unavailable'}'), if (trip['tracking'] is Map) const Text('A driver location update is available. Location can be delayed; this is not an emergency tracking service.'), Wrap(spacing: 8, children: actions.map((action) => OutlinedButton(onPressed: busy ? null : () => changeTrip(trip, action), child: Text(action.replaceAll('_', ' ')))).toList())])); }),
+      return section(status.replaceAll('_', ' '), Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('${data['pickup'] ?? 'Pickup'} → ${data['destination'] ?? 'Destination'}'), if (trip['simulationOnly'] == true) const Text('Practice trip only. No travel or payment is due.'), Text('Trip reference: ${trip['id'] ?? 'Unavailable'}'), if (trip['tracking'] is Map) Text('Last shared location: ' + ((trip['tracking'] as Map)['lat']?.toString() ?? '') + ', ' + ((trip['tracking'] as Map)['lon']?.toString() ?? '') + '. Updated ' + DateTime.fromMillisecondsSinceEpoch(((trip['tracking'] as Map)['at'] as num?)?.toInt() ?? 0).toLocal().toString() + '. Updates can be delayed.'), if (driver && ['confirmed', 'en_route', 'arrived', 'in_transit'].contains(status)) OutlinedButton(onPressed: busy ? null : () => shareLocation(trip), child: Text(sharingTrip == trip['id'] ? 'Stop sharing location' : 'Share trip location')), Wrap(spacing: 8, children: actions.map((action) => OutlinedButton(onPressed: busy ? null : () => changeTrip(trip, action), child: Text(action.replaceAll('_', ' ')))).toList())])); }),
   ]));
   Widget settings() => ListView(padding: const EdgeInsets.all(20), children: [
     Text('Your space', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16),
@@ -222,7 +270,7 @@ class _WorkspaceState extends State<Workspace> {
     section('Your plan', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(allowance == null ? 'Your balance could not be loaded.' : '${allowance!.planId == 'free' ? 'One-time free allowance' : allowance!.planId == 'ecosystem_pass' ? 'Prae Ecosystem Pass' : 'Farad Premium'} · ${allowance!.status}'), if (allowance != null) ...{'aiCommands': 'Messages', 'driverSearches': 'Driver searches', 'dispatches': 'Trip requests'}.entries.map((e) => Text('${e.value} remaining: ${allowance!.left(e.key)?.toString() ?? 'Unavailable'}')), const SizedBox(height: 12), const Text('Your existing subscriptions and extra-use balances remain valid. The free allowance never renews. Paid allowances follow the existing monthly rules. Digital purchases are not available in this preview app. Trip fares are separate.')])),
     if (widget.account.auth.currentUser?.emailVerified != true) OutlinedButton(onPressed: () => safe(() async { await widget.account.auth.currentUser?.sendEmailVerification(); if (mounted) setState(() => status = 'Check your email to verify your account.'); }), child: const Text('Send verification email')),
     section('Privacy and help', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Text('No card details, passwords or identity documents belong in chat. Location and voice are optional. Native immersive VR and background tracking are not included in this preview.'), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#privacy'), mode: LaunchMode.externalApplication), child: const Text('Privacy policy')), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#terms'), mode: LaunchMode.externalApplication), child: const Text('Terms')), TextButton(onPressed: () => launchUrl(Uri(scheme: 'mailto', path: MobileConfig.support, queryParameters: {'subject': 'Farad account support'})), child: const Text('Contact support'))])),
-    OutlinedButton(onPressed: () async { if (await confirm('Sign out?', 'Your trips, plan and account will stay saved.')) { await speech.cancel(); await widget.onSignOut(); } }, child: const Text('Sign out')),
+    OutlinedButton(onPressed: () async { if (await confirm('Sign out?', 'Your trips, plan and account will stay saved.')) { await location.stop(); await speech.cancel(); await widget.onSignOut(); } }, child: const Text('Sign out')),
   ]);
   @override
   Widget build(BuildContext context) {
