@@ -22,11 +22,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.38.7'
-          channel: stable
-          cache: false
+      - name: Verified official Flutter SDK (cloud runner only)
+        run: |
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.7-stable.tar.xz -o "$RUNNER_TEMP/flutter.tar.xz"
+          printf '%s  %s\n' '2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93' "$RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
       - name: Resolve native dependencies on the runner, not the owner's data connection
         run: flutter pub get
       - name: Analyze native release entry point
@@ -78,11 +80,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.38.7'
-          channel: stable
-          cache: false
+      - name: Verified official Flutter SDK (Mac cloud runner only)
+        run: |
+          test "$(uname -m)" = arm64
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.38.7-stable.zip -o "$RUNNER_TEMP/flutter.zip"
+          printf '%s  %s\n' '3190888b429cac26ba19b0e1d27db9ba42fb12e7eb2ee3c40bd70d976020126f' "$RUNNER_TEMP/flutter.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/flutter.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
       - run: flutter pub get
       - name: Compile iOS without signing or submitting to Apple
         run: flutter build ios --release --no-codesign --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
