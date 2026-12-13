@@ -111,19 +111,22 @@ class Workspace extends StatefulWidget {
   final AccountService account;
   final AppPreferences preferences;
   final String role;
+  final FaradApi? api;
   final Future<void> Function() onSignOut;
-  const Workspace({super.key, required this.account, required this.preferences, required this.role, required this.onSignOut});
+  const Workspace({super.key, required this.account, required this.preferences, required this.role, required this.onSignOut, this.api});
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
-  final api = FaradApi(), prompt = TextEditingController(), phone = TextEditingController(), speech = SpeechToText();
+  late final FaradApi api;
+  final prompt = TextEditingController(), phone = TextEditingController(), speech = SpeechToText();
   final lines = <ChatLine>[];
   List<Map<String, dynamic>> trips = [], quotes = [];
   Map<String, dynamic> intent = {}, account = {};
   Allowance? allowance;
   String answerTo = '', status = '';
   bool busy = false, landmarks = false, listening = false;
+  bool aiConsent = false;
   int selected = 0;
   late final TripLocation location;
   String? sharingTrip;
@@ -147,7 +150,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool get driver => widget.role == 'driver';
   @override
   void initState() {
-    super.initState(); WidgetsBinding.instance.addObserver(this); location = TripLocation(api);
+    super.initState(); WidgetsBinding.instance.addObserver(this); api = widget.api ?? FaradApi(); location = TripLocation(api);
     final initialUid = widget.account.auth.currentUser?.uid;
     session = widget.account.auth.authStateChanges().listen((current) {
       if (!mounted || sessionEnded || current?.uid == initialUid) return;
@@ -183,6 +186,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<bool> confirm(String title, String message) async => await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: Text(title), content: Text(message), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Go back')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm'))])) ?? false;
   Future<void> send() async {
     final text = prompt.text.trim(); if (text.isEmpty || text.length > 2000 || busy) return;
+    final needsAi = !driver && !RegExp(r'\b(track|status|my trips|assigned|jobs)\b').hasMatch(text.toLowerCase());
+    if (needsAi && !aiConsent) {
+      if (!await confirm('Use AI to help plan your trip?', 'Your message and the places you type will be shared with our AI provider, Groq, to understand your request. Leave out passwords, card details and medical information. You can cancel and still view Trips and Settings.')) return;
+      aiConsent = true;
+    }
     prompt.clear(); setState(() => lines.add(ChatLine(text, fromUser: true)));
     await safe(() async {
       final lower = text.toLowerCase();
@@ -272,7 +280,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Wrap(spacing: 8, runSpacing: 8, children: (driver ? ['Show my trips', 'Make me available', 'Help with my vehicle profile'] : ['I need a ride', 'I want to send a parcel', 'Show my trips']).map((text) => ActionChip(label: Text(text), onPressed: () { prompt.text = text; })).toList()),
     const SizedBox(height: 20), TextField(controller: prompt, minLines: 2, maxLines: 5, maxLength: 2000, decoration: InputDecoration(labelText: driver ? 'What would you like to do?' : 'Tell Farad what you need', hintText: driver ? 'Show my assigned trips…' : 'I need a ride from… to…')), const SizedBox(height: 8),
     Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 12, children: [OutlinedButton.icon(onPressed: busy ? null : useVoice, icon: Icon(listening ? Icons.mic_off : Icons.mic_none), label: Text(listening ? 'Stop listening' : 'Use voice')), FilledButton.icon(onPressed: busy ? null : send, icon: const Icon(Icons.arrow_upward_rounded), label: Text(busy ? 'One moment…' : 'Send'))]),
-    const SizedBox(height: 12), const Text('Voice uses your device’s speech service and may send audio to its provider. It only fills the message box. Check your words before sending.'),
+    const SizedBox(height: 12), const Text('Trip messages may be processed by our AI provider, Groq. Leave out passwords, card details and medical information. Voice uses your device’s speech service and may send audio to its provider. It only fills the message box. Check your words before sending.'),
   ]);
   Widget tripList() => RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(20), physics: const AlwaysScrollableScrollPhysics(), children: [Text(driver ? 'Assigned trips' : 'Your trips', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16), OutlinedButton.icon(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh), label: const Text('Refresh trips')), if (trips.isEmpty) section('Nothing here yet', const Text('Trip requests will appear here. A request is not confirmed until the assigned driver accepts.')),
     ...trips.map((trip) { final status = trip['status'] as String? ?? 'unknown'; final data = trip['intent'] is Map ? trip['intent'] as Map : <String, dynamic>{};
