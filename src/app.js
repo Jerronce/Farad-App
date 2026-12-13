@@ -1441,7 +1441,7 @@ function updateActivationLookupField(key, value) {
   state.activationLookup[key] = value;
 }
 function renderLanding(){return promptViews.home({prompt:assistantUI.homePrompt,driver:landingPage()==='driver-portal'});}
-function extraSocialButtons(intent){return configuredProviders(providerConfig).filter(name=>name!=='google').map(name=>'<button class="button secondary" type="button" data-social-provider="'+name+'" data-social-intent="'+intent+'" '+(state.busy.auth?'disabled':'')+'>Continue with '+providerDetails(name).label+'</button>').join('')+'<p class="muted">Apple sign-in is awaiting provider setup. Google and email are available.</p>';}
+function extraSocialButtons(intent){return configuredProviders(providerConfig).filter(name=>name!=='google').map(name=>'<button class="button secondary" type="button" data-social-provider="'+name+'" data-social-intent="'+intent+'" '+(state.busy.auth?'disabled':'')+'>Continue with '+providerDetails(name).label+'</button>').join('')+(configuredProviders(providerConfig).includes('apple')?'':'<p class="muted">Apple sign-in is not available yet. Google and email are available.</p>');}
 function renderAuth() {
   const mode = state.roleView;
   const form = state.authForms[mode];

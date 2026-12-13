@@ -19,6 +19,8 @@ void main() {
     if (sdk != null) {
       final font = File('$sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
       if (font.existsSync()) { final loader = FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(await font.readAsBytes()))); await loader.load(); }
+      final icons = File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      if (icons.existsSync()) { final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(await icons.readAsBytes()))); await loader.load(); }
     }
   });
   for (final width in [320.0, 390.0, 1024.0]) {
@@ -48,7 +50,7 @@ void main() {
     tester.view.physicalSize = const Size(420, 900); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
     for (final brightness in Brightness.values) {
-      await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(theme: faradTheme(brightness), home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
+      await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(debugShowCheckedModeBanner: false, theme: faradTheme(brightness), home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));

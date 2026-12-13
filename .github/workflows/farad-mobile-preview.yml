@@ -2,7 +2,7 @@ name: Farad native preview
 on:
   push:
     branches: [codex/farad-mobile-auth-20261213]
-    paths: ['lib/mobile/**', 'test/mobile/**', 'pubspec.yaml', 'pubspec.lock', 'android/**', 'ios/**', 'assets/mobile/**', '.github/workflows/farad-mobile-preview.yml']
+    paths: ['lib/main.dart', 'lib/mobile/**', 'test/mobile/**', 'pubspec.yaml', 'pubspec.lock', 'android/**', 'ios/**', 'assets/mobile/**', '.github/workflows/farad-mobile-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,14 +57,22 @@ jobs:
           cp build/app/outputs/flutter-apk/app-*-release.apk mobile-preview/
           cp pubspec.lock mobile-preview/resolved-pubspec.lock
           cp mobile-screenshots/*.png mobile-preview/
-          sha256sum mobile-preview/* > mobile-preview/SHA256SUMS.txt
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | grep -E 'SHA1:|SHA256:' > mobile-preview/PREVIEW_CERTIFICATE.txt
+          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -name apksigner | sort -V | tail -1)
+          test -n "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs mobile-preview/app-arm64-v8a-release.apk > mobile-preview/PREVIEW_CERTIFICATE.txt
+          sha256sum mobile-preview/*.apk mobile-preview/*.aab mobile-preview/*.png mobile-preview/resolved-pubspec.lock mobile-preview/PREVIEW_CERTIFICATE.txt > mobile-preview/SHA256SUMS.txt
           du -b mobile-preview/*
           test $(du -sb mobile-preview | cut -f1) -lt 200000000
       - uses: actions/upload-artifact@v4
         with:
           name: farad-preview-arm64
           path: mobile-preview/app-arm64-v8a-release.apk
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-preview-armv7
+          path: mobile-preview/app-armeabi-v7a-release.apk
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v4

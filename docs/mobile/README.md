@@ -1,6 +1,6 @@
 # Farad native mobile preview
 
-This is an additive native flow in the existing Flutter project, not a WebView of the website. Entry point: `lib/mobile/main.dart`. The legacy `lib/main.dart` remains available. The Vite site, Firebase customer UIDs, databases, Supabase backend and Flutterwave merchant configuration are preserved.
+This is an additive native flow in the existing Flutter project, not a WebView of the website. Default `lib/main.dart` delegates to `lib/mobile/main.dart`. The previous prototype remains available as `lib/legacy_main.dart` and is not the release entry point. The Vite site, Firebase customer UIDs, databases, Supabase backend and Flutterwave merchant configuration are preserved.
 
 ## Implemented in this branch
 
