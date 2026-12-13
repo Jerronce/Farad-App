@@ -17,6 +17,13 @@ void main() {
     final refreshing = bindSessionToken(uid: 'a', currentUid: () => uid, issue: () => pending.future)();
     uid = 'b'; pending.complete('fixture-only'); await expectLater(refreshing, throwsA(isA<FaradFailure>()));
   });
+  test('An old session response cannot reveal the previous account records', () async {
+    var current = true; final response = Completer<http.Response>();
+    final api = FaradApi(token: () async => 'fixture-only', sessionCurrent: () => current, client: MockClient((_) => response.future));
+    final request = api.request('/bookings'); await Future<void>.delayed(Duration.zero); current = false;
+    response.complete(http.Response('{"ok":true,"bookings":[{"id":"previous-account-fixture"}]}', 200, headers: {'content-type': 'application/json'}));
+    await expectLater(request, throwsA(isA<FaradFailure>())); api.close();
+  });
   test('Phone numbers need an explicit international code', () {
     expect(internationalPhone('+44 (20) 7123-4567'), '+442071234567');
     expect(() => internationalPhone('08012345678'), throwsA(isA<FaradFailure>()));

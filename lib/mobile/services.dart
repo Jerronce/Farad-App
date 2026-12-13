@@ -140,10 +140,20 @@ String friendlyError(Object error) {
 class FaradApi {
   final Future<String> Function() getToken;
   final http.Client client;
-  FaradApi({Future<String> Function()? token, http.Client? client})
-      : getToken = token ?? _firebaseSessionToken(), client = client ?? http.Client();
+  final bool Function() _sessionCurrent;
+  FaradApi._(this.getToken, this.client, this._sessionCurrent);
+  factory FaradApi({Future<String> Function()? token, http.Client? client, bool Function()? sessionCurrent}) {
+    if (token != null) return FaradApi._(token, client ?? http.Client(), sessionCurrent ?? () => true);
+    final auth = FirebaseAuth.instance, uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return FaradApi._(bindSessionToken(uid: uid, currentUid: () => auth.currentUser?.uid,
+        issue: () async => (await auth.currentUser?.getIdToken()) ?? ''), client ?? http.Client(),
+        () => uid.isNotEmpty && auth.currentUser?.uid == uid);
+  }
+  bool get sessionValid => _sessionCurrent();
+  void _checkSession() { if (!sessionValid) throw const FaradFailure('Your session changed. Sign in again.'); }
   Future<Map<String, dynamic>> request(String route, [Map<String, dynamic>? body]) async {
     final token = await getToken();
+    _checkSession();
     if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
     final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability'];
     if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed|tracking))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
@@ -152,6 +162,7 @@ class FaradApi {
     if (body != null) { request.body = jsonEncode(body); if (utf8.encode(request.body).length > 16384) throw const FaradFailure('Please send a shorter request.'); }
     try {
       final response = await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 25))).timeout(const Duration(seconds: 25));
+      _checkSession();
       if (!response.headers['content-type'].toString().contains('application/json') || response.bodyBytes.length > 262144) throw const FaradFailure('Farad could not read the reply. Please try again.');
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) throw const FaradFailure('Farad could not read the reply.');
@@ -183,8 +194,3 @@ Future<String> Function() bindSessionToken({required String uid, required String
   return token;
 };
 
-Future<String> Function() _firebaseSessionToken() {
-  final auth = FirebaseAuth.instance;
-  return bindSessionToken(uid: auth.currentUser?.uid ?? '', currentUid: () => auth.currentUser?.uid,
-      issue: () async => (await auth.currentUser?.getIdToken()) ?? '');
-}

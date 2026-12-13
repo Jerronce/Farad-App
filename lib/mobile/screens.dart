@@ -154,7 +154,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final initialUid = widget.account.auth.currentUser?.uid;
     session = widget.account.auth.authStateChanges().listen((current) {
       if (!mounted || sessionEnded || current?.uid == initialUid) return;
-      sessionEnded = true; location.stop(); speech.cancel(); lines.clear(); trips.clear(); quotes.clear();
+      setState(() { sessionEnded = true; lines.clear(); trips.clear(); quotes.clear(); }); location.stop(); speech.cancel();
       widget.onSignOut();
     });
     plans = rootBundle.loadString('functions/logistics/plans.json').then((value) => Map<String, dynamic>.from(jsonDecode(value) as Map)); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh();
@@ -170,7 +170,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final profile = await widget.account.profile(uid, widget.role);
       final result = await api.request('/subscription');
       final records = await api.request('/bookings');
-      if (!mounted) return;
+      if (!mounted || sessionEnded || !api.sessionValid) return;
       setState(() { account = profile ?? {}; phone.text = account['phone'] as String? ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
       if (sharingTrip != null && !trips.any((trip) => trip['id'] == sharingTrip && ['confirmed', 'en_route', 'arrived', 'in_transit'].contains(trip['status']))) { await location.stop(); if (mounted) setState(() => sharingTrip = null); }
     } catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
@@ -182,7 +182,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
     finally { if (mounted) setState(() => busy = false); }
   }
-  void say(String text) { if (mounted) setState(() => lines.add(ChatLine(plainReply(text)))); }
+  void say(String text) { if (mounted && !sessionEnded && api.sessionValid) setState(() => lines.add(ChatLine(plainReply(text)))); }
   Future<bool> confirm(String title, String message) async => await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: Text(title), content: Text(message), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Go back')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm'))])) ?? false;
   Future<void> send() async {
     final text = prompt.text.trim(); if (text.isEmpty || text.length > 2000 || busy) return;
@@ -310,6 +310,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   ]);
   @override
   Widget build(BuildContext context) {
+    if (sessionEnded) return const Scaffold(body: Center(child: Text('Your session changed. Please sign in again.')));
     final pages = [conversation, tripList, settings];
     return Scaffold(appBar: AppBar(title: Row(children: [Image.asset('assets/icon/logo.png', height: 34, semanticLabel: 'Farad'), const SizedBox(width: 10), Text(driver ? 'Farad · Driver' : 'Farad')]), actions: [IconButton(tooltip: 'Refresh account', onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh))]),
       body: SafeArea(child: Column(children: [if (status.isNotEmpty) MaterialBanner(content: Semantics(liveRegion: true, child: Text(status)), actions: [TextButton(onPressed: () => setState(() => status = ''), child: const Text('Dismiss'))]), Expanded(child: LayoutBuilder(builder: (context, size) => Row(children: [if (size.maxWidth >= 840) NavigationRail(selectedIndex: selected, onDestinationSelected: (v) { speech.stop(); setState(() { selected = v; listening = false; }); }, labelType: NavigationRailLabelType.all, destinations: const [NavigationRailDestination(icon: Icon(Icons.chat_bubble_outline), label: Text('Talk')), NavigationRailDestination(icon: Icon(Icons.route), label: Text('Trips')), NavigationRailDestination(icon: Icon(Icons.tune), label: Text('Settings'))]), Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 850), child: pages[selected]()))) ])))])),
