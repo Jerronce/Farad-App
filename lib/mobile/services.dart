@@ -16,11 +16,16 @@ class AppPreferences extends ChangeNotifier {
   bool sounds = false;
   bool spacious = false;
   Future<void> load() async {
+    try {
     final saved = await SharedPreferences.getInstance();
     theme = ThemeMode.values.firstWhere((v) => v.name == saved.getString('farad_theme'), orElse: () => ThemeMode.system);
     sounds = saved.getBool('farad_sounds') ?? false;
     spacious = saved.getBool('farad_spacious') ?? false;
     notifyListeners();
+    } catch (_) {
+      // Preferences must never prevent the app from opening on limited storage.
+      theme = ThemeMode.system; sounds = false; spacious = false; notifyListeners();
+    }
   }
   Future<void> save({ThemeMode? appearance, bool? sound, bool? largeControls}) async {
     theme = appearance ?? theme; sounds = sound ?? sounds; spacious = largeControls ?? spacious;

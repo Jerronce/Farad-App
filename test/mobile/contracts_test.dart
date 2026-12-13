@@ -52,4 +52,11 @@ void main() {
     expect(() => bookingPath('trip-123', 'paid'), throwsA(isA<FaradFailure>()));
     expect(plainReply('## Hi **there**. 🚗\n1. Tell me more.'), 'Hi there. \nTell me more.');
   });
+  test('Replayed rejected or expired requests never become confirmation or a new pending request', () {
+    expect(bookingReply('confirmed'), contains('driver has confirmed'));
+    for (final status in ['rejected', 'expired', 'cancelled']) {
+      final reply = bookingReply(status); expect(reply, contains(status)); expect(reply, isNot(contains('waiting'))); expect(reply, isNot(contains('has confirmed')));
+    }
+    expect(() => bookingReply('payment_verified'), throwsA(isA<FaradFailure>()));
+  });
 }

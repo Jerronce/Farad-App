@@ -240,7 +240,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     // or create a second request for the same reviewed estimate.
     final key = bookingAttempts.putIfAbsent(quote['quoteId'] as String, () => base64UrlEncode(List<int>.generate(24, (_) => Random.secure().nextInt(256))).replaceAll('=', ''));
     await safe(() async { final result = await api.request('/bookings', {'quoteId': quote['quoteId'], 'approvalToken': quote['approvalToken'], 'idempotencyKey': key, 'approved': true});
-      say(result['status'] == 'confirmed' ? 'The driver has confirmed your trip. Open Trips for the details.' : 'Your request has been sent. It is waiting for the driver’s response.'); quotes = []; await refresh(); setState(() => selected = 1); });
+      say(bookingReply(result['status'] as String)); quotes = []; await refresh(); setState(() => selected = 1); });
   }
   Future<void> shareLocation(Map<String, dynamic> trip) async {
     final id = trip['id'] as String;

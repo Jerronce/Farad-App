@@ -22,10 +22,10 @@ ThemeData faradTheme(Brightness brightness, {bool spacious = false}) {
       surface: dark ? const Color(0xff101e2c) : const Color(0xfff7fafb));
   return ThemeData(useMaterial3: true, brightness: brightness, colorScheme: scheme,
       scaffoldBackgroundColor: dark ? const Color(0xff08131f) : const Color(0xfff0f5f6),
-      visualDensity: spacious ? VisualDensity.comfortable : VisualDensity.standard,
-      inputDecorationTheme: InputDecorationTheme(filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none), contentPadding: const EdgeInsets.all(18)),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
-      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+      visualDensity: spacious ? const VisualDensity(horizontal: 2, vertical: 2) : VisualDensity.standard,
+      inputDecorationTheme: InputDecorationTheme(filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none), contentPadding: EdgeInsets.all(spacious ? 22 : 18)),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: Size(48, spacious ? 60 : 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: Size(48, spacious ? 58 : 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
       textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
       textTheme: Typography.material2021().black.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface));
 }

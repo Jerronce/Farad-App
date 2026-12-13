@@ -45,6 +45,14 @@ void main() {
     expect(find.byType(TextFormField), findsNWidgets(3)); expect(find.text('Phone login'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Spacious controls increase the actual touch target', (tester) async {
+    const button = ValueKey('target');
+    await tester.pumpWidget(MaterialApp(theme: faradTheme(Brightness.dark), home: Scaffold(body: Center(child: FilledButton(key: button, onPressed: () {}, child: const Text('Send'))))));
+    await tester.pumpAndSettle(); final normal = tester.getSize(find.byKey(button));
+    await tester.pumpWidget(MaterialApp(theme: faradTheme(Brightness.dark, spacious: true), home: Scaffold(body: Center(child: FilledButton(key: button, onPressed: () {}, child: const Text('Send'))))));
+    await tester.pumpAndSettle(); final enlarged = tester.getSize(find.byKey(button));
+    expect(enlarged.height, greaterThan(normal.height)); expect(enlarged.height, greaterThanOrEqualTo(60));
+  });
   testWidgets('Capture actual native login layouts without real account data', (tester) async {
     const capture = ValueKey('capture');
     tester.view.physicalSize = const Size(420, 900); tester.view.devicePixelRatio = 1;

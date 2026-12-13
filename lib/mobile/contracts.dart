@@ -64,3 +64,10 @@ String bookingPath(String id, [String? action]) {
   }
   return '/bookings/$id${action == null ? '' : '/$action'}';
 }
+
+String bookingReply(String status) {
+  if (status == 'confirmed') return 'The driver has confirmed your trip. Open Trips for the details.';
+  if (status == 'awaiting_driver_response') return 'Your request has been sent. It is waiting for the driver’s response.';
+  if (['en_route', 'arrived', 'in_transit', 'completed', 'rejected', 'cancelled', 'expired'].contains(status)) return 'This request is ${status.replaceAll('_', ' ')}. Open Trips for the latest details.';
+  throw const FaradFailure('Farad could not confirm that trip status. Check Trips before trying again.');
+}

@@ -68,19 +68,19 @@ jobs:
           name: farad-preview-arm64
           path: mobile-preview/app-arm64-v8a-release.apk
           retention-days: 1
-          compression-level: 0
+          compression-level: 9
       - uses: actions/upload-artifact@v4
         with:
           name: farad-preview-armv7
           path: mobile-preview/app-armeabi-v7a-release.apk
           retention-days: 1
-          compression-level: 0
+          compression-level: 9
       - uses: actions/upload-artifact@v4
         with:
           name: farad-review-unsigned-bundle
           path: mobile-preview/*.aab
           retention-days: 1
-          compression-level: 0
+          compression-level: 9
       - uses: actions/upload-artifact@v4
         with:
           name: farad-native-review-evidence
