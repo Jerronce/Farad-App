@@ -177,7 +177,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
   List<Map<String, dynamic>> _rows(dynamic value) => value is List ? value.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : [];
   Future<void> safe(Future<void> Function() action) async {
-    if (busy) return; setState(() { busy = true; status = ''; });
+    if (busy || !mounted || sessionEnded) return; setState(() { busy = true; status = ''; });
     try { await action(); if (widget.preferences.sounds) await SystemSound.play(SystemSoundType.click); }
     catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
     finally { if (mounted) setState(() => busy = false); }
@@ -189,6 +189,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final needsAi = !driver && !RegExp(r'\b(track|status|my trips|assigned|jobs)\b').hasMatch(text.toLowerCase());
     if (needsAi && !aiConsent) {
       if (!await confirm('Use AI to help plan your trip?', 'Your message and the places you type will be shared with our AI provider, Groq, to understand your request. Leave out passwords, card details and medical information. You can cancel and still view Trips and Settings.')) return;
+      if (!mounted || sessionEnded) return;
       aiConsent = true;
     }
     prompt.clear(); setState(() => lines.add(ChatLine(text, fromUser: true)));

@@ -7,6 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 void main() {
+  test('A session token cannot be issued or reused after the account changes', () async {
+    var uid = 'a'; var issued = 0;
+    final token = bindSessionToken(uid: 'a', currentUid: () => uid, issue: () async { issued++; return 'fixture-only'; });
+    expect(await token(), 'fixture-only'); uid = 'b';
+    await expectLater(token(), throwsA(isA<FaradFailure>())); expect(issued, 1);
+    uid = 'a'; final pending = Completer<String>();
+    final refreshing = bindSessionToken(uid: 'a', currentUid: () => uid, issue: () => pending.future)();
+    uid = 'b'; pending.complete('fixture-only'); await expectLater(refreshing, throwsA(isA<FaradFailure>()));
+  });
   test('Phone numbers need an explicit international code', () {
     expect(internationalPhone('+44 (20) 7123-4567'), '+442071234567');
     expect(() => internationalPhone('08012345678'), throwsA(isA<FaradFailure>()));
@@ -60,3 +69,4 @@ void main() {
     expect(() => bookingReply('payment_verified'), throwsA(isA<FaradFailure>()));
   });
 }
+import 'dart:async';

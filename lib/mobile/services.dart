@@ -141,7 +141,7 @@ class FaradApi {
   final Future<String> Function() getToken;
   final http.Client client;
   FaradApi({Future<String> Function()? token, http.Client? client})
-      : getToken = token ?? (() async => (await FirebaseAuth.instance.currentUser?.getIdToken()) ?? ''), client = client ?? http.Client();
+      : getToken = token ?? _firebaseSessionToken(), client = client ?? http.Client();
   Future<Map<String, dynamic>> request(String route, [Map<String, dynamic>? body]) async {
     final token = await getToken();
     if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
@@ -174,4 +174,17 @@ class FaradApi {
     on FormatException { throw const FaradFailure('Farad could not read the reply. Please try again.'); }
   }
   void close() => client.close();
+}
+
+Future<String> Function() bindSessionToken({required String uid, required String? Function() currentUid, required Future<String> Function() issue}) => () async {
+  if (uid.isEmpty || currentUid() != uid) throw const FaradFailure('Your session changed. Sign in again.');
+  final token = await issue();
+  if (currentUid() != uid) throw const FaradFailure('Your session changed. Sign in again.');
+  return token;
+};
+
+Future<String> Function() _firebaseSessionToken() {
+  final auth = FirebaseAuth.instance;
+  return bindSessionToken(uid: auth.currentUser?.uid ?? '', currentUid: () => auth.currentUser?.uid,
+      issue: () async => (await auth.currentUser?.getIdToken()) ?? '');
 }
