@@ -36,6 +36,10 @@ void main() {
       await expectLater(api.request('/bookings'), throwsA(isA<FaradFailure>())); api.close();
     }
   });
+  test('An OK envelope without a booking receipt is not success', () async {
+    final api = FaradApi(token: () async => 'fixture-only', client: MockClient((_) async => http.Response('{"ok":true}', 200, headers: {'content-type': 'application/json'})));
+    await expectLater(api.request('/bookings', {'approved': true}), throwsA(isA<FaradFailure>())); api.close();
+  });
   test('Theme and optional sound preference persist without saving auth tokens', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = AppPreferences(); await preferences.load(); expect(preferences.theme, ThemeMode.system); expect(preferences.sounds, false);

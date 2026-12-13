@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -90,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
       SegmentedButton<bool>(segments: const [ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Customer')), ButtonSegment(value: true, icon: Icon(Icons.directions_car_outlined), label: Text('Driver'))], selected: {driver}, onSelectionChanged: busy ? null : (v) => setState(() => driver = v.first)),
       const SizedBox(height: 22), Text(signup ? 'Let’s get you started' : 'Welcome back', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)), const SizedBox(height: 8), Text(driver ? 'Drivers join free. Your profile needs approval before receiving requests.' : 'Your existing account, trips and plan stay with you.'), const SizedBox(height: 20),
       if (MobileConfig.enabledProviders.contains('google.com')) OutlinedButton.icon(onPressed: busy ? null : () => run(() => widget.account.social('google.com', role: role, signup: signup)), icon: const Icon(Icons.account_circle_outlined), label: const Text('Continue with Google')),
-      if (MobileConfig.enabledProviders.contains('apple.com')) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(onPressed: busy ? null : () => run(() => widget.account.social('apple.com', role: role, signup: signup)), icon: const Icon(Icons.apple), label: const Text('Continue with Apple')),
+      if (MobileConfig.enabledProviders.contains('apple.com')) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(onPressed: busy ? null : () => run(() => widget.account.social('apple.com', role: role, signup: signup)), icon: const Icon(Icons.apple), label: const Text('Continue with Apple'))),
       const SizedBox(height: 16), const Center(child: Text('or use your email')), const SizedBox(height: 16),
       if (signup) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Your name'), autofillHints: const [AutofillHints.name], validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name.' : null)),
       TextFormField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'Email'), validator: (v) => (v ?? '').contains('@') ? null : 'Enter your email.'), const SizedBox(height: 12),

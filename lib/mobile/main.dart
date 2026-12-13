@@ -12,7 +12,7 @@ Future<void> main() async {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     runApp(FaradMobile(preferences: preferences));
   } catch (_) {
-    runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Farad could not start. Please reopen the app. Your account and trips have not changed.'))))));
+    runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Farad could not start. Please reopen the app. Your account and trips have not changed.'))))));
   }
 }
 

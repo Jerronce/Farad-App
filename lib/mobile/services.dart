@@ -145,6 +145,14 @@ class FaradApi {
         const messages = {'AUTH_REQUIRED': 'Your session expired. Sign in again.', 'FREE_LIMIT_REACHED': 'You have used this part of your one-time free allowance. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s allowance. Your existing trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please confirm that you are using public pickup and destination landmarks.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
         throw FaradFailure(messages[code] ?? 'Farad could not complete that request. Please try again or contact support.');
       }
+      if ((route == '/intent' && (decoded['intent'] is! Map || decoded['missing'] is! List)) ||
+          (route == '/quotes' && decoded['quotes'] is! List) ||
+          (route == '/subscription' && (decoded['planId'] is! String || decoded['usage'] is! Map || decoded['limits'] is! Map)) ||
+          (route == '/bookings' && (body == null ? decoded['bookings'] is! List : decoded['id'] is! String || decoded['status'] is! String)) ||
+          (route == '/drivers/availability' && decoded['available'] is! bool) ||
+          (route == '/drivers/profile' && decoded['state'] != 'pending_review')) {
+        throw const FaradFailure('Farad could not confirm that reply. Check your trips before trying again.');
+      }
       return decoded;
     } on TimeoutException { throw const FaradFailure('The connection took too long. Check Trips before repeating a request.'); }
     on FormatException { throw const FaradFailure('Farad could not read the reply. Please try again.'); }

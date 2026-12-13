@@ -38,7 +38,7 @@ class Allowance {
     if (explicit is int && explicit >= 0) return explicit;
     final limit = limits[key], used = usage[key];
     if (limit is! int || used is! int || limit < 0 || used < 0) return null;
-    return (limit - used).clamp(0, limit);
+    return (limit - used).clamp(0, limit).toInt();
   }
 }
 
