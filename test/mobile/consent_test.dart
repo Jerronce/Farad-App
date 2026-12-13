@@ -50,7 +50,7 @@ void main() {
     await tester.scrollUntilVisible(find.byType(TextField), 250, scrollable: find.byType(Scrollable).first);
     final composer = find.byType(TextField).first;
     await tester.enterText(composer, 'I need a ride');
-    final send = find.widgetWithText(FilledButton, 'Send');
+    final send = find.text('Send');
     await tester.ensureVisible(send); await tester.tap(send); await tester.pumpAndSettle();
     expect(intentCalls, 0); expect(find.text('Use AI to help plan your trip?'), findsOneWidget);
     await tester.tap(find.text('Go back')); await tester.pumpAndSettle(); expect(intentCalls, 0);
