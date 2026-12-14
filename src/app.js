@@ -1194,7 +1194,7 @@ function openAuthenticatedDashboard(user, account, runId, message = "") {
       action: "hydrate-or-create-fallback-account"
     });
     state.loading = false;
-    state.account = normalizeAccountRole(createFallbackAccount(user, readPreferredRole()));
+    state.account = null; // A failed lookup never creates customer or driver access.
     setAlert("error", friendlyAuthError(error));
   }
 }
