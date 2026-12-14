@@ -1,7 +1,7 @@
 {
   "short_name": "Farad AI",
   "name": "Farad AI",
-  "description": "Farad AI by Prae Technologies for autonomous trips, errands, deliveries, and driver coordination.",
+  "description": "Plan rides and deliveries in your own words. Review every important step. Service depends on approved drivers and local coverage.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

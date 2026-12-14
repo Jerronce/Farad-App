@@ -1,10 +1,11 @@
 name: farad_app
-description: "A new Flutter project."
+description: "Farad native prompt-first transport and delivery companion."
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.2.0+22
 
 environment:
-  sdk: '>=2.18.0 <4.0.0'
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.38.0'
 dependencies:
   flutter:
     sdk: flutter
@@ -21,6 +22,11 @@ dependencies:
   # ✅ Other packages
   flutter_dotenv: ^5.1.0
   http: ^1.1.0
+  google_sign_in: ^7.2.0
+  shared_preferences: ^2.5.3
+  speech_to_text: ^7.3.0
+  url_launcher: ^6.3.2
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:
@@ -34,6 +40,10 @@ flutter:
 
   assets:
     - assets/icon/
+    - assets/mobile/
+    - functions/logistics/plans.json
+    - functions/logistics/countries.json
+    - lib/mobile/public-auth.json
 
 flutter_launcher_icons:
   android: "launcher_icon"

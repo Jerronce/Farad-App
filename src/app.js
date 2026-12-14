@@ -1,3 +1,6 @@
+import {openAccountSettings} from './auth/account-settings.js';
+import {configuredProviders,providerDetails,socialAuthMessage} from './auth/social-providers.js';
+import providerConfig from './auth/provider-config.json';
 import {trackingMap} from './prompt/tracking-map.js';
 import {tripStatusReply} from './prompt/replies.js';
 import {createLocationTools,trackingDescription} from './prompt/location.js';
@@ -10,7 +13,8 @@ import {readPreferences,voiceAvailable} from './prompt/preferences.js';
 import { faradRequest, requestKey } from './services/farad-api.js';
 import "./styles.css";
 import { captureAppError, initProductionMonitoring, setMonitoringUser } from "./services/monitoring.js";
-import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
+import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, signInWithSocialFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
+import {mountImmersiveControls} from './prompt/immersive-assistant.js';
 import { geocodePlace, runFleetConversation } from "./services/gemini.js";
 import { fetchAvailableDrivers, saveDriverOnboarding, createMarketplaceTrip, getTripRecord, updateTripLifecycle, listTripRecords } from "./services/driver.js";
 import { planConfiguration, FARAD_USAGE_LIMITS, ECOSYSTEM_PLAN_USD, ECOSYSTEM_TIER, MONTHLY_PLAN_USD, PLAN_NAME, PRODUCT_TIER, buildSubscriptionRecord, hasActivePremium, openCreditCheckout, openSubscriptionCheckout, openTripSettlementCheckout, verifyPaymentReturn } from "./services/billing.js";
@@ -659,7 +663,7 @@ function friendlyAuthError(error) {
 function isAdminAccount() {
   return state.authClaims.admin === true;
 }
-function isDriver(){return assistantUI.portal==='driver'||(assistantUI.portal!=='user'&&state.account?.role==='driver');}
+function isDriver(){return state.account?.role==='driver'&&assistantUI.portal!=='user';}
 function isPremiumUnlocked() {
   return isAdminAccount() || hasActivePremium(state.subscription);
 }
@@ -1195,6 +1199,7 @@ function openAuthenticatedDashboard(user, account, runId, message = "") {
   }
 }
 async function hydrateSession(user) {
+  window.dispatchEvent(new Event('farad-session-change'));
   if(locationTools.state.tripId)locationTools.stop();
   const changed = state.authUser?.uid !== user?.uid;
   state.authUser = user;
@@ -1234,6 +1239,7 @@ async function hydrateSession(user) {
   }
   try {
     state.authClaims = (await user.getIdTokenResult()).claims;
+    state.account = null;
     const account = await loadAccountRecord(user.uid);
     if (!account) throw new Error('Your account record is not available yet. Complete registration or sign in again.');
     state.account = account;
@@ -1330,8 +1336,8 @@ async function handleActivationSubmit(event) {
     if (data.password !== data.confirmPassword) {
       throw new Error("Your passwords do not match. Please make sure both password fields are the same.");
     }
-    if (!data.fullName.trim() || !data.email.trim() || !data.phone.trim() || !data.password.trim()) {
-      throw new Error("Complete your full name, email, phone number, and password before activating your account.");
+    if (!data.fullName.trim() || !data.email.trim() || !data.password.trim()) {
+      throw new Error("Complete your name, email and password. You can add a phone number in Settings later.");
     }
     const createdUser = await signUpAccount({role,...data});
     await hydrateSession(createdUser);
@@ -1438,6 +1444,7 @@ function updateActivationLookupField(key, value) {
   state.activationLookup[key] = value;
 }
 function renderLanding(){return promptViews.home({prompt:assistantUI.homePrompt,driver:landingPage()==='driver-portal'});}
+function extraSocialButtons(intent){return configuredProviders(providerConfig).filter(name=>name!=='google').map(name=>'<button class="button secondary" type="button" data-social-provider="'+name+'" data-social-intent="'+intent+'" '+(state.busy.auth?'disabled':'')+'>Continue with '+providerDetails(name).label+'</button>').join('')+(configuredProviders(providerConfig).includes('apple')?'':'<p class="muted">Apple sign-in is not available yet. Google and email are available.</p>');}
 function renderAuth() {
   const mode = state.roleView;
   const form = state.authForms[mode];
@@ -1473,7 +1480,7 @@ function renderAuth() {
           <div class="form-foot">
             <button class="button secondary" id="google-auth-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               Continue with Google for ${isDriverPortal ? "Driver Login" : "User Login"}
-            </button>
+            </button>${extraSocialButtons("login")}
           </div>
         </div>
         <form id="activation-form" class="stack-form compact">
@@ -1483,7 +1490,6 @@ function renderAuth() {
           </div>
           <label><span>Full Name</span><input data-activation-auth-key="fullName" value="${escapeHtml(activationForm.fullName || "")}" placeholder="Your full name" required></label>
           <label><span>Active Email</span><input type="email" data-activation-auth-key="email" value="${escapeHtml(activationForm.email || form.email || "")}" placeholder="name@example.com" required></label>
-          <label><span>Phone Number</span><input data-activation-auth-key="phone" value="${escapeHtml(activationForm.phone || "")}" placeholder="Active phone number" required></label>
           ${renderPasswordField({
     mode: activationMode,
     key: "password",
@@ -1500,7 +1506,7 @@ function renderAuth() {
             <button class="button primary" id="activate-account-submit" type="submit" ${state.busy.auth ? "disabled" : ""}>${state.busy.auth ? "Please wait..." : isDriverPortal ? "Create Free Driver Account" : "Create Free Account"}</button>
             <button class="button secondary" id="google-signup-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               ${isDriverPortal ? "Continue with Google Free" : "Continue with Google Free"}
-            </button>
+            </button>${extraSocialButtons("signup")}
           </div>
         </form>
         <div class="detail-card success-soft">
@@ -1839,10 +1845,17 @@ function renderApp(){
  let content;if(page==='founder'||page==='policies')content=renderFounderAndPolicies();else if(page==='pricing')content=promptViews.pricing()+(state.authUser?'<button type="button" class="button secondary" data-back-chat>Back to my assistant</button>':assistantUI.showAuth?renderAuth():'');else if(state.authUser&&state.account)content=isDriver()?renderDriverDashboard():renderUserDashboard();else content=renderLanding()+(assistantUI.showAuth?renderAuth():'<section class="auth-welcome"><p>Start with a one-time free allowance. Your trips and payments always need your approval.</p><button class="button secondary" type="button" data-open-auth>Sign in or create an account</button></section>');
  app.innerHTML='<div class="shell">'+nav+(state.alert?renderAlert():'')+'<main id="main-content" tabindex="-1">'+content+'</main><footer class="footer"><span>&copy; 2026 Prae Technologies. All rights reserved.</span><span><a href="#founder">Founder and media</a> · <a href="#policies">Terms, privacy and refunds</a> · <a href="mailto:support@praetechnologies.online">Get support</a></span></footer></div>';
  if(window.env?.FARAD_STAGE_MODE===true){const notice=document.createElement('aside');notice.className='staging-notice';notice.setAttribute('role','note');notice.textContent='Private staging preview. Test customers, driver and estimates only. No real ride, delivery or payment. Use Maryland Mall, Lagos and Ikeja City Mall, Lagos for the test route.';if(state.authUser){const test=document.createElement('button');test.type='button';test.id='run-staging-checks';test.className='button secondary';test.textContent=assistantUI.stageChecking?'Checking sandbox…':'Run isolated sandbox checks';test.disabled=Boolean(assistantUI.stageChecking);notice.append(document.createElement('br'),test);const output=document.createElement('pre');output.id='staging-check-results';output.setAttribute('role','status');output.textContent=assistantUI.stageResults||'';notice.append(output);}app.prepend(notice);}
- wireEvents();if(focusId){const focus=document.getElementById(focusId);if(focus){focus.focus({preventScroll:true});if(selection)try{focus.setSelectionRange(...selection);}catch{}}}
+ wireEvents();mountImmersiveControls(document.querySelector('#main-content'));if(focusId){const focus=document.getElementById(focusId);if(focus){focus.focus({preventScroll:true});if(selection)try{focus.setSelectionRange(...selection);}catch{}}}
 }
 function wireEvents() {
   promptController.wire();
+  document.querySelector('[data-account-settings]')?.addEventListener('click',()=>openAccountSettings().catch(()=>setAlert('error','Settings could not open. Please sign in again.')));
+  document.querySelectorAll('[data-social-provider]').forEach(button=>button.addEventListener('click',async()=>{
+   const name=button.dataset.socialProvider,intent=button.dataset.socialIntent;state.busy.auth=true;
+   const role=state.roleView.startsWith('driver')?'driver':'user';render();
+   try{const result=await signInWithSocialFlow(name,{role,intent});if(result?.user){await hydrateSession(result.user);setAlert('success','You’re signed in.');}}
+   catch(error){setAlert('error',socialAuthMessage(error));}finally{state.busy.auth=false;render();}
+  }));
   document.querySelector('#run-staging-checks')?.addEventListener('click',async()=>{if(assistantUI.stageChecking)return;assistantUI.stageChecking=true;assistantUI.stageResults='Checking the deployed isolated environment…';render();try{const {runStagingChecks}=await import('./prompt/staging-checks.js');const result=await runStagingChecks(faradRequest,text=>{assistantUI.stageResults=text;const output=document.querySelector('#staging-check-results');if(output)output.textContent=text;});assistantUI.stageResults+=(result.passed?'\nAll non-payment sandbox checks passed.':'');}catch(error){assistantUI.stageResults+='\nStopped: '+error.message;}finally{assistantUI.stageChecking=false;await hydrateSession(state.authUser);render();}});
   document.querySelector('[data-location-find]')?.addEventListener('click',()=>locationTools.locate());
   document.querySelector('[data-location-use]')?.addEventListener('click',()=>{
@@ -2389,7 +2402,9 @@ window.addEventListener('farad-usage',event=>{state.subscription={...state.subsc
 window.addEventListener("hashchange", () => {
   if (landingPage() === "driver-portal") {
     assistantUI.portal = "driver";
+    rememberPreferredRole('driver');
     if (!state.authUser) state.roleView = "driver-login";
+    else { assistantUI.showAuth=true; state.roleView='driver-login'; hydrateSession(state.authUser); return; }
   }
   render();
 });
