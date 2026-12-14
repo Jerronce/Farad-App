@@ -1,12 +1,14 @@
 # Store preparation — not a submission or approval
 
+Updated 14 December 2026. The Android preview APKs and unsigned bundle compiled successfully; iOS compiled without signing. Native analysis and all 28 tests passed. Farad and the corporate website updates are live, including the driver-access restriction and immersive web preview. No native store listing, signed iOS package, native visionOS/OpenXR release or actual headset/device certification is claimed. The APK is suitable for authorized private testing, not store submission.
+
 | Target | Prepared | Unverified or required before submission |
 |---|---|---|
 | Google Play | Native Flutter entry, API36 target, release bundle build workflow, large-text layout tests | Production signing, final identifier ownership, native Google/Apple/phone setup, receipt-verified Play billing for digital features, in-app/web account deletion, Data Safety, device/closed tests and publisher review |
 | Samsung Galaxy Store | Android native source and optimized APK workflow | Production signing, Galaxy device tests, Seller Portal eligibility, current payment requirements and publisher review |
 | Apple App Store | iPhone/iPad native source, Google redirect configuration, voice/location purpose strings, unsigned macOS build workflow | Apple team/program eligibility, signing/entitlements, actual Apple login, StoreKit receipt verification, account deletion, privacy manifest/data answers, Apple-device tests and review |
-| Meta Horizon Store | Responsive large-control 2D panel candidate | Quest device tests, non-GMS authentication path, supported permissions/packaging, publisher configuration and review; immersive XR not implemented |
-| Apple Vision Pro | Adaptive iPad-window candidate | Signed compatible iPad build, eligibility/availability agreement by owner and device/simulator validation; native immersive visionOS not implemented |
+| Meta Horizon Store | Immersive WebXR source and manifest; separate native Android 2D preview | Official PWA packaging, Quest device/controller/hand tests, browser-based authentication, publisher configuration/signing and review; no approved Quest binary yet |
+| Apple Vision Pro | WebXR preview where Safari supports the requested session; adaptive iPad-window candidate | Actual headset checks, signed compatible iPad build and owner eligibility; native immersive visionOS not implemented |
 
 ## Payment separation
 
