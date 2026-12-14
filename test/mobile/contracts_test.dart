@@ -68,6 +68,10 @@ void main() {
     expect(bookingPath('trip-123', 'accept'), '/bookings/trip-123/accept');
     expect(() => bookingPath('trip-123', 'paid'), throwsA(isA<FaradFailure>()));
     expect(plainReply('## Hi **there**. 🚗\n1. Tell me more.'), 'Hi there. \nTell me more.');
+    expect(tripActionLabel('en_route'), 'I’m on my way');
+    expect(tripStatusLabel('in_transit'), 'Trip in progress');
+    expect(tripStatusLabel('private_backend_detail'), 'Check trip status');
+    expect(planStatusLabel('private_backend_detail'), 'Check plan status');
   });
   test('Replayed rejected or expired requests never become confirmation or a new pending request', () {
     expect(bookingReply('confirmed'), contains('driver has confirmed'));

@@ -95,10 +95,10 @@ class AccountService {
       final token = google.authentication.idToken;
       if (token == null) throw const FaradFailure('Google sign-in could not finish. Please use email.');
       final credential = GoogleAuthProvider.credential(idToken: token);
-      if (link && auth.currentUser?.uid != linkingUid) throw const FaradFailure('Your session changed. Sign in again.');
+      if (link && auth.currentUser?.uid != linkingUid) throw const FaradFailure('Your account changed. Please sign in again.');
       result = link ? await auth.currentUser!.linkWithCredential(credential) : await auth.signInWithCredential(credential);
     } else {
-      if (provider == 'facebook.com') throw const FaradFailure('Facebook sign-in still needs its approved native setup. Please use Google or email.');
+      if (provider == 'facebook.com') throw const FaradFailure('Facebook sign-in is not available yet. Please use Google or email.');
       final AuthProvider oauth = provider == 'google.com' ? GoogleAuthProvider() : OAuthProvider(provider);
       if (provider == 'apple.com') { (oauth as OAuthProvider).addScope('email'); oauth.addScope('name'); }
       if (oauth is OAuthProvider) {
@@ -112,7 +112,7 @@ class AccountService {
       }
     }
     if (!link) await ensureProfile(result.user!, role: role, signup: signup);
-    if (link && result.user?.uid != linkingUid) throw const FaradFailure('Your session changed. Sign in again.');
+    if (link && result.user?.uid != linkingUid) throw const FaradFailure('Your account changed. Please sign in again.');
   }
   Future<void> savePhone(String value, String role) async {
     final user = auth.currentUser;
@@ -137,7 +137,7 @@ String friendlyError(Object error) {
     if (error.code == 'email-already-in-use') return 'This email already has an account. Choose Sign in or Forgot password.';
     if (['invalid-credential', 'wrong-password', 'user-not-found'].contains(error.code)) return 'Check your sign-in details or use Forgot password.';
   }
-  return 'That did not finish. Please try again. No success or payment is implied.';
+  return 'That did not finish. Please try again. Check Trips before sending the same request again.';
 }
 
 class FaradApi {
@@ -153,7 +153,7 @@ class FaradApi {
         () => uid.isNotEmpty && auth.currentUser?.uid == uid);
   }
   bool get sessionValid => _sessionCurrent();
-  void _checkSession() { if (!sessionValid) throw const FaradFailure('Your session changed. Sign in again.'); }
+  void _checkSession() { if (!sessionValid) throw const FaradFailure('Your account changed. Please sign in again.'); }
   Future<Map<String, dynamic>> request(String route, [Map<String, dynamic>? body]) async {
     final token = await getToken();
     _checkSession();
@@ -172,7 +172,7 @@ class FaradApi {
       if (response.statusCode < 200 || response.statusCode >= 300 || decoded['ok'] != true) {
         // Never display arbitrary provider JSON/errors, IDs, tokens or stack traces.
         final code = decoded['error'] is Map ? decoded['error']['code'] : null;
-        const messages = {'AUTH_REQUIRED': 'Your session expired. Sign in again.', 'FREE_LIMIT_REACHED': 'You have used this part of your one-time free allowance. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s allowance. Your existing trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please confirm that you are using public pickup and destination landmarks.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
+        const messages = {'AUTH_REQUIRED': 'Please sign in again to continue.', 'FREE_LIMIT_REACHED': 'You have used the free messages or requests for this feature. They do not renew. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s limit for this feature. Your trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please use public places, such as a market or station, for both ends of the trip.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
         throw FaradFailure(messages[code] ?? 'Farad could not complete that request. Please try again or contact support.');
       }
       if ((route == '/intent' && (decoded['intent'] is! Map || decoded['missing'] is! List)) ||
@@ -191,9 +191,8 @@ class FaradApi {
 }
 
 Future<String> Function() bindSessionToken({required String uid, required String? Function() currentUid, required Future<String> Function() issue}) => () async {
-  if (uid.isEmpty || currentUid() != uid) throw const FaradFailure('Your session changed. Sign in again.');
+  if (uid.isEmpty || currentUid() != uid) throw const FaradFailure('Your account changed. Please sign in again.');
   final token = await issue();
-  if (currentUid() != uid) throw const FaradFailure('Your session changed. Sign in again.');
+  if (currentUid() != uid) throw const FaradFailure('Your account changed. Please sign in again.');
   return token;
 };
-

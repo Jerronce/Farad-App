@@ -37,7 +37,7 @@ void main() {
     var calls = 0;
     final api = FaradApi(token: () async => 'fixture-only', client: MockClient((_) async { calls++; return http.Response('{}', 200); }));
     await tester.pumpWidget(MaterialApp(home: Workspace(account: DemoAccount(customerOnly: true), preferences: AppPreferences(), role: 'driver', onSignOut: () async {}, api: api)));
-    await tester.pumpAndSettle(); expect(calls, 0); expect(find.textContaining('registered driver account'), findsOneWidget); expect(find.text('Talk'), findsNothing);
+    await tester.pumpAndSettle(); expect(calls, 0); expect(find.textContaining('Sign in with a driver account'), findsOneWidget); expect(find.text('Talk'), findsNothing);
     await tester.pumpWidget(const SizedBox()); await tester.pumpAndSettle();
   });
   testWidgets('A trip message is never transmitted before explicit AI consent', (tester) async {
@@ -61,7 +61,7 @@ void main() {
     await tester.enterText(composer, 'I need a ride');
     final send = find.text('Send');
     await tester.ensureVisible(send); await tester.tap(send); await tester.pumpAndSettle();
-    expect(intentCalls, 0); expect(find.text('Use AI to help plan your trip?'), findsOneWidget);
+    expect(intentCalls, 0); expect(find.text('Before we plan your trip'), findsOneWidget);
     await tester.tap(find.text('Go back')); await tester.pumpAndSettle(); expect(intentCalls, 0);
     await tester.ensureVisible(send); await tester.tap(send); await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm')); await tester.pumpAndSettle(); expect(intentCalls, 1);

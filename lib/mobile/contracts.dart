@@ -58,6 +58,24 @@ String trackingLabel(Map<dynamic, dynamic> point) {
 /// Only known lifecycle actions may leave the app. No prompt can grant admin
 /// rights, approve a driver, charge a card or mark a payment as verified.
 const tripActions = ['accept', 'reject', 'cancel', 'en_route', 'arrived', 'in_transit', 'completed'];
+String tripActionLabel(String action) => const {
+  'accept': 'Accept request', 'reject': 'Decline request', 'cancel': 'Cancel request',
+  'en_route': 'I’m on my way', 'arrived': 'I’ve arrived',
+  'in_transit': 'Start trip', 'completed': 'Finish trip',
+}[action] ?? 'Check trip';
+
+String tripStatusLabel(String status) => const {
+  'awaiting_driver_response': 'Waiting for the driver', 'confirmed': 'Driver accepted',
+  'en_route': 'Driver is on the way', 'arrived': 'Driver has arrived',
+  'in_transit': 'Trip in progress', 'completed': 'Trip finished',
+  'rejected': 'Driver declined', 'cancelled': 'Trip cancelled', 'expired': 'Request expired',
+}[status] ?? 'Check trip status';
+
+String planStatusLabel(String status) => const {
+  'free': 'Free', 'active': 'Active', 'inactive': 'Not active',
+  'expired': 'Expired', 'cancelled': 'Cancelled', 'past_due': 'Payment needed',
+}[status] ?? 'Check plan status';
+
 String bookingPath(String id, [String? action]) {
   if (!RegExp(r'^[\w-]{1,128}$').hasMatch(id) || (action != null && !tripActions.contains(action))) {
     throw const FaradFailure('Choose a trip and an available action.');
