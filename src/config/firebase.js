@@ -133,15 +133,15 @@ export async function signInAccount({
   }
   const credential = await signInWithEmailAndPassword(auth, email, password);
   const registered = await loadAccountRecord(credential.user.uid);
-  if (!registered) {
+  if (!registered || registered.role !== role) {
     await signOut(auth);
-    throw new Error('Create your Farad account first, then sign in.');
+    throw new Error(role === 'driver' ? 'Create a driver account first. Your customer account does not grant driver access.' : 'Create your Farad account first, then sign in.');
   }
   return credential.user;
 }
 export async function loadAccountRecord(uid) {
   if(window.env?.FARAD_STAGE_MODE===true){if(auth?.currentUser?.uid!==uid)throw Error("Sign in first.");const {faradRequest}=await import("../services/farad-api.js");const result=await faradRequest("/staging/account",{role:readPreferredRole()});return result.account;}
-  if(db&&readPreferredRole()==="driver"){const record=await getDoc(doc(db,"drivers",uid));if(record.exists())return {id:record.id,...record.data()};}
+  if(db&&readPreferredRole()==="driver"){const record=await getDoc(doc(db,"drivers",uid));return record.exists()?{id:record.id,...record.data(),role:'driver'}:null;}
   if (!db) {
     return null;
   }
@@ -254,7 +254,7 @@ export async function ensureSocialAccountRecord(user, {intent='login'}={}) {
  if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
  const role=readPreferredRole();
  const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(own.exists())return {id:own.id,...own.data()};
- if(intent!=='signup'){const existing=await loadAccountRecord(user.uid);if(existing)return existing;await signOut(auth);throw new Error('Create your Farad account first, then sign in.');}
+ if(intent!=='signup'){await signOut(auth);throw new Error(role==='driver'?'Create a driver account first. Your customer account does not grant driver access.':'Create your Farad account first, then sign in.');}
  const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  const extra=role==='driver'?{status:'pending_profile',verification:{approved:false,state:'not_started'},pricing:{currency:'USD',baseFeeUsd:0,perKmUsd:0},contact:{phone:user.phoneNumber||'',country:'',countryCode:''}}:{subscription_status:'inactive',premium_access:{farad:false,praehire:false}};
  await setDoc(doc(db,role==='driver'?'drivers':'users',user.uid),{...record,...extra});return {...record,...extra};

@@ -22,15 +22,24 @@ class DemoAuth implements FirebaseAuth {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 class DemoAccount implements AccountService {
+  final bool customerOnly;
+  DemoAccount({this.customerOnly = false});
   @override
   final FirebaseAuth auth = DemoAuth();
   @override
-  Future<Map<String, dynamic>?> profile(String uid, String role) async => {'uid': uid, 'role': role, 'phone': ''};
+  Future<Map<String, dynamic>?> profile(String uid, String role) async => {'uid': uid, 'role': customerOnly ? 'user' : role, 'phone': ''};
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
+  testWidgets('A customer cannot enter the native driver workspace by changing a portal choice', (tester) async {
+    var calls = 0;
+    final api = FaradApi(token: () async => 'fixture-only', client: MockClient((_) async { calls++; return http.Response('{}', 200); }));
+    await tester.pumpWidget(MaterialApp(home: Workspace(account: DemoAccount(customerOnly: true), preferences: AppPreferences(), role: 'driver', onSignOut: () async {}, api: api)));
+    await tester.pumpAndSettle(); expect(calls, 0); expect(find.textContaining('registered driver account'), findsOneWidget); expect(find.text('Talk'), findsNothing);
+    await tester.pumpWidget(const SizedBox()); await tester.pumpAndSettle();
+  });
   testWidgets('A trip message is never transmitted before explicit AI consent', (tester) async {
     var intentCalls = 0;
     final api = FaradApi(token: () async => 'fixture-only', client: MockClient((request) async {

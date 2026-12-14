@@ -23,7 +23,7 @@ void main() {
       if (icons.existsSync()) { final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(await icons.readAsBytes()))); await loader.load(); }
     }
   });
-  for (final width in [320.0, 390.0, 1024.0]) {
+  for (final width in [240.0, 320.0, 390.0, 600.0, 1024.0, 3840.0]) {
     for (final brightness in Brightness.values) {
       testWidgets('Login supports $width pixels, $brightness and large text', (tester) async {
         tester.view.physicalSize = Size(width, 900); tester.view.devicePixelRatio = 1;
@@ -34,6 +34,7 @@ void main() {
         expect(find.text('Customer'), findsOneWidget); expect(find.text('Driver'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.byType(TextFormField), findsNWidgets(2));
+        await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); expect(tester.takeException(), isNull);
       });
     }
   }
@@ -58,15 +59,18 @@ void main() {
     tester.view.physicalSize = const Size(420, 900); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
     for (final brightness in Brightness.values) {
-      await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(debugShowCheckedModeBanner: false, theme: faradTheme(brightness), home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
+      await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(debugShowCheckedModeBanner: false, theme: faradTheme(brightness), home: LoginScreen(key: ValueKey(brightness), account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
       await tester.pumpAndSettle();
+      for (final driver in [false, true]) {
+      if (driver) { await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); }
       await tester.runAsync(() async {
         final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
         final image = await render.toImage(pixelRatio: 1);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (bytes != null) { final file = File('mobile-screenshots/login-${brightness.name}.png'); await file.parent.create(recursive: true); await file.writeAsBytes(bytes.buffer.asUint8List()); }
+        if (bytes != null) { final file = File('mobile-screenshots/${driver ? 'driver-login' : 'login'}-${brightness.name}.png'); await file.parent.create(recursive: true); await file.writeAsBytes(bytes.buffer.asUint8List()); }
         image.dispose();
       });
+      }
       expect(tester.takeException(), isNull);
     }
   });

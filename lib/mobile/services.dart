@@ -45,9 +45,9 @@ class AccountService {
       : auth = auth ?? FirebaseAuth.instance, db = db ?? FirebaseFirestore.instance;
   Future<Map<String, dynamic>?> profile(String uid, String role) async {
     if (auth.currentUser?.uid != uid) throw const FaradFailure('Sign in again to open your account.');
-    for (final table in role == 'driver' ? ['drivers', 'users'] : ['users', 'drivers']) {
+    for (final table in role == 'driver' ? ['drivers'] : ['users', 'drivers']) {
       final record = await db.collection(table).doc(uid).get();
-      if (record.exists) return {...record.data()!, 'collection': table};
+      if (record.exists) return {...record.data()!, 'collection': table, 'role': table == 'drivers' ? 'driver' : 'user'};
     }
     return null;
   }
@@ -57,9 +57,8 @@ class AccountService {
     // Existing records are never replaced: preserving UIDs preserves entitlements.
     if ((await ref.get()).exists) return;
     if (!signup) {
-      if (await profile(user.uid, role) != null) return;
       await auth.signOut();
-      throw const FaradFailure('Create your Farad account first, then sign in.');
+      throw FaradFailure(role == 'driver' ? 'Create a driver account first. Your customer account does not grant driver access.' : 'Create your Farad account first, then sign in.');
     }
     if (user.email == null || user.email!.isEmpty) {
       await auth.signOut();
@@ -99,8 +98,12 @@ class AccountService {
       if (link && auth.currentUser?.uid != linkingUid) throw const FaradFailure('Your session changed. Sign in again.');
       result = link ? await auth.currentUser!.linkWithCredential(credential) : await auth.signInWithCredential(credential);
     } else {
+      if (provider == 'facebook.com') throw const FaradFailure('Facebook sign-in still needs its approved native setup. Please use Google or email.');
       final AuthProvider oauth = provider == 'google.com' ? GoogleAuthProvider() : OAuthProvider(provider);
       if (provider == 'apple.com') { (oauth as OAuthProvider).addScope('email'); oauth.addScope('name'); }
+      if (oauth is OAuthProvider) {
+        for (final scope in const {'github.com': ['user:email'], 'microsoft.com': ['email'], 'oidc.linkedin': ['profile', 'email'], 'oidc.adobe': ['profile', 'email']}[provider] ?? <String>[]) { oauth.addScope(scope); }
+      }
       if (link) {
         if (auth.currentUser == null) throw const FaradFailure('Sign in before connecting another method.');
         result = kIsWeb ? await auth.currentUser!.linkWithPopup(oauth) : await auth.currentUser!.linkWithProvider(oauth);

@@ -8,6 +8,7 @@ export const SOCIAL_PROVIDERS = Object.freeze({
   facebook: { id: 'facebook.com', label: 'Facebook', sdk: 'FacebookAuthProvider', scopes: ['email'] },
   twitter: { id: 'twitter.com', label: 'X', sdk: 'TwitterAuthProvider', scopes: [] },
   linkedin: { id: 'oidc.linkedin', label: 'LinkedIn', scopes: ['profile', 'email'] },
+  adobe: { id: 'oidc.adobe', label: 'Adobe / Behance', scopes: ['profile', 'email'] },
 });
 
 export function providerDetails(name) {

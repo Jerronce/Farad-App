@@ -42,10 +42,11 @@ class _AccountGateState extends State<AccountGate> {
 
 class JourneyArtwork extends StatelessWidget {
   final double height;
-  const JourneyArtwork({super.key, this.height = 200});
+  final bool driver;
+  const JourneyArtwork({super.key, this.height = 200, this.driver = false});
   @override
-  Widget build(BuildContext context) => ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset('assets/mobile/journey.jpg', height: height, width: double.infinity, fit: BoxFit.cover,
-      semanticLabel: 'Illustration of a car and a delivery van following a route. Service depends on verified local drivers.', errorBuilder: (_, __, ___) => SizedBox(height: height, child: const Center(child: Icon(Icons.route_rounded, size: 80)))));
+  Widget build(BuildContext context) => ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset(driver ? 'assets/mobile/driver-welcome.jpg' : 'assets/mobile/journey.jpg', height: height, width: double.infinity, fit: BoxFit.cover,
+      semanticLabel: driver ? 'AI-generated decorative driver illustration, not an actual Farad driver or fleet.' : 'Illustration of a car and a delivery van following a route. Service depends on verified local drivers.', errorBuilder: (_, __, ___) => SizedBox(height: height, child: const Center(child: Icon(Icons.route_rounded, size: 80)))));
 }
 
 class LoginScreen extends StatefulWidget {
@@ -85,7 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final intro = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Image.asset('assets/icon/logo.png', width: 44, height: 44, semanticLabel: 'Farad'), const SizedBox(width: 10), Text('Farad', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800))]),
       const SizedBox(height: 26), Text('A few words.\nA better way there.', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800, height: 1.15)),
-      const SizedBox(height: 14), const Text('Tell Farad where you want to go or what you need to move. You stay in control, one step at a time.'), const SizedBox(height: 24), const JourneyArtwork(),
+      const SizedBox(height: 14), const Text('Tell Farad where you want to go or what you need to move. You stay in control, one step at a time.'), const SizedBox(height: 24), JourneyArtwork(driver: driver),
+      if (driver) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Decorative AI-generated image. Actual drivers need approval.')),
       const SizedBox(height: 12), const Text('Global trip planning. Rides and deliveries depend on approved drivers and local service coverage.'),
     ]);
     final fields = Form(key: form, child: AutofillGroup(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -127,6 +129,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   String answerTo = '', status = '';
   bool busy = false, landmarks = false, listening = false;
   bool aiConsent = false;
+  bool roleVerified = false;
   int selected = 0;
   late final TripLocation location;
   String? sharingTrip;
@@ -168,16 +171,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final uid = widget.account.auth.currentUser?.uid;
       if (uid == null) throw const FaradFailure('Sign in again.');
       final profile = await widget.account.profile(uid, widget.role);
+      if (profile == null || (driver && profile['role'] != 'driver')) throw const FaradFailure('A registered driver account is required. Your customer account does not grant driver access.');
       final result = await api.request('/subscription');
       final records = await api.request('/bookings');
       if (!mounted || sessionEnded || !api.sessionValid) return;
-      setState(() { account = profile ?? {}; phone.text = account['phone'] as String? ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
+      setState(() { account = profile; roleVerified = true; phone.text = account['phone'] as String? ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
       if (sharingTrip != null && !trips.any((trip) => trip['id'] == sharingTrip && ['confirmed', 'en_route', 'arrived', 'in_transit'].contains(trip['status']))) { await location.stop(); if (mounted) setState(() => sharingTrip = null); }
     } catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
   }
   List<Map<String, dynamic>> _rows(dynamic value) => value is List ? value.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : [];
   Future<void> safe(Future<void> Function() action) async {
-    if (busy || !mounted || sessionEnded) return; setState(() { busy = true; status = ''; });
+    if (busy || !mounted || sessionEnded || !roleVerified) return; setState(() { busy = true; status = ''; });
     try { await action(); if (widget.preferences.sounds) await SystemSound.play(SystemSoundType.click); }
     catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
     finally { if (mounted) setState(() => busy = false); }
@@ -305,14 +309,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         const Text('These are your existing web plans. Purchases are not available in this preview. Your existing plan and allowance still work here.'),
       ]);
     })),
-    section('Privacy and help', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Text('No card details, passwords or identity documents belong in chat. Location and voice are optional. Native immersive VR and background tracking are not included in this preview.'), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#policies'), mode: LaunchMode.externalApplication), child: const Text('Privacy policy')), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#policies'), mode: LaunchMode.externalApplication), child: const Text('Terms')), TextButton(onPressed: () => launchUrl(Uri(scheme: 'mailto', path: MobileConfig.support, queryParameters: {'subject': 'Farad account support'})), child: const Text('Contact support'))])),
+    section('A little more space', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Text('On a supported headset, Farad can open a stationary immersive web workspace. Sign-in and confirmations still use your own account. Headset testing is still required.'), OutlinedButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/?xr=1#home'), mode: LaunchMode.externalApplication), child: const Text('Open headset web workspace'))])),
+    section('Privacy and help', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Text('No card details, passwords or identity documents belong in chat. Location and voice are optional. The phone app does not provide a native immersive runtime or background tracking.'), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#policies'), mode: LaunchMode.externalApplication), child: const Text('Privacy policy')), TextButton(onPressed: () => launchUrl(Uri.parse('${MobileConfig.website}/#policies'), mode: LaunchMode.externalApplication), child: const Text('Terms')), TextButton(onPressed: () => launchUrl(Uri(scheme: 'mailto', path: MobileConfig.support, queryParameters: {'subject': 'Farad account support'})), child: const Text('Contact support'))])),
     OutlinedButton(onPressed: () async { if (await confirm('Sign out?', 'Your trips, plan and account will stay saved.')) { await location.stop(); await speech.cancel(); await widget.onSignOut(); } }, child: const Text('Sign out')),
   ]);
   @override
   Widget build(BuildContext context) {
     if (sessionEnded) return const Scaffold(body: Center(child: Text('Your session changed. Please sign in again.')));
+    if (!roleVerified) return Scaffold(body: SafeArea(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(status.isEmpty ? 'Checking your account…' : status), TextButton(onPressed: refresh, child: const Text('Try again')), TextButton(onPressed: widget.onSignOut, child: const Text('Back to sign in'))])))));
     final pages = [conversation, tripList, settings];
-    return Scaffold(appBar: AppBar(title: Row(children: [Image.asset('assets/icon/logo.png', height: 34, semanticLabel: 'Farad'), const SizedBox(width: 10), Text(driver ? 'Farad · Driver' : 'Farad')]), actions: [IconButton(tooltip: 'Refresh account', onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh))]),
+    return Scaffold(appBar: AppBar(title: Row(children: [Image.asset('assets/icon/logo.png', height: 34, semanticLabel: 'Farad'), const SizedBox(width: 10), Expanded(child: Text(driver ? 'Farad · Driver' : 'Farad', overflow: TextOverflow.ellipsis))]), actions: [IconButton(tooltip: 'Refresh account', onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh))]),
       body: SafeArea(child: Column(children: [if (status.isNotEmpty) MaterialBanner(content: Semantics(liveRegion: true, child: Text(status)), actions: [TextButton(onPressed: () => setState(() => status = ''), child: const Text('Dismiss'))]), Expanded(child: LayoutBuilder(builder: (context, size) => Row(children: [if (size.maxWidth >= 840) NavigationRail(selectedIndex: selected, onDestinationSelected: (v) { speech.stop(); setState(() { selected = v; listening = false; }); }, labelType: NavigationRailLabelType.all, destinations: const [NavigationRailDestination(icon: Icon(Icons.chat_bubble_outline), label: Text('Talk')), NavigationRailDestination(icon: Icon(Icons.route), label: Text('Trips')), NavigationRailDestination(icon: Icon(Icons.tune), label: Text('Settings'))]), Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 850), child: pages[selected]()))) ])))])),
       bottomNavigationBar: MediaQuery.sizeOf(context).width < 840 ? NavigationBar(selectedIndex: selected, onDestinationSelected: (v) { speech.stop(); setState(() { selected = v; listening = false; }); }, destinations: const [NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Talk'), NavigationDestination(icon: Icon(Icons.route), label: 'Trips'), NavigationDestination(icon: Icon(Icons.tune), label: 'Settings')]) : null);
   }

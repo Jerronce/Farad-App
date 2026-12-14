@@ -661,3 +661,6 @@ html[data-theme="light"],html[data-theme="light"] body{background:radial-gradien
 .staging-notice{padding:1rem;background:#fff3cc;color:#47340b;border-bottom:2px solid #b68d14;text-align:center;line-height:1.6;font-weight:600}
 
 .account-settings-dialog{width:min(92vw,34rem);border:1px solid var(--line-strong,#557086);border-radius:1.25rem;padding:1.5rem;background:var(--panel,#102235);color:var(--text,#eef6ff);}.account-settings-dialog::backdrop{background:#0009}.account-settings-dialog form{display:grid;gap:.8rem}.account-settings-dialog input{font:inherit;padding:.9rem;border-radius:.6rem;min-height:48px;background:var(--bg-alt,#102235);color:inherit;border:1px solid var(--line-strong,#557086)}.account-settings-dialog button{min-height:48px;margin:.3rem}.account-settings-dialog p{line-height:1.65}
+/* Stationary WebXR has its own display; the ordinary app remains responsive. */
+.farad-xr-controls{margin-block:2rem}.farad-xr-buttons{display:flex;flex-wrap:wrap;gap:12px}.farad-xr-canvas{position:fixed;inset:0;width:100vw;height:100dvh;z-index:10000;pointer-events:none}
+html,body{max-width:100%;overflow-wrap:anywhere}img,video,canvas{max-width:100%}
