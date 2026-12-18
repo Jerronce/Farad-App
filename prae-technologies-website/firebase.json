@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "target": "prae-technologies",
+    "site": "praetechnologies",
     "public": "dist",
     "ignore": [
       "firebase.json",
