@@ -10,6 +10,7 @@ import 'config.dart';
 import 'contracts.dart';
 import 'location.dart';
 import 'services.dart';
+import 'driver_highlights.dart';
 
 class AccountGate extends StatefulWidget {
   final AppPreferences preferences;
@@ -103,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
       const SizedBox(height: 18), FilledButton(onPressed: busy ? null : () { if (form.currentState!.validate()) run(() => widget.account.email(email.text, password.text, role: role, signup: signup, name: name.text)); }, child: Text(busy ? 'One moment…' : signup ? 'Create account' : 'Sign in')),
       if (notice != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Semantics(liveRegion: true, child: Text(notice!))),
       Wrap(alignment: WrapAlignment.center, children: [TextButton(onPressed: busy ? null : () => setState(() { signup = !signup; notice = null; }), child: Text(signup ? 'I already have an account' : 'Create an account')), TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')), if (!signup) TextButton(onPressed: phoneLogin, child: const Text('Phone login'))]),
-      const Text('No phone number is needed to create an account. You can add one later in Settings.'),
+      const Text('No phone number is needed to create an account. You can add one later in Settings.'), TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DriverHighlightsPage())), child: const Text('Meet the drivers')),
     ])));
     return size.maxWidth >= 800 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: intro), const SizedBox(width: 48), Expanded(child: fields)]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [intro, const SizedBox(height: 30), fields]);
   }))))));
@@ -121,7 +122,7 @@ class Workspace extends StatefulWidget {
 }
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late final FaradApi api;
-  final prompt = TextEditingController(), phone = TextEditingController(), speech = SpeechToText();
+  final prompt = TextEditingController(), phone = TextEditingController(), profileName = TextEditingController(), profileEmail = TextEditingController(), speech = SpeechToText();
   final lines = <ChatLine>[];
   List<Map<String, dynamic>> trips = [], quotes = [];
   Map<String, dynamic> intent = {}, account = {};
@@ -163,7 +164,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     plans = rootBundle.loadString('functions/logistics/plans.json').then((value) => Map<String, dynamic>.from(jsonDecode(value) as Map)); lines.add(ChatLine(driver ? 'Hi. I can help you set up your vehicle, check assigned trips or change your availability. What would you like to do?' : 'Hi. Where would you like to go, or what do you need to move? We can work through the details together.')); refresh();
   }
   @override
-  void dispose() { WidgetsBinding.instance.removeObserver(this); session?.cancel(); location.stop(); speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); super.dispose(); }
+  void dispose() { WidgetsBinding.instance.removeObserver(this); session?.cancel(); location.stop(); speech.cancel(); api.close(); prompt.dispose(); phone.dispose(); profileName.dispose(); profileEmail.dispose(); super.dispose(); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) { if (state != AppLifecycleState.resumed) { speech.cancel(); location.stop(); if (mounted) setState(() { listening = false; sharingTrip = null; }); } }
   Future<void> refresh() async {
@@ -175,7 +176,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final result = await api.request('/subscription');
       final records = await api.request('/bookings');
       if (!mounted || sessionEnded || !api.sessionValid) return;
-      setState(() { account = profile; roleVerified = true; phone.text = account['phone'] as String? ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
+      setState(() { account = profile; roleVerified = true; phone.text = account['phone'] as String? ?? ''; profileName.text = account['fullName'] as String? ?? widget.account.auth.currentUser?.displayName ?? ''; profileEmail.text = widget.account.auth.currentUser?.email ?? ''; allowance = Allowance(result); trips = _rows(records['bookings']); status = ''; });
       if (sharingTrip != null && !trips.any((trip) => trip['id'] == sharingTrip && ['confirmed', 'en_route', 'arrived', 'in_transit'].contains(trip['status']))) { await location.stop(); if (mounted) setState(() => sharingTrip = null); }
     } catch (e) { if (mounted) setState(() => status = friendlyError(e)); }
   }
@@ -192,7 +193,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final text = prompt.text.trim(); if (text.isEmpty || text.length > 2000 || busy) return;
     final needsAi = !driver && !RegExp(r'\b(track|status|my trips|assigned|jobs)\b').hasMatch(text.toLowerCase());
     if (needsAi && !aiConsent) {
-      if (!await confirm('Before we plan your trip', 'Farad sends your message and place names to Groq, a computer service that helps understand what you need. It is not a person. Do not share passwords, card details or private health information. You can go back and still use Trips and Settings.')) return;
+      if (!await confirm('Before we plan your trip', 'Farad sends your message and place names to a computer service that helps understand what you need. It is not a person. Do not share passwords, card details or private health information. You can go back and still use Trips and Settings.')) return;
       if (!mounted || sessionEnded) return;
       aiConsent = true;
     }
@@ -279,13 +280,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     ...lines.map((line) => Align(alignment: line.fromUser ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 620), margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: line.fromUser ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(20)), child: Semantics(liveRegion: !line.fromUser, child: Text(line.text, style: const TextStyle(height: 1.55)))))),
     if (!driver && intent.isNotEmpty) section('Your trip, as I understood it', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...['pickup', 'destination', 'departureDate', 'departureWindow', 'vehicleType', 'cargo', 'country', 'timeZone'].where((key) => intent[key] != null && intent[key].toString().isNotEmpty).map((key) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${{'pickup': 'From', 'destination': 'To', 'departureDate': 'Date', 'departureWindow': 'Time', 'vehicleType': 'Vehicle', 'cargo': 'What you are moving', 'country': 'Country', 'timeZone': 'Local time zone'}[key] ?? 'Trip detail'}: ${intent[key]}'))),
-      if (answerTo.isEmpty) ...[CheckboxListTile(contentPadding: EdgeInsets.zero, value: landmarks, onChanged: busy ? null : (v) => setState(() => landmarks = v ?? false), title: const Text('Both places are open to the public'), subtitle: const Text('Use places such as a market, station or school. Their names are sent to Geoapify to find them on a map. Do not enter a private home address or your exact location.')), FilledButton(onPressed: busy || !landmarks ? null : findDrivers, child: const Text('Find available drivers'))],
+      if (answerTo.isEmpty) ...[CheckboxListTile(contentPadding: EdgeInsets.zero, value: landmarks, onChanged: busy ? null : (v) => setState(() => landmarks = v ?? false), title: const Text('Both places are open to the public'), subtitle: const Text('Use places such as a market, station or school. Their names are sent to our map service to find them on a map. Do not enter a private home address or your exact location.')), FilledButton(onPressed: busy || !landmarks ? null : findDrivers, child: const Text('Find available drivers'))],
     ])),
     ...quotes.map((q) => section('Driver estimate', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('${(q['driver'] as Map?)?['fullName'] ?? 'Available driver'}'), Text(q['amountCents'] is num ? 'Estimated USD ${((q['amountCents'] as num) / 100).toStringAsFixed(2)}' : 'Estimate unavailable'), const Text('The distance is only a rough guide. The actual road trip may be longer. No booking has been made.'), OutlinedButton(onPressed: busy ? null : () => book(q), child: const Text('Review this request'))]))),
     Wrap(spacing: 8, runSpacing: 8, children: (driver ? ['Show my trips', 'Make me available', 'Help with my vehicle profile'] : ['I need a ride', 'I want to send a parcel', 'Show my trips']).map((text) => ActionChip(label: Text(text), onPressed: () { prompt.text = text; })).toList()),
     const SizedBox(height: 20), TextField(controller: prompt, minLines: 2, maxLines: 5, maxLength: 2000, decoration: InputDecoration(labelText: driver ? 'What would you like to do?' : 'Tell Farad what you need', hintText: driver ? 'Show my assigned trips…' : 'I need a ride from… to…')), const SizedBox(height: 8),
     Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 12, children: [OutlinedButton.icon(onPressed: busy ? null : useVoice, icon: Icon(listening ? Icons.mic_off : Icons.mic_none), label: Text(listening ? 'Stop listening' : 'Use voice')), FilledButton.icon(onPressed: busy ? null : send, icon: const Icon(Icons.arrow_upward_rounded), label: Text(busy ? 'One moment…' : 'Send'))]),
-    const SizedBox(height: 12), const Text('Farad uses Groq to help understand messages. Do not share passwords, card details or private health information. If you use voice, your phone may send what you say to its speech service. Your words appear in the box first. Check them before you tap Send.'),
+    const SizedBox(height: 12), const Text('A computer service helps Farad understand messages. Do not share passwords, card details or private health information. If you use voice, your phone may send what you say to its speech service. Your words appear in the box first. Check them before you tap Send.'),
   ]);
   Widget tripList() => RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(20), physics: const AlwaysScrollableScrollPhysics(), children: [Text(driver ? 'Assigned trips' : 'Your trips', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16), OutlinedButton.icon(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh), label: const Text('Refresh trips')), if (trips.isEmpty) section('Nothing here yet', const Text('Trip requests will appear here. A request is not confirmed until the assigned driver accepts.')),
     ...trips.map((trip) { final status = trip['status'] as String? ?? 'unknown'; final data = trip['intent'] is Map ? trip['intent'] as Map : <String, dynamic>{};
@@ -295,6 +296,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Widget settings() => ListView(padding: const EdgeInsets.all(20), children: [
     Text('Your space', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16),
     section('Appearance', Column(children: [DropdownButtonFormField<ThemeMode>(initialValue: widget.preferences.theme, decoration: const InputDecoration(labelText: 'Theme'), items: ThemeMode.values.map((v) => DropdownMenuItem(value: v, child: Text(v.name == 'system' ? 'Follow device' : v.name == 'dark' ? 'Dark' : 'Light'))).toList(), onChanged: (v) { if (v != null) widget.preferences.save(appearance: v); }), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Gentle sounds'), subtitle: const Text('Off by default. Respects your device volume.'), value: widget.preferences.sounds, onChanged: (v) => widget.preferences.save(sound: v)), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Larger buttons'), subtitle: const Text('More room to tap or select things.'), value: widget.preferences.spacious, onChanged: (v) => widget.preferences.save(largeControls: v))])),
+    section('Your details', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [TextField(controller: profileName, maxLength: 70, decoration: const InputDecoration(labelText: 'Your name')), TextField(controller: profileEmail, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Your email')), const Text('We will ask you to verify a new email. Your trips and plan stay with you.'), OutlinedButton(onPressed: busy ? null : () => safe(() async { final message = await widget.account.saveDetails(profileName.text, profileEmail.text, widget.role); if (mounted) setState(() => status = message); }), child: const Text('Save account details'))])),
+    OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DriverHighlightsPage())), child: const Text('Meet the drivers')),
+    if (driver) section('Driver highlights', Column(children: [const Text('You can choose to show your name, Google profile picture and completed-trip count publicly. Practice trips never count.'), OutlinedButton(onPressed: busy ? null : () => safe(() async { final enabled = (account['publicProfile'] as Map?)?['enabled'] != true; if (!await confirm(enabled ? 'Share your driver highlights?' : 'Hide your driver highlights?', enabled ? 'Your name, Google profile picture if available and completed-trip count will be public. You can turn this off here.' : 'Your highlights will no longer appear on the public list.')) return; await api.request('/drivers/public-profile', {'enabled': enabled, 'showPhoto': enabled}); await refresh(); }), child: Text((account['publicProfile'] as Map?)?['enabled'] == true ? 'Hide my highlights' : 'Share my highlights'))])),
     section('Contact number', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [TextField(controller: phone, keyboardType: TextInputType.phone, autofillHints: const [AutofillHints.telephoneNumber], decoration: const InputDecoration(labelText: 'Phone with country code', hintText: '+234…')), const SizedBox(height: 12), const Text('Optional. This is a contact number only. You cannot use it to sign in yet.'), OutlinedButton(onPressed: busy ? null : () => safe(() async { await widget.account.savePhone(phone.text, widget.role); if (mounted) setState(() => status = 'Contact number saved. Your account and plan are unchanged.'); }), child: const Text('Save contact number'))])),
     section('Sign-in methods', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('Add another way to sign in to the same account. Your trips and plan will stay with you. More options will appear when they are ready.'),

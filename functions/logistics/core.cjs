@@ -406,6 +406,7 @@ function createService({
         const nextDriver = {
           ...d
         };
+        if(target==='completed'&&!simulationOnly&&t.simulationOnly!==true&&t.testOnly!==true&&d.status==='verified'&&d.verification?.method==='human-review-v1')nextDriver.tripStats={version:1,completed:Math.max(0,Number(d.tripStats?.version===1?d.tripStats.completed:0)||0)+1};
         if (target === 'confirmed') {
           nextDriver.activeTripId = bookingId;
           nextDriver.hold = null;
@@ -810,8 +811,16 @@ function createService({
       };
     });
   }
+  async function publicProfile(actor,payload){
+    actorOf(actor);if(Object.keys(payload).some(k=>!['enabled','showPhoto'].includes(k))||typeof payload.enabled!=='boolean'||typeof payload.showPhoto!=='boolean')fail(400,'INVALID_PROFILE','Choose what you want to share.');
+    return store.run(async tx=>{const driver=await tx.get('drivers',actor.uid);if(!driver)fail(403,'DRIVER_ACCOUNT_REQUIRED','Register a driver account first.');let photo='';if(payload.showPhoto&&actor.picture){try{const u=new URL(actor.picture);if(u.protocol==='https:'&&/^(?:lh[0-9]+\.)?googleusercontent\.com$/.test(u.hostname)&&!u.username&&!u.password)photo=u.href.slice(0,1000);}catch{}}
+      tx.set('drivers',actor.uid,{...driver,publicProfile:{enabled:payload.enabled,photoUrl:photo,id:driver.publicProfile?.id||newId(),updatedAt:now()}});return {publicProfileEnabled:payload.enabled};});
+  }
+  async function highlights(){if(simulationOnly)return {drivers:[]};const rows=await store.query('drivers','status','verified',100);return {drivers:rows.filter(d=>d.verification?.approved===true&&d.verification.method==='human-review-v1'&&d.publicProfile?.enabled===true&&d.tripStats?.version===1&&Number.isSafeInteger(d.tripStats.completed)&&d.tripStats.completed>0).sort((a,b)=>b.tripStats.completed-a.tripStats.completed).slice(0,10).map(d=>({id:d.publicProfile.id,displayName:clean(d.fullName,70),photoUrl:d.publicProfile.photoUrl||'',completedTrips:d.tripStats.completed}))};}
   return {
     rate,
+    publicProfile,
+    highlights,
     consumeUsage: usage.consume,
     usage: usage.summary,
     quotes,

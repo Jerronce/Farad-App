@@ -1,7 +1,7 @@
 import {createSocialProvider,configuredProviders} from '../auth/social-providers.js';
 import providerConfig from '../auth/provider-config.json';
 import { initializeApp } from "firebase/app";
-import { browserLocalPersistence, connectAuthEmulator, OAuthProvider, GithubAuthProvider, FacebookAuthProvider, TwitterAuthProvider, linkWithPopup, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, OAuthProvider, GithubAuthProvider, FacebookAuthProvider, TwitterAuthProvider, linkWithPopup, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, verifyBeforeUpdateEmail, sendPasswordResetEmail, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import {
   addDoc,
   collection,
@@ -249,11 +249,11 @@ export async function waitForCurrentAuthUser(timeoutMs=5000) {
  if(!auth)return null;await ensureAuthPersistence();if(auth.currentUser)return auth.currentUser;
  return new Promise(resolve=>{let stop=()=>{};let done=false;const finish=user=>{if(done)return;done=true;clearTimeout(timer);stop();resolve(user);};const timer=setTimeout(()=>finish(auth.currentUser),Math.min(Math.max(Number(timeoutMs)||5000,100),10000));stop=onAuthStateChanged(auth,user=>finish(user),()=>finish(null));if(done)stop();});
 }
-export async function ensureSocialAccountRecord(user, {intent='login'}={}) {
+export async function ensureSocialAccountRecord(user, {intent='login',requestedRole}={}) {
  if(window.env?.FARAD_STAGE_MODE===true)return loadAccountRecord(user.uid);
  if(!user?.uid||!user.email||!db||auth?.currentUser?.uid!==user.uid)throw Error('A current signed-in account is required.');
- const role=readPreferredRole();
- const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(own.exists())return {id:own.id,...own.data()};
+ const role=requestedRole===undefined?readPreferredRole():roleValue(requestedRole);
+ const own=await getDoc(doc(db,role==='driver'?'drivers':'users',user.uid));if(auth?.currentUser?.uid!==user.uid)throw Error('Your session changed. Please sign in again.');if(own.exists())return {id:own.id,...own.data()};
  if(intent!=='signup'){await signOut(auth);throw new Error(role==='driver'?'Create a driver account first. Your customer account does not grant driver access.':'Create your Farad account first, then sign in.');}
  const record={uid:user.uid,role,fullName:user.displayName||'',email:user.email,emailLower:user.email.toLowerCase(),phone:user.phoneNumber||'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  const extra=role==='driver'?{status:'pending_profile',verification:{approved:false,state:'not_started'},pricing:{currency:'USD',baseFeeUsd:0,perKmUsd:0},contact:{phone:user.phoneNumber||'',country:'',countryCode:''}}:{subscription_status:'inactive',premium_access:{farad:false,praehire:false}};
@@ -268,8 +268,8 @@ export async function signInWithSocialFlow(name,{role='user',intent='login'}={})
  await ensureAuthPersistence();rememberPreferredRole(role);
  const flow={provider:name,role:roleValue(role),intent:intent==='signup'?'signup':'login'};
  local.set(SOCIAL_FLOW_KEY,JSON.stringify(flow));const provider=createSocialProvider(name,socialSdk);
- try{const credential=await signInWithPopup(auth,provider);await ensureSocialAccountRecord(credential.user,{intent:flow.intent});local.remove(SOCIAL_FLOW_KEY);return {user:credential.user,...flow};}
- catch(error){if(error?.code==='auth/popup-blocked'){await signInWithRedirect(auth,provider);return null;}local.remove(SOCIAL_FLOW_KEY);throw error;}
+ try{const credential=await signInWithPopup(auth,provider);await ensureSocialAccountRecord(credential.user,{intent:flow.intent,requestedRole:flow.role});local.remove(SOCIAL_FLOW_KEY);return {user:credential.user,...flow};}
+ catch(error){if(error?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return null;}catch(redirectError){local.remove(SOCIAL_FLOW_KEY);throw redirectError;}}local.remove(SOCIAL_FLOW_KEY);throw error;}
 }
 export function signInWithGoogleFlow(options){return signInWithSocialFlow('google',options);}
 export async function linkSocialAccount(name){
@@ -279,10 +279,12 @@ export async function linkSocialAccount(name){
  if(result.user.uid!==uid)throw Error('Your account changed. Sign in again.');return result.user;
 }
 export async function resolveGoogleRedirectFlow() {
- if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(SOCIAL_FLOW_KEY)||local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);local.remove(SOCIAL_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent});return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
+ if(!auth)return null;await ensureAuthPersistence();const credential=await getRedirectResult(auth);if(!credential?.user)return null;let flow={role:readPreferredRole(),intent:'login'};try{flow={...flow,...JSON.parse(local.get(SOCIAL_FLOW_KEY)||local.get(GOOGLE_FLOW_KEY)||'{}')};}catch{}local.remove(GOOGLE_FLOW_KEY);local.remove(SOCIAL_FLOW_KEY);rememberPreferredRole(flow.role);await ensureGoogleAccountRecord(credential.user,{intent:flow.intent,requestedRole:flow.role});return {user:credential.user,role:roleValue(flow.role),intent:flow.intent==='signup'?'signup':'login'};
 }
 export async function loadAccessApprovalByEmail(email) {
  if(!auth?.currentUser||auth.currentUser.email?.toLowerCase()!==String(email).trim().toLowerCase())return null;
  // Legacy email documents are not proof of payment. The trusted subscription endpoint owns access.
  const {faradRequest}=await import('../services/farad-api.js');return faradRequest('/subscription');
 }
+
+export async function saveOwnAccountDetails({name,email}){const person=auth?.currentUser;if(!person)throw Error('Sign in first.');const uid=person.uid,record=await loadAccountRecord(uid);if(!record)throw Error('Your account could not be loaded.');const fullName=String(name||'').trim();if(!fullName||fullName.length>70)throw Error('Enter your name using no more than 70 letters.');await updateProfile(person,{displayName:fullName});if(auth.currentUser?.uid!==uid)throw Error('Your account changed.');await updateAccountRecord(record.role==='driver'?'drivers':'users',uid,{fullName});if(email&&email.trim()!==person.email){await verifyBeforeUpdateEmail(person,email.trim());return 'Check your new email address to confirm the change. Your trips and plan stay on this account.';}return 'Your name has been saved.';}

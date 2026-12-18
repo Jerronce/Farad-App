@@ -1,0 +1,12 @@
+{
+  "name": "@prae-technologies/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "description": "Prae API client for currently supported gateway services",
+  "types": "./index.d.ts"
+}

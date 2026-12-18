@@ -122,6 +122,16 @@ class AccountService {
     final phone = value.trim().isEmpty ? '' : internationalPhone(value);
     await db.collection(record['collection'] as String).doc(user.uid).update({'phone': phone, 'updatedAt': FieldValue.serverTimestamp()});
   }
+  Future<String> saveDetails(String name, String email, String role) async {
+    final person = auth.currentUser; if (person == null) throw const FaradFailure('Sign in again.');
+    final uid = person.uid, record = await profile(person.uid, role), fullName = name.trim();
+    if (record == null || fullName.isEmpty || fullName.length > 70) throw const FaradFailure('Please enter your name.');
+    await person.updateDisplayName(fullName);
+    if (auth.currentUser?.uid != uid) throw const FaradFailure('Your account changed. Sign in again.');
+    await db.collection(record['collection'] as String).doc(uid).update({'fullName': fullName, 'updatedAt': FieldValue.serverTimestamp()});
+    if (email.trim().isNotEmpty && email.trim() != person.email) { await person.verifyBeforeUpdateEmail(email.trim()); return 'Check your new email to confirm the change. Your trips and plan stay with you.'; }
+    return 'Your name has been saved.';
+  }
   Future<void> reset(String email) async {
     try { await auth.sendPasswordResetEmail(email: email.trim()); }
     on FirebaseAuthException catch (e) { if (e.code != 'user-not-found') rethrow; }
@@ -158,7 +168,7 @@ class FaradApi {
     final token = await getToken();
     _checkSession();
     if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
-    final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability'];
+    final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability', '/drivers/public-profile'];
     if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed|tracking))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
     final request = http.Request(body == null ? 'GET' : 'POST', Uri.parse(MobileConfig.apiBase + route));
     request.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
