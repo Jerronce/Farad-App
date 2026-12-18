@@ -1,4 +1,4 @@
-# Connect Prae Technologies to your AI
+# Connect Prae Autonomous Systems to your AI
 
 Verified endpoint: https://mcp.praetechnologies.online/mcp
 Transport: Streamable HTTP. OAuth issuer: https://mcp.praetechnologies.online

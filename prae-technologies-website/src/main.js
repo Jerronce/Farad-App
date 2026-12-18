@@ -1,3 +1,4 @@
+import {confirmAction} from '../../src/prompt/confirm-dialog.js';
 import products from "./data/products.json";
 import site from "./data/site.json";
 import locales from "./data/locales.json";
@@ -15,9 +16,9 @@ const FLUTTERWAVE_PUBLIC_KEY = import.meta.env.VITE_FLUTTERWAVE_PUBLIC_KEY || ""
 const pageMarkup = `
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header" data-elevated="false">
-    <a class="brand" href="#top" aria-label="Prae Technologies home">
+    <a class="brand" href="#top" aria-label="Prae Autonomous Systems home">
       <img src="/assets/icon.svg" alt="" width="34" height="34" />
-      <span>Prae Technologies</span>
+      <span>Prae Autonomous Systems</span>
     </a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" type="button">Menu</button>
     <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
@@ -50,11 +51,11 @@ const pageMarkup = `
       <div class="hero-noise" aria-hidden="true"></div>
       <div class="hero-shell">
         <div class="hero-content">
-          <p class="eyebrow">Prae Technologies</p>
+          <p class="eyebrow">Prae Autonomous Systems</p>
           <h1 id="hero-title">${copy.heroHeadline}</h1>
           <p class="hero-copy">${copy.heroSubheading}</p>
           <div class="founder-strip">
-            <img src="${founder.photo}" alt="${founder.name}, Founder of Prae Technologies" width="56" height="56" loading="eager" decoding="async" />
+            <img src="${founder.photo}" alt="${founder.name}, Founder of Prae Autonomous Systems" width="56" height="56" loading="eager" decoding="async" />
             <div>
               <span>Founded by ${founder.name}</span>
               <strong>B.Sc. Computer Science, Magna Cum Laude · AI Engineer · Software Engineer · Product Builder</strong>
@@ -83,8 +84,8 @@ const pageMarkup = `
           </div>
           <div class="hero-panel-copy">
             <span class="status-pill">Product ecosystem</span>
-            <strong>Five product directions. One long-term platform.</strong>
-            <p>Farad AI, PraeHire AI, PraChat AI, Mexty, and JerryAI (private) share a common vision: useful AI for real work.</p>
+            <strong>Four useful products. One place to begin.</strong>
+            <p>Farad, PraeHire, PraChat and Mexty help with everyday tasks. Find the right product here.</p>
             <div class="mini-stats">
               ${site.stats.slice(0, 3).map((stat) => `<div><b>${stat.value}</b><span>${stat.label}</span></div>`).join("")}
             </div>
@@ -97,11 +98,11 @@ const pageMarkup = `
     </section>
 
     <section id="about" class="section about">
-      <div class="section-kicker">About Prae Technologies</div>
+      <div class="section-kicker">About Prae Autonomous Systems</div>
       <div class="split dense">
         <div>
           <h2>Building useful AI systems with a human center.</h2>
-          <p>Prae Technologies was founded by ${founder.name} as a practical technology company focused on AI software, automation, intelligent platforms, and future systems that help people work, learn, communicate, move, and build better.</p>
+          <p>Prae Autonomous Systems was founded by ${founder.name} as a practical technology company focused on AI software, automation, intelligent platforms, and future systems that help people work, learn, communicate, move, and build better.</p>
           <p>The company direction is simple: create technology that helps real people solve real problems, while keeping privacy, clarity, and long-term usefulness close to the core.</p>
           <div class="metric-row">
             ${site.stats.map((stat) => `<article><strong>${stat.value}</strong><span>${stat.label}</span></article>`).join("")}
@@ -113,10 +114,10 @@ const pageMarkup = `
             <div>
               <span>Founder</span>
               <strong>${founder.name}</strong>
-              <p>B.Sc. Computer Science, Magna Cum Laude · AI Engineer · Software Engineer · Product Builder · Founder of Prae Technologies.</p>
+              <p>B.Sc. Computer Science, Magna Cum Laude · AI Engineer · Software Engineer · Product Builder · Founder of Prae Autonomous Systems.</p>
             </div>
           </div>
-          <img class="section-art" src="/assets/illustrations/ai-network.svg" alt="AI network illustration for Prae Technologies" width="640" height="360" loading="lazy" decoding="async" />
+          <img class="section-art" src="/assets/illustrations/ai-network.svg" alt="AI network illustration for Prae Autonomous Systems" width="640" height="360" loading="lazy" decoding="async" />
         </div>
       </div>
     </section>
@@ -131,7 +132,7 @@ const pageMarkup = `
       </div>
       <div class="founder-layout">
         <div class="founder-photo-wrap">
-          <img src="${founder.photo}" alt="${founder.name}, Founder of Prae Technologies" width="520" height="520" loading="lazy" decoding="async" />
+          <img src="${founder.photo}" alt="${founder.name}, Founder of Prae Autonomous Systems" width="520" height="520" loading="lazy" decoding="async" />
           <div class="founder-photo-meta">
             <strong>${founder.name}</strong>
             <span>Founder · AI Engineer · Software Engineer</span>
@@ -142,7 +143,7 @@ const pageMarkup = `
           <ul class="check-list">
             ${founder.background.map((item) => `<li>${item}</li>`).join("")}
           </ul>
-          <h3>Why Prae Technologies started</h3>
+          <h3>Why Prae Autonomous Systems started</h3>
           <p>${founder.why}</p>
           <h3>Vision</h3>
           <p>${founder.vision}</p>
@@ -154,7 +155,7 @@ const pageMarkup = `
     <article class="media-card">
       <p><strong>BusinessDay</strong> · <time datetime="2026-10-23">23 October 2026</time></p>
       <h4 data-historical-title>Stroke survivor resumes Computer Science degree through UoPeople</h4>
-      <p>A profile of Jeremiah Adedurin’s education and work building Prae Technologies products.</p>
+      <p>A profile of Jeremiah Adedurin’s education and work building Prae Autonomous Systems products.</p>
       <a href="https://businessday.ng/news/article/stroke-survivor-resumes-computer-science-degree-through-uopeople/" target="_blank" rel="noopener noreferrer">Read the BusinessDay feature</a>
     </article>
     <article class="media-card">
@@ -164,7 +165,7 @@ const pageMarkup = `
       <a href="https://www.uopeople.edu/student-experience/student-life/student-stories/jeremiah-a-uopeople-student-stories/" target="_blank" rel="noopener noreferrer">Read the university story</a>
     </article>
   </div>
-  <p class="media-context">Original headlines describe the time of publication. Jeremiah is now a B.Sc. Computer Science graduate, Magna Cum Laude (High Honors), of University of the People. These features do not imply publisher endorsement of Prae Technologies or its products.</p>
+  <p class="media-context">Original headlines describe the time of publication. Jeremiah is now a B.Sc. Computer Science graduate, Magna Cum Laude (High Honors), of University of the People. These features do not imply publisher endorsement of Prae Autonomous Systems or its products.</p>
 </section>
           <div class="founder-badges">
             ${founder.roles.map((item) => `<span>${item}</span>`).join("")}
@@ -184,7 +185,7 @@ const pageMarkup = `
           <div class="section-kicker">Products</div>
           <h2>One ecosystem. Multiple real-world problems.</h2>
         </div>
-        <p>Each product has its own identity and branding. Public products link to their live websites. JerryAI remains private and is not publicly accessible.</p>
+        <p>Each product has its own identity and branding. Public products link to their live websites. Private internal tools are kept separate from public products.</p>
       </div>
       <div class="product-grid">
         ${products.map(renderProductCard).join("")}
@@ -197,7 +198,7 @@ const pageMarkup = `
           <span class="status-pill">Prae API — account access</span>
           <h2>Prae AI Platform</h2>
           <p>${site.platformVision}</p>
-          <p>Prae API is the developer gateway for Prae AI. It provides customer API keys for configured services. Text, time and currency conversion are keyless upstream services; AI uses a configured third-party provider. Other provider routes become available only after their credentials and terms are verified. Provider services are not owned by Prae Technologies unless explicitly stated.</p>
+          <p>Prae API is the developer gateway for Prae AI. It provides customer API keys for configured services. Text, time and currency conversion are keyless upstream services; AI uses a configured third-party provider. Other provider routes become available only after their credentials and terms are verified. Provider services are not owned by Prae Autonomous Systems unless explicitly stated.</p>
           <p>The long-term vision is an independent developer platform for reasoning, vision, speech, embeddings, robotics APIs, model hosting, enterprise endpoints, billing, SDKs, and a full developer dashboard — built carefully and released when ready.</p>
           <img class="section-art tight" src="/assets/illustrations/developer.svg" alt="Prae AI developer platform preview" width="640" height="360" loading="lazy" decoding="async" />
         </div>
@@ -279,7 +280,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
         <div>
           <span class="status-pill">Private Beta Request</span>
           <h3>Join the Prae AI Private Beta</h3>
-          <p>Tell us what you want to build. Contact Prae Technologies support at <a href="mailto:${site.company.supportEmail}">${site.company.supportEmail}</a>. No backend account required.</p>
+          <p>Tell us what you want to build. Contact Prae Autonomous Systems support at <a href="mailto:${site.company.supportEmail}">${site.company.supportEmail}</a>. No backend account required.</p>
         </div>
         <label>Name <input name="name" autocomplete="name" required placeholder="Your name" /></label>
         <label>Email <input name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
@@ -349,7 +350,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
           <div class="section-kicker">Research</div>
           <h2>Applied research for useful intelligence.</h2>
         </div>
-        <p>Prae Technologies research is practical: assistants, agents, developer systems, logistics intelligence, memory, safety, and future robotics interfaces.</p>
+        <p>Prae Autonomous Systems research is practical: assistants, agents, developer systems, logistics intelligence, memory, safety, and future robotics interfaces.</p>
       </div>
       <div class="research-grid">
         ${site.research.map((item) => `<article><span>${item.title}</span><p>${item.text}</p></article>`).join("")}
@@ -363,7 +364,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
           <div class="section-kicker">Company</div>
           <h2>Mission, vision, values, and roadmap.</h2>
         </div>
-        <p>Prae Technologies is built around practical ambition: intelligent systems that are useful, private, reliable, and understandable.</p>
+        <p>Prae Autonomous Systems is built around practical ambition: intelligent systems that are useful, private, reliable, and understandable.</p>
       </div>
       <div class="mission-grid">
         <article>
@@ -377,7 +378,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
       </div>
       <div class="company-panels">
         <article>
-          <h3>Why Prae Technologies exists</h3>
+          <h3>Why Prae Autonomous Systems exists</h3>
           <p>${site.company.whyExists}</p>
         </article>
         <article>
@@ -432,7 +433,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
           <div class="section-kicker">Careers</div>
           <h2>Build with purpose, craft, and patience.</h2>
         </div>
-        <p>Prae Technologies is preparing for future collaborators across engineering, AI research, design, product, and remote-first operations.</p>
+        <p>Prae Autonomous Systems is preparing for future collaborators across engineering, AI research, design, product, and remote-first operations.</p>
       </div>
       <div class="list-panel">
         ${site.careers.map((item) => `
@@ -467,8 +468,8 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
       <div class="contact-inner">
         <div>
           <div class="section-kicker">Contact</div>
-          <h2>Start a conversation with Prae Technologies.</h2>
-          <p>For business enquiries, media, developer support, product partnerships, careers, and private beta interest.</p>
+          <h2>Start a conversation with Prae Autonomous Systems.</h2>
+          <p>For support, media, product partnerships, careers and developer enquiries.</p>
           <div class="contact-founder">
             <img src="${founder.photo}" alt="${founder.name}" width="72" height="72" loading="lazy" decoding="async" />
             <div>
@@ -503,12 +504,12 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
             ${site.social.map((item) => `<a href="${item.href}" ${item.href.startsWith("http") ? 'rel="noopener noreferrer" target="_blank"' : ""}>${item.label}</a>`).join("")}
           </div>
         </div>
-        <form class="contact-form" name="contact" aria-label="Contact Prae Technologies">
+        <form class="contact-form" name="contact" aria-label="Contact Prae Autonomous Systems">
           <label>Name <input name="name" autocomplete="name" required placeholder="Your name" /></label>
           <label>Email <input name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
           <label>Company <input name="company" autocomplete="organization" placeholder="Company (optional)" /></label>
           <label>Topic <select name="topic">${site.contactTopics.map((item) => `<option>${item}</option>`).join("")}</select></label>
-          <label>Message <textarea name="message" rows="4" required placeholder="Tell Prae Technologies what you need."></textarea></label>
+          <label>Message <textarea name="message" rows="4" required placeholder="Tell Prae Autonomous Systems what you need."></textarea></label>
           <button class="button primary" type="submit">Send Message</button>
           <p class="form-note" role="status" aria-live="polite"></p>
         </form>
@@ -518,7 +519,7 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
 
   <footer class="footer">
     <div>
-      <span>Prae Technologies</span>
+      <span>Prae Autonomous Systems</span>
       <p>Technology for Humanity. AI for Everyone.</p>
       <p class="footer-fine">Independent technology company. Built by ${founder.name}.</p>
     </div>
@@ -536,8 +537,22 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
 
 const deferredStart = pageMarkup.indexOf('<section id="about"');
 const footerStart = pageMarkup.indexOf('<footer class="footer">');
-const deferredMarkup = pageMarkup.slice(deferredStart, footerStart);
-app.innerHTML = `${pageMarkup.slice(0, deferredStart)}<div id="deferred-content"></div>${pageMarkup.slice(footerStart)}`;
+const route=location.pathname.replace(/\/$/,'')||'/';
+const routes={'#top':'/','#products':'/products','#developers':'/developers','#platform':'/platform','#research':'/research','#careers':'/careers','#company':'/company','#about':'/company','#founder':'/company','#news':'/updates','#contact':'/contact','#api-pricing':'/developers/plans','#api-dashboard':'/developers/dashboard','#beta':'/developers'};
+function routeMarkup(markup,filter=false){const template=document.createElement('template');template.innerHTML=markup;const content=template.content;
+ for(const link of content.querySelectorAll('a[href]')){const href=link.getAttribute('href');if(routes[href])link.setAttribute('href',routes[href]);if(/linkedin\.com/.test(href)){link.textContent='Connect on LinkedIn';}}
+ const selected={'/products':['products'],'/developers':['developers'],'/developers/docs':['developers'],'/developers/sdk':['developers'],'/account':['company'],'/media':['founder'],'/developers/plans':['platform'],'/developers/dashboard':['platform'],'/platform':['platform'],'/research':['research'],'/careers':['careers'],'/company':['about','founder','company'],'/contact':['contact'],'/updates':['news']}[route];
+ if(filter)content.querySelector('#beta')?.remove();
+ if(route!=='/developers/plans'&&route!=='/developers/dashboard'){for(const id of ['api-pricing','api-dashboard'])content.querySelector('#'+id)?.remove();}
+ if(route==='/developers/plans'||route==='/developers/dashboard'){const target=content.querySelector(route.endsWith('plans')?'#api-pricing':'#api-dashboard');const section=content.querySelector('#platform');if(target&&section){const intro=document.createElement('div');intro.className='section-heading';intro.innerHTML='<p class="eyebrow">Prae developer tools</p><h1>'+(route.endsWith('plans')?'Choose your API plan':'Your API account')+'</h1><p>Sign in to manage your own access. <a href="/developers/plans">Plans</a> · <a href="/developers/dashboard">Dashboard</a> · <a href="/developers">Help and SDKs</a></p>';section.replaceChildren(intro,target);}}
+ if(filter&&selected){for(const section of [...content.children]){if(section.tagName==='SECTION'&&!selected.includes(section.id))section.remove();}}
+ else if(filter&&route==='/'){for(const section of [...content.children])section.remove();const news=document.createElement('section');news.className='section is-visible';news.innerHTML='<p class="eyebrow">Fresh from Prae</p><h2>Your words. New possibilities.</h2><p>Explore our products, connect your assistant and see what is new.</p><div class="hero-actions"><a class="button primary" href="/updates">See what is new</a><a class="button" href="/products">Explore products</a><a class="button" href="/developers">Build with Prae</a></div>';content.append(news);}
+ return template.innerHTML;
+}
+if(route==='/'&&routes[location.hash]&&routes[location.hash]!=='/')location.replace(routes[location.hash]+location.search);
+const deferredMarkup = routeMarkup(pageMarkup.slice(deferredStart, footerStart),true);
+app.innerHTML = routeMarkup(pageMarkup.slice(0, deferredStart)+'<div id="deferred-content"></div></main>'+pageMarkup.slice(footerStart));
+if(route!=='/')document.querySelector('#top')?.remove();
 let deferredRendered = false;
 let revealObserver;
 
@@ -771,7 +786,7 @@ function bindApiProduct() {
 }
 
 async function apiAccountRequest(path,{method='GET',body}={}){const company=await import('./concierge.js'),account=await company.requireCompanyAccount(),epoch=company.companyAccountEpoch();const response=await fetch(API_BASE_URL+'/api/v1'+path,{method,headers:{Authorization:'Bearer '+account.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(epoch!==company.companyAccountEpoch())throw Error('Your account changed. Please try again.');if(!response.ok)throw Error(describeApiError(data,'The API account could not respond.'));return {data,account};}
-async function handleRotateApiKey(){try{await(await import('./concierge.js')).requireCompanyAccount();if(!window.confirm('Create a replacement key? Your current key will stop working immediately.'))return;const {data}=await apiAccountRequest('/account/keys/rotate',{method:'POST',body:{}});renderDashboardSubscription(data);setDashboardMessage('Replacement key created. Copy it now; it will not be shown again.');}catch(error){setDashboardMessage(error.message);}}
+async function handleRotateApiKey(){try{await(await import('./concierge.js')).requireCompanyAccount();if(!await confirmAction('Create a replacement key? Your current key will stop working immediately.'))return;const {data}=await apiAccountRequest('/account/keys/rotate',{method:'POST',body:{}});renderDashboardSubscription(data);setDashboardMessage('Replacement key created. Copy it now; it will not be shown again.');}catch(error){setDashboardMessage(error.message);}}
 
 function describeApiError(payload, fallback) {
   // The backend returns { error: { code, message, request_id } }.
@@ -779,7 +794,19 @@ function describeApiError(payload, fallback) {
   return typeof detail === "string" ? detail : fallback;
 }
 
-async function handleApiPlanCheckout(event){const button=event.currentTarget,plan=apiPlans.find(p=>p.id===button.dataset.planId);if(!plan)return;const original=button.textContent;button.disabled=true;try{const account=await(await import('./concierge.js')).requireCompanyAccount();button.textContent=plan.priceUsd?'Opening secure checkout…':'Creating free API access…';const {data}=await apiAccountRequest(plan.priceUsd?'/billing/checkout':'/billing/free-key',{method:'POST',body:plan.priceUsd?{plan_id:plan.id}:{}});try{localStorage.setItem('prae_api_reference:'+account.uid,data.reference);}catch{}if(plan.priceUsd){const destination=hostedCheckoutUrl(data.payment_link);if(!destination)throw Error('The checkout link could not be verified.');location.assign(destination);}else{renderDashboardSubscription(data);setDashboardMessage('Your free API key is ready. Copy it now; only its hash is stored.');document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}}catch(error){setDashboardMessage(error.message);document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}finally{button.disabled=false;button.textContent=original;}}
+
+function showIssuedKey(data,feedback){
+ feedback.textContent='Your access is ready. Open My API dashboard to see your plan and usage.';
+ if(typeof data.api_key!=='string')return;
+ const panel=document.createElement('section');panel.className='issued-api-key';panel.dataset.private='';
+ const label=document.createElement('label');label.textContent='Your private API key — copy it now';
+ const input=document.createElement('input');input.readOnly=true;input.value=data.api_key;input.autocomplete='off';input.spellcheck=false;label.append(input);
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copy key';copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);copy.textContent='Copied';}catch{input.select();copy.textContent='Select and copy the key';}};
+ const dashboard=document.createElement('a');dashboard.href='/developers/dashboard';dashboard.textContent='Open my dashboard';panel.append(label,copy,dashboard);feedback.after(panel);
+ window.addEventListener('prae-account-change',()=>{input.value='';panel.remove();},{once:true});
+}
+
+async function handleApiPlanCheckout(event){const button=event.currentTarget,plan=apiPlans.find(p=>p.id===button.dataset.planId);if(!plan)return;const original=button.textContent;button.disabled=true;let feedback=button.parentElement.querySelector('[data-checkout-feedback]');if(!feedback){feedback=document.createElement('p');feedback.dataset.checkoutFeedback='';feedback.setAttribute('role','status');button.after(feedback);}feedback.textContent='Checking your account…';try{const account=await(await import('./concierge.js')).requireCompanyAccount();button.textContent=plan.priceUsd?'Opening secure checkout…':'Creating free API access…';const {data}=await apiAccountRequest(plan.priceUsd?'/billing/checkout':'/billing/free-key',{method:'POST',body:plan.priceUsd?{plan_id:plan.id}:{}});try{localStorage.setItem('prae_api_reference:'+account.uid,data.reference);}catch{}if(plan.priceUsd){const destination=hostedCheckoutUrl(data.payment_link);if(!destination)throw Error('The checkout link could not be verified.');location.assign(destination);}else{showIssuedKey(data,feedback);renderDashboardSubscription(data);setDashboardMessage('Your free API key is ready. Copy it now; only its hash is stored.');document.querySelector('#api-dashboard')?.scrollIntoView({behavior:'smooth',block:'start'});}}catch(error){feedback.textContent=error.message;setDashboardMessage(error.message);}finally{button.disabled=false;button.textContent=original;}}
 
 async function handleDashboardLookup(event) {
   event.preventDefault();
@@ -787,7 +814,7 @@ async function handleDashboardLookup(event) {
   await loadDashboardAccess(reference);
 }
 
-async function handleBillingReturn(){const params=new URLSearchParams(location.search),reference=params.get('api_ref')||params.get('tx_ref');if(reference&&location.hash==='#api-dashboard'){renderDeferredContent();setTimeout(()=>loadDashboardAccess(reference,true,params.get('transaction_id')),0);}}
+async function handleBillingReturn(){const params=new URLSearchParams(location.search),reference=params.get('api_ref')||params.get('tx_ref');if(reference&&(location.hash==='#api-dashboard'||location.pathname.replace(/\/$/,'')==='/developers/dashboard')){renderDeferredContent();setTimeout(()=>loadDashboardAccess(reference,true,params.get('transaction_id')),0);}}
 async function loadDashboardAccess(reference,verify=false,transactionId=null){
   try{
     setDashboardMessage('Checking your signed-in API account…');const company=await import('./concierge.js');await company.requireCompanyAccount();const epoch=company.companyAccountEpoch();
@@ -828,16 +855,17 @@ function setDashboardMessage(value) {
 }
 
 async function handlePraeFormSubmit(event) {
+  try{await(await import('./concierge.js')).requireCompanyAccount();}catch{event.preventDefault();return;}
   event.preventDefault();
   const form = event.currentTarget;
   const note = form.querySelector(".form-note");
   const isBeta = form.classList.contains("beta-form");
   const submit = form.querySelector('button[type="submit"]');
   const data = new FormData(form);
-  data.append("_subject", isBeta ? "Prae AI Private Beta Request" : `Prae Technologies enquiry: ${data.get("topic") || "Contact"}`);
+  data.append("_subject", isBeta ? "Prae AI Private Beta Request" : `Prae Autonomous Systems enquiry: ${data.get("topic") || "Contact"}`);
   data.append("_captcha", "false");
   data.append("_template", "table");
-  data.append("source", "Prae Technologies website");
+  data.append("source", "Prae Autonomous Systems website");
   data.append("form_type", isBeta ? "private_beta" : "contact");
   if (note) note.textContent = "Sending...";
   if (submit) submit.disabled = true;
@@ -855,7 +883,7 @@ async function handlePraeFormSubmit(event) {
     }
     form.reset();
   } catch {
-    const subject = encodeURIComponent(isBeta ? "Prae AI Private Beta Request" : `Prae Technologies enquiry: ${data.get("topic") || "Contact"}`);
+    const subject = encodeURIComponent(isBeta ? "Prae AI Private Beta Request" : `Prae Autonomous Systems enquiry: ${data.get("topic") || "Contact"}`);
     const body = encodeURIComponent([...data.entries()].filter(([key]) => !key.startsWith("_")).map(([key, value]) => `${key}: ${value}`).join("\n"));
     window.location.href = `mailto:support@praetechnologies.online?subject=${subject}&body=${body}`;
     if (note) note.textContent = "If your email app did not open, email support@praetechnologies.online directly.";
@@ -900,6 +928,7 @@ function loadHeroVideo() {
 }
 
 initUi();
+if(route!=='/')renderDeferredContent();
 
 window.addEventListener("load", () => {
   window.setTimeout(() => {
@@ -909,4 +938,6 @@ window.addEventListener("load", () => {
 }, { once: true });
 
 // Load after the existing page is mounted; preserve all existing developer/billing controls.
-void import('./concierge.js').catch(()=>{const note=document.createElement('p');note.className='section';note.textContent='The conversation could not load. You can still browse Products, Developers and Contact.';document.querySelector('main')?.append(note);});
+void import('./concierge.js').then(()=>{if(route==='/account')document.querySelector('#company-account')?.click();}).catch(()=>{const note=document.createElement('p');note.className='section';note.textContent='The conversation could not load. You can still browse Products, Developers and Contact.';document.querySelector('main')?.append(note);});
+
+const pageNames={'/products':'Products','/developers':'Developer platform','/developers/docs':'API documentation','/developers/sdk':'Developer SDKs','/developers/plans':'API plans','/developers/dashboard':'My API account','/updates':'Fresh from Prae','/company':'About','/media':'Media recognition','/account':'My account','/contact':'Support'};if(pageNames[route])document.title=pageNames[route]+' | Prae Autonomous Systems';const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href='https://praetechnologies.online'+(route==='/'?'/':route);if(route==='/account')document.querySelector('#company-account')?.click();

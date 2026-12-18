@@ -34,7 +34,7 @@ html {
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
   background:
     radial-gradient(circle at 16% 8%, rgba(124, 248, 255, .12), transparent 24rem),
     radial-gradient(circle at 86% 22%, rgba(141, 123, 255, .11), transparent 26rem),
@@ -1650,3 +1650,5 @@ input:focus, textarea:focus, select:focus {
 .founder-media a:focus-visible, .founder-media summary:focus-visible { outline: 3px solid #3b82f6; outline-offset: 4px; }
 .founder-media .media-context { font-size: .875rem; }
 .founder-media summary { cursor: pointer; font-weight: 700; padding-block: .5rem; }
+
+.headset-buttons{display:flex;flex-wrap:wrap;gap:12px}.headset-buttons button{font:inherit;min-height:48px;border:1px solid var(--line,#65c6ce);border-radius:12px;padding:12px 18px;background:var(--panel,#152530);color:inherit}.headset-choices{margin-block:24px}.issued-api-key{padding:20px;display:grid;gap:14px;border:1px solid #68c9d1;border-radius:16px}.issued-api-key input{width:100%;box-sizing:border-box;font:inherit;overflow-wrap:anywhere}html,body{overscroll-behavior-y:auto}body{min-width:0}main,.section-shell,.hero-shell{min-width:0}dialog{max-height:90dvh;overflow:auto}@media(max-width:360px){.brand span{max-width:160px;white-space:normal}.site-header{gap:8px}.button{max-width:100%;white-space:normal}}

@@ -1,6 +1,6 @@
 {
   "description": "Manual remote connector details, not a claude_desktop_config.json file",
-  "name": "Prae Technologies",
+  "name": "Prae Autonomous Systems",
   "serverUrl": "https://mcp.praetechnologies.online/mcp",
   "authentication": "OAuth",
   "clientRegistration": "Use automatic registration (DCR) or official Claude CIMD as supported by your client",
