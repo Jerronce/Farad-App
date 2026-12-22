@@ -174,7 +174,9 @@ jobs:
           cache: false
       - run: flutter pub get
       - name: Build Windows email-account review app
-        run: flutter build windows --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=windows
+        run: |
+          python scripts/mobile/fix-pinned-windows-provider.py
+          flutter build windows --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=windows
       - name: Preserve Windows package without a signing or Store approval claim
         shell: pwsh
         run: |
