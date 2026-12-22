@@ -18,8 +18,12 @@ function Invoke-GhJson([string]$Route,[object]$Payload) {
 function Set-PrivateSecret([string]$Repo,[string]$Environment,[string]$Name,[string]$Value) {
   if ([string]::IsNullOrWhiteSpace($Value)) { throw "Missing required secret: $Name" }
   # Secret bytes travel only over stdin to gh's public-key encrypted secret API.
-  $Value | & gh secret set $Name --repo $Repo --env $Environment
-  if ($LASTEXITCODE -ne 0) { throw "Secret upload failed: $Name (value withheld)" }
+  for ($attempt=1; $attempt -le 3; $attempt++) {
+    $Value | & gh secret set $Name --repo $Repo --env $Environment
+    if ($LASTEXITCODE -eq 0) { return }
+    if ($attempt -lt 3) { Start-Sleep -Seconds 2 }
+  }
+  throw "Secret upload failed: $Name (value withheld)"
 }
 foreach ($entry in $catalog.products.PSObject.Properties) {
   $id=$entry.Name; $p=$entry.Value; $repo=$p.repository
@@ -27,7 +31,8 @@ foreach ($entry in $catalog.products.PSObject.Properties) {
   if ($LASTEXITCODE -ne 0 -or $info.private -or -not $info.permissions.admin) { throw 'Existing public repository administrator access is required; paid/private runners are not enabled.' }
   foreach ($suffix in @('production','signing','preview')) {
     $name="$id-$suffix"
-    $reviewers=if ($suffix -eq 'preview') {@()} else {@(@{type='User';id=[long]$ownerId})}
+    $reviewers=@()
+    if ($suffix -ne 'preview') { $reviewers=@(@{type='User';id=[long]$ownerId}) }
     $body=@{wait_timer=0;prevent_self_review=$false;can_admins_bypass=$false;reviewers=$reviewers;deployment_branch_policy=@{protected_branches=$false;custom_branch_policies=$true}}
     Invoke-GhJson "repos/$repo/environments/$name" $body
     $branches=@($p.branch)
@@ -70,3 +75,4 @@ if ($InstallExistingAndroidSigning) {
   Write-Output 'Existing Farad Android signing stored privately. Native build activation is still off.'
 }
 Write-Output 'Setup finished without a production release, store upload, new service account or paid service.'
+
