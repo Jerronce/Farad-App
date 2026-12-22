@@ -1,0 +1,170 @@
+name: Prae reusable CI
+on:
+  workflow_call:
+    inputs:
+      product: {required: true, type: string}
+      control_ref: {required: true, type: string}
+      source_head: {required: true, type: string}
+      source_base: {required: true, type: string}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      web: ${{ steps.plan.outputs.web }}
+      native: ${{ steps.plan.outputs.native }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      releaseId: ${{ steps.plan.outputs.releaseId }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_head }}
+          path: source
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Read exact changed files and choose only necessary builds
+        id: plan
+        working-directory: source
+        env:
+          PRODUCT: ${{ inputs.product }}
+          HEAD: ${{ inputs.source_head }}
+          BASE: ${{ inputs.source_base }}
+        run: |
+          [[ "$HEAD" =~ ^[a-f0-9]{40}$ && "$BASE" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$BASE" != '0000000000000000000000000000000000000000' ]]; then
+            git cat-file -e "$BASE" || git -c credential.helper= fetch --depth=1 origin "$BASE"
+          fi
+          node ../control/automation/release/plan.mjs "$PRODUCT" "$BASE" "$HEAD"
+      - name: Shared release security regression tests
+        run: node --test control/automation/release/tests/*.test.mjs
+      - name: Enforce included storage capacity before any native SDK/build
+        if: steps.plan.outputs.native == 'true' && vars.PRAE_NATIVE_ENABLED == 'true'
+        run: node control/automation/release/capacity.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prae-plan-${{ inputs.product }}
+          path: source/prae-plan.json
+          retention-days: 3
+  web:
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_head }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Test, build and scan public overlay without server credentials
+        env:
+          PRODUCT: ${{ inputs.product }}
+          HEAD: ${{ inputs.source_head }}
+          RELEASE: ${{ needs.plan.outputs.releaseId }}
+        run: node control/automation/release/web-build.mjs "$PRODUCT" source overlay "$HEAD" "$RELEASE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prae-web-${{ inputs.product }}
+          path: overlay/
+          retention-days: 3
+  native:
+    needs: plan
+    if: needs.plan.outputs.native == 'true' && github.event_name == 'push' && vars.PRAE_NATIVE_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        platform: ${{ fromJSON(needs.plan.outputs.platforms) }}
+    environment: ${{ inputs.product }}-signing
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-latest' || (matrix.platform == 'ios' || matrix.platform == 'macos') && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Verify activated control and owner production gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
+          CONTROL_REF: ${{ inputs.control_ref }}
+          PRODUCT: ${{ inputs.product }}
+        run: node control/automation/release/check-gate.mjs "$PRODUCT" publish-download "$CONTROL_REF"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_head }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        if: matrix.platform == 'android' || matrix.platform == 'quest'
+        with: {distribution: temurin, java-version: '17'}
+      - name: Install verified pinned Flutter SDK on the cloud runner
+        shell: bash
+        run: node control/automation/release/install-flutter.mjs
+      - name: Pinned official Meta project generator
+        if: matrix.platform == 'quest'
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/prae-xr" --ignore-scripts --no-audit --no-fund @meta-quest/bubblewrap-core@1.24.1
+      - name: Compile and reuse the existing Android signing identity
+        if: matrix.platform == 'android' || matrix.platform == 'quest'
+        working-directory: source
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PRODUCT: ${{ inputs.product }}
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build }}
+        run: |
+          export FARAD_BUBBLEWRAP_MODULE="$RUNNER_TEMP/prae-xr/node_modules/@meta-quest/bubblewrap-core"
+          node ../control/automation/release/native.mjs "$PRODUCT" "$PLATFORM" "$VERSION" "$BUILD" ../native-output
+      - name: Compile unsigned Apple or Windows review package
+        if: matrix.platform != 'android' && matrix.platform != 'quest'
+        working-directory: source
+        shell: bash
+        env:
+          PRODUCT: ${{ inputs.product }}
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build }}
+          PRAE_APPLE_SIGNING_ENABLED: ${{ vars.PRAE_APPLE_SIGNING_ENABLED }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_DISTRIBUTION_P12_B64: ${{ matrix.platform == 'ios' && secrets.APPLE_DISTRIBUTION_P12_B64 || '' }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ matrix.platform == 'ios' && secrets.APPLE_DISTRIBUTION_P12_PASSWORD || '' }}
+          APPLE_PROVISIONING_PROFILE_B64: ${{ matrix.platform == 'ios' && secrets.APPLE_PROVISIONING_PROFILE_B64 || '' }}
+        run: node ../control/automation/release/native.mjs "$PRODUCT" "$PLATFORM" "$VERSION" "$BUILD" ../native-output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prae-native-${{ inputs.product }}-${{ matrix.platform == 'ios' && vars.PRAE_APPLE_SIGNING_ENABLED == 'true' && 'ios-signed' || matrix.platform }}
+          path: native-output/
+          retention-days: 3

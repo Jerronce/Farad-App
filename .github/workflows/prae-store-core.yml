@@ -1,0 +1,69 @@
+name: Prae reusable store upload - future activation
+on:
+  workflow_call:
+    inputs:
+      product: {required: true, type: string}
+      control_ref: {required: true, type: string}
+      destination: {required: true, type: string}
+      source_run: {required: true, type: string}
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: prae-store-${{ inputs.product }}-${{ inputs.destination }}
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: vars.PRAE_STORE_UPLOADS_ENABLED == 'true'
+    runs-on: ${{ inputs.destination == 'apple-upload' && 'macos-latest' || inputs.destination == 'meta-draft' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    environment: ${{ inputs.product }}-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Verify the owner approval barrier
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
+          PRODUCT: ${{ inputs.product }}
+          ACTION: ${{ inputs.destination }}
+          CONTROL_REF: ${{ inputs.control_ref }}
+        run: node control/automation/release/check-gate.mjs "$PRODUCT" "$ACTION" "$CONTROL_REF"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: prae-native-${{ inputs.product }}-${{ inputs.destination == 'meta-draft' && 'quest' || inputs.destination == 'apple-upload' && 'ios-signed' || 'android' }}
+          path: native-input
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Official provider upload only; no public rollout or legal attestation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ inputs.destination == 'play-draft' && secrets.GOOGLE_PLAY_SERVICE_ACCOUNT || '' }}
+          META_APP_SECRET: ${{ inputs.destination == 'meta-draft' && secrets.META_APP_SECRET || '' }}
+          META_APP_ID: ${{ vars.META_APP_ID }}
+          OVR_PLATFORM_UTILITY_URL: ${{ vars.OVR_PLATFORM_UTILITY_URL }}
+          OVR_PLATFORM_UTILITY_SHA256: ${{ vars.OVR_PLATFORM_UTILITY_SHA256 }}
+          APPLE_API_PRIVATE_KEY: ${{ inputs.destination == 'apple-upload' && secrets.APPLE_API_PRIVATE_KEY || '' }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID }}
+          PRODUCT: ${{ inputs.product }}
+          ACTION: ${{ inputs.destination }}
+          CONTROL_REF: ${{ inputs.control_ref }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: node control/automation/release/store-cli.mjs "$PRODUCT" "$ACTION" "$CONTROL_REF" "$SOURCE_RUN" native-input
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prae-store-receipt-${{ inputs.product }}-${{ github.run_id }}
+          path: receipts/
+          retention-days: 7
+          if-no-files-found: ignore

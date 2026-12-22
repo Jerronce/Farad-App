@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {plan} from './core.mjs';
+const [id,base,head]=process.argv.slice(2);
+if(!/^[a-f0-9]{40}$/.test(head)||base && !/^[a-f0-9]{40}$/.test(base))throw Error('Exact source commits required');
+const files=base && !/^0+$/.test(base)?execFileSync('git',['diff','--name-only','--no-renames',base,head],{encoding:'utf8'}).trim().split(/\r?\n/).filter(Boolean):execFileSync('git',['ls-tree','-r','--name-only',head],{encoding:'utf8'}).trim().split(/\r?\n/);
+const result={...plan(id,process.env.GITHUB_REPOSITORY,files,process.env.GITHUB_RUN_NUMBER||1),sourceSha:head};
+fs.writeFileSync('prae-plan.json',JSON.stringify(result,null,2)+'\n');
+if(process.env.GITHUB_OUTPUT)for(const [k,v]of Object.entries({web:result.web,native:result.native,build:result.build,version:result.version,releaseId:result.releaseId,platforms:JSON.stringify(result.nativePlatforms)}))fs.appendFileSync(process.env.GITHUB_OUTPUT,`${k}=${v}\n`);
+console.log(JSON.stringify(result));
