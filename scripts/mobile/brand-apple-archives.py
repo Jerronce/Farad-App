@@ -11,21 +11,20 @@ root=Path(os.environ['FARAD_APPLE_BRANDING'])
 source=Path.cwd()
 logo=source/'public/icons/Icon-512.png'
 swift=root/'compile-icons.swift'
-swift.write_text('''import AppKit
+swift.write_text('''import CoreGraphics
+import ImageIO
 import Foundation
-let image = NSImage(contentsOfFile: CommandLine.arguments[1])!
+guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fatalError("The approved logo could not be read") }
 let list = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))) as! [[String: Any]]
 for item in list {
  let size = item["size"] as! Int
- let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
- NSGraphicsContext.saveGraphicsState()
- NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
- NSGraphicsContext.current!.imageInterpolation = .high
- let rect = NSRect(x: 0, y: 0, width: size, height: size)
- NSColor.white.setFill(); NSBezierPath(rect: rect).fill()
- image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
- NSGraphicsContext.restoreGraphicsState()
- try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: item["file"] as! String))
+ guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { fatalError("Icon bitmap could not be created") }
+ let rect = CGRect(x: 0, y: 0, width: size, height: size)
+ context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(rect)
+ context.interpolationQuality = .high; context.draw(image, in: rect)
+ guard let result = context.makeImage(), let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: item["file"] as! String) as CFURL, "public.png" as CFString, 1, nil) else { fatalError("Icon output could not be created") }
+ CGImageDestinationAddImage(destination, result, nil)
+ guard CGImageDestinationFinalize(destination) else { fatalError("Icon could not be saved") }
 }
 ''')
 report_file=root/'APPLE_BRANDING_VERIFICATION.json'
