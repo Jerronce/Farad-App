@@ -64,7 +64,7 @@ for entry in manifest['files']:
         badging=subprocess.check_output([str(version/'aapt'),'dump','badging',str(file)],text=True)
         package=re.search(r"package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",badging)
         if not package or package.group(1)!=('com.example.farad.xr' if 'Quest' in name else 'com.example.farad') or package.group(2)!='24':
-            raise SystemExit('Unexpected package identity/version')
+            raise SystemExit('Unexpected package identity/version: '+json.dumps({'file':name,'actual':package.groups() if package else badging.splitlines()[:2]}))
         row['packageId']=package.group(1)
         row['versionName']=package.group(3)
         row['minSdk']=re.search(r"sdkVersion:'([^']+)'",badging).group(1)
