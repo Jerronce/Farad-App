@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {renderUpdates,updateLink} from '../src/updates.mjs';
+import {renderUpdates,updateLink,videoLink} from '../src/updates.mjs';
 const site=JSON.parse(fs.readFileSync(new URL('../src/data/site.json',import.meta.url)));
 test('all four public products have real dated updates and verified website links',()=>{
   assert.equal(site.news.length,4);
@@ -22,4 +22,12 @@ test('untrusted markup and unsupported destinations cannot become executable new
 });
 test('Mexty is described as a public chatbot without exposing private assistant data',()=>{
   const mexty=site.news.find(n=>n.href.includes('mexty.'));assert.match(mexty.text,/public personal chatbot/i);assert.doesNotMatch(mexty.text,/JerryAI|medical records|administrator|API key/i);
+});
+
+test('Farad video is an owner-supplied click-to-open link without autoplay or tracking embeds',()=>{
+  const html=renderUpdates(site.news);
+  assert.ok(html.includes('https://www.youtube.com/shorts/9H9258N5ids'));
+  assert.match(html,/rel="noopener noreferrer"/);
+  assert.doesNotMatch(html,/<iframe|<video|autoplay|ytimg\.com/);
+  for(const link of ['javascript:alert(1)','https://www.youtube.com.attacker.example/shorts/9H9258N5ids','https://user:pass@www.youtube.com/shorts/9H9258N5ids','https://www.youtube.com/shorts/9H9258N5ids?track=yes'])assert.equal(videoLink(link),null);
 });
