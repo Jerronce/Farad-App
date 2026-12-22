@@ -84,14 +84,14 @@
       "packageId": "com.praehire.app",
       "nativePlatforms": [],
       "webPaths": [
-        "index.html",
-        "intro.css",
-        "login.html",
-        "js/auth.js",
-        "js/firebase-config.js",
-        "js/intro.mjs",
-        "js/member-session.mjs",
-        "js/password-controls.mjs",
+        "public/index.html",
+        "public/intro.css",
+        "public/login.html",
+        "public/js/auth.js",
+        "public/js/firebase-config.js",
+        "public/js/intro.mjs",
+        "public/js/member-session.mjs",
+        "public/js/password-controls.mjs",
         "automation/release-config.json"
       ],
       "nativePaths": [
@@ -100,7 +100,7 @@
         "capacitor.config.json"
       ],
       "webMode": "overlay",
-      "webOutput": ".",
+      "webOutput": "public",
       "allowFiles": [
         "index.html",
         "intro.css",
