@@ -52,13 +52,34 @@ jobs:
           tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+      - name: Use Google's public Maven Central mirror for the rate-limited runner
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          mirror='maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          for file in [Path(os.environ['FLUTTER_ROOT'])/'packages/flutter_tools/gradle/build.gradle.kts', Path('android/build.gradle.kts'), Path('android/settings.gradle.kts')]:
+              text=file.read_text()
+              file.write_text(text.replace('mavenCentral()', mirror))
+          PY
       - run: flutter pub get
       - run: flutter analyze lib/mobile test/mobile
       - run: flutter test test/mobile --reporter expanded --timeout 2m
       - name: Build unsigned native inputs before creating any distribution key
         run: |
-          flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=galaxy
+          retry_network_build() {
+            for attempt in 1 2 3; do
+              set +e
+              "$@" 2>&1 | tee "$RUNNER_TEMP/farad-native-build.log"
+              result=${PIPESTATUS[0]}
+              set -e
+              if [ "$result" -eq 0 ]; then return 0; fi
+              if [ "$attempt" -eq 3 ] || ! grep -Eq '429|Connection reset|timed out' "$RUNNER_TEMP/farad-native-build.log"; then return "$result"; fi
+              sleep $((attempt * 30))
+            done
+          }
+          retry_network_build flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
+          retry_network_build flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=galaxy
       - name: Generate official Meta Quest project
         id: quest
         continue-on-error: true
