@@ -8,6 +8,12 @@ dist/
 .secret.local
 *.pem
 *.key
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+mobile-packages/
+mobile-screenshots/
 
 worker-dist/
 .wrangler/

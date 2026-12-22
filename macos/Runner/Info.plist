@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+<key>NSMicrophoneUsageDescription</key><string>Only when you choose voice, Farad turns your words into a draft.</string><key>NSSpeechRecognitionUsageDescription</key><string>Your device can help turn speech into text. You can type instead.</string><key>NSLocationUsageDescription</key><string>Only when you choose, Farad shares your location with your assigned trip.</string><key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.541862121948-ha4lv8jaufdhvudlru78f1fb8sr53u1d</string><string>app-1-541862121948-ios-e3a24c895c14fb0d14ff19</string></array></dict></array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

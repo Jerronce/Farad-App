@@ -1,0 +1,155 @@
+name: Farad app packages
+on:
+  push:
+    branches: [codex/farad-app-20261222]
+    paths: ['lib/**', 'test/mobile/**', 'pubspec*', 'android/**', 'ios/**', 'macos/**', 'windows/**', 'assets/mobile/**', 'scripts/mobile/**', 'docs/mobile/**', '.github/workflows/farad-app-packages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: farad-app-packages-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  FARAD_RELEASE_TAG: farad-2.2.2-build24
+jobs:
+  prepare:
+    if: github.repository == 'Jerronce/Farad-App' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Prepare private draft only, using free standard public runners
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
+            echo 'Signing already exists for this version. Recover and reuse that key; do not create a duplicate.'
+            exit 1
+          fi
+          gh release view "$FARAD_RELEASE_TAG" >/dev/null 2>&1 || gh release create "$FARAD_RELEASE_TAG" --draft --target "$GITHUB_SHA" --title 'Farad 2.2.2 build 24 — review packages' --notes-file docs/mobile/APP_RELEASE_20261222.md
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Verified pinned Flutter SDK — cloud download only
+        run: |
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.7-stable.tar.xz -o "$RUNNER_TEMP/flutter.tar.xz"
+          printf '%s  %s\n' '2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93' "$RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - run: flutter analyze lib/mobile test/mobile
+      - run: flutter test test/mobile --reporter expanded --timeout 2m
+      - name: Build unsigned native inputs before creating any distribution key
+        run: |
+          flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=galaxy
+      - name: Generate official Meta Quest project
+        id: quest
+        continue-on-error: true
+        run: |
+          npm install --prefix "$RUNNER_TEMP/farad-xr-tools" --no-audit --no-fund @meta-quest/bubblewrap-core@1.24.1
+          export FARAD_BUBBLEWRAP_MODULE="$RUNNER_TEMP/farad-xr-tools/node_modules/@meta-quest/bubblewrap-core"
+          node scripts/mobile/generate-quest.cjs
+          cd "$RUNNER_TEMP/farad-quest"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Sign and verify Android packages; encrypt the only recovery export
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FARAD_PACKAGE_OUTPUT: ${{ runner.temp }}/farad-packages
+        run: node scripts/mobile/package-android.cjs
+      - name: Save real native screenshots and dependency evidence
+        run: |
+          mkdir -p "$RUNNER_TEMP/farad-packages/native-test-evidence"
+          cp mobile-screenshots/*.png "$RUNNER_TEMP/farad-packages/native-test-evidence/"
+          cp pubspec.lock "$RUNNER_TEMP/farad-packages/native-test-evidence/"
+          printf '%s\n' 'Quest generation/build outcome: ${{ steps.quest.outcome }}; physical headset testing remains outstanding.' > "$RUNNER_TEMP/farad-packages/QUEST_STATUS.txt"
+          cd "$RUNNER_TEMP/farad-packages"
+          zip -q -r Farad-native-test-evidence.zip native-test-evidence
+          gh release upload "$FARAD_RELEASE_TAG" *.apk *.aab *.txt ANDROID_PACKAGES.json Farad-native-test-evidence.zip --repo Jerronce/Farad-App
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-app-verification
+          path: |
+            ${{ runner.temp }}/farad-packages/ANDROID_CERTIFICATE.json
+            ${{ runner.temp }}/farad-packages/ANDROID_PACKAGES.json
+            ${{ runner.temp }}/farad-packages/ANDROID_SIGNING_RECOVERY.enc.json
+            ${{ runner.temp }}/farad-packages/Farad-native-test-evidence.zip
+            ${{ runner.temp }}/farad-packages/QUEST_STATUS.txt
+          retention-days: 1
+  apple:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Verified pinned Apple Flutter SDK — cloud download only
+        run: |
+          test "$(uname -m)" = arm64
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.38.7-stable.zip -o "$RUNNER_TEMP/flutter.zip"
+          printf '%s  %s\n' '3190888b429cac26ba19b0e1d27db9ba42fb12e7eb2ee3c40bd70d976020126f' "$RUNNER_TEMP/flutter.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/flutter.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - name: Compile and preserve unsigned iPhone/iPad app
+        run: |
+          flutter build ios --release --no-codesign --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Farad-2.2.2-build24-iPhone-iPad-UNSIGNED.zip"
+          gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/Farad-2.2.2-build24-iPhone-iPad-UNSIGNED.zip" --repo Jerronce/Farad-App
+      - name: Compile macOS without a certificate or notarization claim
+        id: macos
+        continue-on-error: true
+        run: |
+          flutter build macos --release --config-only --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos-unsigned CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=$(find build/macos-unsigned/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Farad-2.2.2-build24-macOS-UNSIGNED.zip"
+          gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/Farad-2.2.2-build24-macOS-UNSIGNED.zip" --repo Jerronce/Farad-App
+      - name: Preserve Apple build status
+        run: |
+          printf '%s\n' 'iPhone/iPad compilation passed without signing. macOS build outcome: ${{ steps.macos.outcome }}. No IPA, App Store approval, native visionOS support or device certification is claimed.' > "$RUNNER_TEMP/APPLE_STATUS.txt"
+          gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/APPLE_STATUS.txt" --repo Jerronce/Farad-App
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: stable
+          cache: false
+      - run: flutter pub get
+      - name: Build Windows email-account review app
+        run: flutter build windows --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=windows
+      - name: Preserve Windows package without a signing or Store approval claim
+        shell: pwsh
+        run: |
+          $packagePath = Join-Path $env:RUNNER_TEMP 'Farad-2.2.2-build24-Windows-UNSIGNED.zip'
+          Compress-Archive -LiteralPath 'build/windows/x64/runner/Release' -DestinationPath $packagePath
+          gh release upload $env:FARAD_RELEASE_TAG $packagePath --repo Jerronce/Farad-App
