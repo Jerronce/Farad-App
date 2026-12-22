@@ -192,7 +192,6 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      FARAD_PACKAGE_OUTPUT: ${{ runner.temp }}/farad-verification
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -200,6 +199,7 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - name: Check actual retained Android packages, not simulated outputs
         run: |
+          export FARAD_PACKAGE_OUTPUT="$RUNNER_TEMP/farad-verification"
           mkdir -p "$FARAD_PACKAGE_OUTPUT"
           gh release download "$FARAD_RELEASE_TAG" --repo Jerronce/Farad-App --dir "$FARAD_PACKAGE_OUTPUT" --pattern '*.apk' --pattern '*.aab' --pattern 'ANDROID_PACKAGES.json' --pattern 'ANDROID_CERTIFICATE.json'
           python3 scripts/mobile/verify-packages.py
