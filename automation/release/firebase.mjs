@@ -28,8 +28,12 @@ export async function googleToken(){
     const request=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);if(request.protocol!=='https:'||!request.hostname.endsWith('.actions.githubusercontent.com'))throw Error('Unexpected GitHub identity issuer');
     request.searchParams.set('audience','https://iam.googleapis.com/'+provider);
     const jwt=await api(request,{headers:{authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
-    const result=await api('https://sts.googleapis.com/v1/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({audience:'//iam.googleapis.com/'+provider,grant_type:'urn:ietf:params:oauth:grant-type:token-exchange',requested_token_type:'urn:ietf:params:oauth:token-type:access_token',scope:'https://www.googleapis.com/auth/firebase.hosting',subject_token_type:'urn:ietf:params:oauth:token-type:jwt',subject_token:jwt.value})});
-    if(!result.access_token)throw Error('Federated Hosting authentication failed');return result.access_token;
+    const serviceAccount=process.env.FIREBASE_DEPLOY_SERVICE_ACCOUNT;
+    if(!/^prae-hosting-ci@(farad-5bc61|praehire-ai|mexty101)\.iam\.gserviceaccount\.com$/.test(serviceAccount||''))throw Error('Approved keyless Hosting-only service account missing');
+    const result=await api('https://sts.googleapis.com/v1/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({audience:'//iam.googleapis.com/'+provider,grant_type:'urn:ietf:params:oauth:grant-type:token-exchange',requested_token_type:'urn:ietf:params:oauth:token-type:access_token',scope:'https://www.googleapis.com/auth/cloud-platform',subject_token_type:'urn:ietf:params:oauth:token-type:jwt',subject_token:jwt.value})});
+    if(!result.access_token)throw Error('Federated Hosting authentication failed');
+    const delegated=await api('https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'+serviceAccount+':generateAccessToken',{method:'POST',headers:{authorization:'Bearer '+result.access_token,'content-type':'application/json'},body:JSON.stringify({scope:['https://www.googleapis.com/auth/firebase.hosting'],lifetime:'1800s'})});
+    if(!delegated.accessToken)throw Error('Short-lived Hosting delegation failed');return delegated.accessToken;
   }
   let c;try{c=JSON.parse(process.env.FIREBASE_HOSTING_SERVICE_ACCOUNT||'');}catch{throw Error('Hosting credential not configured');}
   if(c.type!=='service_account'||!c.client_email||!c.private_key||c.token_uri!=='https://oauth2.googleapis.com/token')throw Error('Invalid Hosting credential');

@@ -21,7 +21,7 @@ export function scan(bytes, name) {
 }
 export function plan(id, repository, files, runNumber=1) {
   const p = product(id, repository);
-  if (!Array.isArray(files) || files.some(f => typeof f !== 'string' || f.startsWith('/') || f.includes('..'))) throw Error('Invalid diff');
+  if (!Array.isArray(files) || files.some(f => typeof f !== 'string' || f.startsWith('/') || f.split('/').some(part=>part==='..'||part==='.') || /[\r\n\0]/.test(f))) throw Error('Invalid diff');
   const match = prefixes => files.some(f => prefixes.some(prefix => f === prefix || f.startsWith(prefix)));
   const web = match(p.webPaths) || files.some(f => f.startsWith('automation/release/browser/'));
   const nativeChanged = match(p.nativePaths);

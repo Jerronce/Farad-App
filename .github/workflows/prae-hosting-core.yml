@@ -61,6 +61,7 @@ jobs:
           PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
           FIREBASE_HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_HOSTING_SERVICE_ACCOUNT }}
           FIREBASE_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          FIREBASE_DEPLOY_SERVICE_ACCOUNT: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
           PRODUCT: ${{ inputs.product }}
           ACTION: ${{ inputs.action }}
           CONTROL_REF: ${{ inputs.control_ref }}
