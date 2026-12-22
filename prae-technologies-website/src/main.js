@@ -4,6 +4,7 @@ import site from "./data/site.json";
 import locales from "./data/locales.json";
 import apiPlans from "./data/apiPlans.json";
 import {hostedCheckoutUrl,renderPendingCheckouts} from './apiCheckout.js';
+import {renderUpdates} from './updates.mjs';
 import "./styles.css";
 
 const copy = locales.locales[locales.defaultLocale];
@@ -30,7 +31,7 @@ const pageMarkup = `
       <a href="#platform">Prae AI</a>
       <a href="#careers">Careers</a>
       <a href="#company">Company</a>
-      <a href="#news">Blog</a>
+      <a href="#news">Updates</a>
       <a href="#contact">Contact</a>
     </nav>
   </header>
@@ -448,20 +449,15 @@ curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time
     <section id="news" class="section news">
       <div class="section-heading">
         <div>
-          <div class="section-kicker">Blog</div>
-          <h2>Updates will live here.</h2>
+          <div class="section-kicker">Fresh from Prae</div>
+          <h2>Your words. More possibilities.</h2>
         </div>
-        <p>Announcements, engineering notes, research updates, and product progress will be published as the company grows.</p>
+        <p>See what is new in Farad, PraChat, PraeHire and Mexty. Start on the websites, and follow the app versions as testing continues.</p>
       </div>
       <div class="news-grid">
-        ${site.news.map((item) => `
-          <article>
-            <span>${item.category}</span>
-            <h3>${item.title}</h3>
-            <p>${item.text}</p>
-          </article>
-        `).join("")}
+        ${renderUpdates(site.news)}
       </div>
+      <p class="updates-note">Our websites are open. Farad's Android, computer and early Quest versions are prepared for private testing. Store links will appear here after publication. Your accounts and plans stay the same.</p>
     </section>
 
     <section id="contact" class="section contact section-bleed">

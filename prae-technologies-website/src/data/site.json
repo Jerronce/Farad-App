@@ -450,24 +450,41 @@
   ],
   "news": [
     {
-      "title": "Company announcements",
-      "category": "Announcements",
-      "text": "Major milestones and company updates will appear here."
+      "title": "Farad: say where you want to go.",
+      "category": "Farad AI",
+      "date": "2026-12-22",
+      "text": "Plan a ride, move an item or work through a delivery in your own words. Customer and driver spaces now have clearer sign-in, appearance choices and optional voice. A headset view is available in compatible browsers. Android and computer versions are prepared for private testing, alongside an early version for Meta Quest headsets. Real trips remain restricted during the simulated volunteer beta.",
+      "availability": "Website available. App-store versions are not published yet.",
+      "href": "https://farad.praetechnologies.online/",
+      "linkLabel": "Explore Farad",
+      "video": "https://www.youtube.com/shorts/9H9258N5ids"
     },
     {
-      "title": "Engineering notes",
-      "category": "Engineering",
-      "text": "How Prae Autonomous Systems builds products, platforms, and tools."
+      "title": "PraChat: a clearer conversation, at your pace.",
+      "category": "PraChat",
+      "date": "2026-12-22",
+      "text": "Stroke survivors and their supporters can begin with guided questions, ask in their own words and use easier reading options. Optional voice and appearance settings help people choose a comfortable way to use the website. PraChat provides general support and information; it does not diagnose, treat or replace professional care.",
+      "availability": "Use the website on a compatible phone, tablet or computer.",
+      "href": "https://prachat.praetechnologies.online/",
+      "linkLabel": "Explore PraChat"
     },
     {
-      "title": "Research direction",
-      "category": "Research",
-      "text": "Applied research themes across assistants, agents, and safety."
+      "title": "Mexty: get to know the person behind Prae.",
+      "category": "Mexty",
+      "date": "2026-12-22",
+      "text": "Talk with Mexty, Jerry's public personal chatbot. Ask about his public projects, ideas, biography and music. A clearer conversation, account sign-in, appearance choices and an optional phone-headset view make the website easier to explore. Voice and headset controls depend on your device and browser.",
+      "availability": "Public website and chatbot available.",
+      "href": "https://mexty.praetechnologies.online/",
+      "linkLabel": "Talk with Mexty"
     },
     {
-      "title": "Product progress",
-      "category": "Products",
-      "text": "Updates from Farad AI, PraeHire, PraChat and Mexty."
+      "title": "PraeHire: start your next step in your own words.",
+      "category": "PraeHire",
+      "date": "2026-12-22",
+      "text": "Describe the work you are looking for or ask where to begin with your CV and interview preparation. The updated public conversation helps you find the right tool, with clearer sign-in and account options. Try three introductory messages, then sign in to continue. Your existing account and plan stay with you.",
+      "availability": "Public website available. No application is sent by the introductory chat.",
+      "href": "https://praehire.com/",
+      "linkLabel": "Explore PraeHire"
     }
   ],
   "contactTopics": [
