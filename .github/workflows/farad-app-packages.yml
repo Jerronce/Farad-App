@@ -186,7 +186,7 @@ jobs:
           gh release upload $env:FARAD_RELEASE_TAG $packagePath --repo Jerronce/Farad-App
   verify:
     needs: prepare
-    if: contains(github.event.head_commit.message, '[verify-only]') && !contains(github.event.head_commit.message, '[retire-signing-export]')
+    if: contains(github.event.head_commit.message, '[verify-only]') && !contains(github.event.head_commit.message, '[retire-signing-export]') && !contains(github.event.head_commit.message, '[brand-windows-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -338,4 +338,32 @@ jobs:
             ${{ runner.temp }}/farad-apple-branding/Farad-macOS-branding-resources.zip
             ${{ runner.temp }}/farad-apple-branding/BRANDED_DRAFT_CONTENTS.json
             ${{ runner.temp }}/farad-apple-branding/FARAD_APPLE_SOURCE_ICONS.zip
+          retention-days: 1
+  brand-windows:
+    needs: prepare
+    if: contains(github.event.head_commit.message, '[brand-windows-only]')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Retain native code while applying the Farad launcher resource
+        shell: pwsh
+        run: |
+          $env:FARAD_WINDOWS_BRANDING = Join-Path $env:RUNNER_TEMP 'farad-windows-branding'
+          New-Item -ItemType Directory -Path $env:FARAD_WINDOWS_BRANDING -Force | Out-Null
+          gh release download $env:FARAD_RELEASE_TAG --repo Jerronce/Farad-App --dir $env:FARAD_WINDOWS_BRANDING --pattern '*Windows-Portable-UNSIGNED.zip'
+          $original = Join-Path $env:FARAD_WINDOWS_BRANDING 'Farad-2.2.2-build24-Windows-Portable-UNSIGNED.zip'
+          if ((Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash -ne '671ff3b9edc9e5b6dfc2ccf7be3604e974801f4aa67b9ecccb9a8328cb6291a3') { throw 'The reviewed original package changed' }
+          ./scripts/mobile/brand-windows-review.ps1
+          python scripts/mobile/verify-windows-branding.py
+          gh release upload $env:FARAD_RELEASE_TAG (Join-Path $env:FARAD_WINDOWS_BRANDING 'Farad-2.2.2-build24-Windows-FARAD-UNSIGNED.zip') (Join-Path $env:FARAD_WINDOWS_BRANDING 'WINDOWS_BRANDING_VERIFICATION.json') --repo Jerronce/Farad-App
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Farad-Windows-branded-verification
+          path: ${{ runner.temp }}/farad-windows-branding/WINDOWS_BRANDING_VERIFICATION.json
           retention-days: 1
