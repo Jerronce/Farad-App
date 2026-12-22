@@ -11,7 +11,10 @@ if(p.native!=='flutter'||id!=='farad'||!p.nativePlatforms.includes(platform)||!/
 if(process.env.GITHUB_REF_NAME!==p.branch||process.env.GITHUB_EVENT_NAME!=='push')throw Error('Native signing requires a trusted release-branch push');
 const out=path.resolve(outDir),temp=fs.mkdtempSync(path.join(os.tmpdir(),'prae-signing-'));fs.mkdirSync(out,{recursive:true});
 const env={...process.env},artifacts=[];
-function run(command,args,options={}){try{return execFileSync(command,args,{encoding:'utf8',env,maxBuffer:32*1024*1024,...options});}catch{throw Error('Native step failed: '+path.basename(command)+' (private output withheld)');}}
+function run(command,args,options={}){try{
+  if(process.platform==='win32'&&command==='flutter.bat')return execFileSync('pwsh.exe',['-NoProfile','-File',path.join(path.dirname(fileURLToPath(import.meta.url)),'invoke-flutter.ps1')],{encoding:'utf8',maxBuffer:32*1024*1024,...options,env:{...env,PRAE_FLUTTER_COMMAND:command,PRAE_FLUTTER_ARGUMENTS:JSON.stringify(args)}});
+  return execFileSync(command,args,{encoding:'utf8',env,maxBuffer:32*1024*1024,...options});
+}catch{throw Error('Native step failed: '+path.basename(command)+' (private output withheld)');}}
 const flutter=process.platform==='win32'?'flutter.bat':'flutter';
 function compile(args){run(flutter,[...args,'--release','--target','lib/mobile/main.dart','--build-name',version,'--build-number',String(build)],{stdio:'inherit'});}
 function add(file,name,kind,signed=false){const dest=path.join(out,name);fs.copyFileSync(file,dest);artifacts.push({file:name,bytes:fs.statSync(dest).size,sha256:sha(fs.readFileSync(dest)),kind,signed,packageId:kind==='quest'?p.questPackageId:p.packageId});}

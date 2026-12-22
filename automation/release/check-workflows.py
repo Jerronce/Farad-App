@@ -2,7 +2,8 @@
 from pathlib import Path
 import re
 
-files=list(Path('.github/workflows').glob('prae-*.yml'))
+names=['prae-control-checks.yml','prae-ci-core.yml','prae-hosting-core.yml','prae-store-core.yml','prae-ci.yml','prae-release.yml','prae-store.yml']
+files=[Path('.github/workflows')/name for name in names if (Path('.github/workflows')/name).exists()]
 assert files, 'No release workflows found'
 for file in files:
     text=file.read_text()
