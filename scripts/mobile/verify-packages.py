@@ -63,10 +63,13 @@ for entry in manifest['files']:
             raise SystemExit('Unexpected sensitive permission')
         badging=subprocess.check_output([str(version/'aapt'),'dump','badging',str(file)],text=True)
         package=re.search(r"package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",badging)
-        if not package or package.group(1)!=('com.example.farad.xr' if 'Quest' in name else 'com.example.farad') or package.group(2)!='24':
+        # Flutter's pinned split-ABI builder adds 1000 * ABI code to base build 24.
+        expected_version='2024' if 'Android-arm64' in name else '1024' if 'Android-armv7' in name else '24'
+        if not package or package.group(1)!=('com.example.farad.xr' if 'Quest' in name else 'com.example.farad') or package.group(2)!=expected_version:
             raise SystemExit('Unexpected package identity/version: '+json.dumps({'file':name,'actual':package.groups() if package else badging.splitlines()[:2]}))
         row['packageId']=package.group(1)
         row['versionName']=package.group(3)
+        row['androidVersionCode']=package.group(2)
         row['minSdk']=re.search(r"sdkVersion:'([^']+)'",badging).group(1)
         row['targetSdk']=re.search(r"targetSdkVersion:'([^']+)'",badging).group(1)
         if 'Quest' not in name and row['targetSdk']!='36':
