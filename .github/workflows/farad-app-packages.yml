@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: farad-app-packages-${{ github.ref }}
+  group: farad-app-packages-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 env:
   FARAD_RELEASE_TAG: farad-2.2.2-build24
@@ -31,6 +31,10 @@ jobs:
           gh release view "$FARAD_RELEASE_TAG" >/dev/null 2>&1 || gh release create "$FARAD_RELEASE_TAG" --draft --target "$GITHUB_SHA" --title 'Farad 2.2.2 build 24 — review packages' --notes-file docs/mobile/APP_RELEASE_20261222.md
   android:
     needs: prepare
+    if: "!contains(github.event.head_commit.message, '[apple-only]') && !contains(github.event.head_commit.message, '[windows-only]')"
+    concurrency:
+      group: farad-android-sign-2.2.2-build24
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 55
     permissions:
@@ -92,6 +96,7 @@ jobs:
           retention-days: 1
   apple:
     needs: prepare
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[windows-only]')"
     runs-on: macos-latest
     timeout-minutes: 55
     permissions:
@@ -130,6 +135,7 @@ jobs:
           gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/APPLE_STATUS.txt" --repo Jerronce/Farad-App
   windows:
     needs: prepare
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[apple-only]')"
     runs-on: windows-latest
     timeout-minutes: 50
     permissions:

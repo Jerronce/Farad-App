@@ -35,13 +35,14 @@ void main() {
   });
   testWidgets('Windows does not advertise unavailable native social plugins', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    try {
     await tester.pumpWidget(MaterialApp(home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {})));
     await tester.pumpAndSettle();
     expect(find.text('Continue with Google'), findsNothing);
     expect(find.text('Continue with Yahoo'), findsNothing);
     expect(find.text('Other ways to sign in'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
+    } finally { debugDefaultTargetPlatformOverride = null; }
   });
   setUpAll(() async {
     final sdk = Platform.environment['FLUTTER_ROOT'];
@@ -63,7 +64,9 @@ void main() {
         expect(find.text('Customer'), findsOneWidget); expect(find.text('Driver'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.byType(TextFormField), findsNWidgets(2));
+        await tester.ensureVisible(find.text('Driver'));
         await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); expect(tester.takeException(), isNull);
+        expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Driver')).selected, isTrue);
       });
     }
   }
@@ -91,7 +94,7 @@ void main() {
       await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(debugShowCheckedModeBanner: false, theme: faradTheme(brightness), home: LoginScreen(key: ValueKey(brightness), account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
       await tester.pumpAndSettle();
       for (final driver in [false, true]) {
-      if (driver) { await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); }
+      if (driver) { await tester.ensureVisible(find.text('Driver')); await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); }
       await tester.runAsync(() async {
         final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
         final image = await render.toImage(pixelRatio: 1);
