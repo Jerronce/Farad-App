@@ -137,6 +137,7 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get
       - name: Compile and preserve unsigned iPhone/iPad app
+        if: "!contains(github.event.head_commit.message, '[macos-only]')"
         run: |
           flutter build ios --release --no-codesign --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
           ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Farad-2.2.2-build24-iPhone-iPad-UNSIGNED.zip"
@@ -153,8 +154,8 @@ jobs:
           gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/Farad-2.2.2-build24-macOS-UNSIGNED.zip" --repo Jerronce/Farad-App
       - name: Preserve Apple build status
         run: |
-          printf '%s\n' 'iPhone/iPad compilation passed without signing. macOS build outcome: ${{ steps.macos.outcome }}. No IPA, App Store approval, native visionOS support or device certification is claimed.' > "$RUNNER_TEMP/APPLE_STATUS.txt"
-          gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/APPLE_STATUS.txt" --repo Jerronce/Farad-App
+          printf '%s\n' 'The completed iPhone/iPad compilation is retained without signing. macOS build outcome: ${{ steps.macos.outcome }}. No IPA, App Store approval, native visionOS support or device certification is claimed.' > "$RUNNER_TEMP/APPLE_STATUS.txt"
+          gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/APPLE_STATUS.txt" --repo Jerronce/Farad-App --clobber
   windows:
     needs: prepare
     if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[apple-only]') && !contains(github.event.head_commit.message, '[verify-only]')"
