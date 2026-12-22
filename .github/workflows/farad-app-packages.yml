@@ -25,14 +25,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$FARAD_BUILD_SCOPE" != *"[apple-only]"* && "$FARAD_BUILD_SCOPE" != *"[windows-only]"* ]] && gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
+          if [[ "$FARAD_BUILD_SCOPE" != *"[apple-only]"* && "$FARAD_BUILD_SCOPE" != *"[windows-only]"* && "$FARAD_BUILD_SCOPE" != *"[verify-only]"* ]] && gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
             echo 'Signing already exists for this version. Recover and reuse that key; do not create a duplicate.'
             exit 1
           fi
           gh release view "$FARAD_RELEASE_TAG" >/dev/null 2>&1 || gh release create "$FARAD_RELEASE_TAG" --draft --target "$GITHUB_SHA" --title 'Farad 2.2.2 build 24 — review packages' --notes-file docs/mobile/APP_RELEASE_20261222.md
   android:
     needs: prepare
-    if: "!contains(github.event.head_commit.message, '[apple-only]') && !contains(github.event.head_commit.message, '[windows-only]')"
+    if: "!contains(github.event.head_commit.message, '[apple-only]') && !contains(github.event.head_commit.message, '[windows-only]') && !contains(github.event.head_commit.message, '[verify-only]')"
     concurrency:
       group: farad-android-sign-2.2.2-build24
       cancel-in-progress: false
@@ -118,7 +118,7 @@ jobs:
           retention-days: 1
   apple:
     needs: prepare
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[windows-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[windows-only]') && !contains(github.event.head_commit.message, '[verify-only]')"
     runs-on: macos-latest
     timeout-minutes: 55
     permissions:
@@ -157,7 +157,7 @@ jobs:
           gh release upload "$FARAD_RELEASE_TAG" "$RUNNER_TEMP/APPLE_STATUS.txt" --repo Jerronce/Farad-App
   windows:
     needs: prepare
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[apple-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[apple-only]') && !contains(github.event.head_commit.message, '[verify-only]')"
     runs-on: windows-latest
     timeout-minutes: 50
     permissions:
@@ -183,3 +183,32 @@ jobs:
           $packagePath = Join-Path $env:RUNNER_TEMP 'Farad-2.2.2-build24-Windows-UNSIGNED.zip'
           Compress-Archive -LiteralPath 'build/windows/x64/runner/Release' -DestinationPath $packagePath
           gh release upload $env:FARAD_RELEASE_TAG $packagePath --repo Jerronce/Farad-App
+  verify:
+    needs: prepare
+    if: contains(github.event.head_commit.message, '[verify-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FARAD_PACKAGE_OUTPUT: ${{ runner.temp }}/farad-verification
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Check actual retained Android packages, not simulated outputs
+        run: |
+          mkdir -p "$FARAD_PACKAGE_OUTPUT"
+          gh release download "$FARAD_RELEASE_TAG" --repo Jerronce/Farad-App --dir "$FARAD_PACKAGE_OUTPUT" --pattern '*.apk' --pattern '*.aab' --pattern 'ANDROID_PACKAGES.json' --pattern 'ANDROID_CERTIFICATE.json'
+          python3 scripts/mobile/verify-packages.py
+          gh release upload "$FARAD_RELEASE_TAG" "$FARAD_PACKAGE_OUTPUT/PACKAGE_SECURITY_VERIFICATION.json" --repo Jerronce/Farad-App
+          gh release view "$FARAD_RELEASE_TAG" --json name,isDraft,assets > "$FARAD_PACKAGE_OUTPUT/DRAFT_RELEASE_CONTENTS.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-package-security-verification
+          path: |
+            ${{ runner.temp }}/farad-verification/PACKAGE_SECURITY_VERIFICATION.json
+            ${{ runner.temp }}/farad-verification/DRAFT_RELEASE_CONTENTS.json
+          retention-days: 1
