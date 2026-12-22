@@ -1,0 +1,78 @@
+name: Prae reusable Hosting release
+on:
+  workflow_call:
+    inputs:
+      product: {required: true, type: string}
+      control_ref: {required: true, type: string}
+      action: {required: true, type: string}
+      source_run: {required: true, type: string}
+      from_version: {required: false, default: '', type: string}
+      rollback_version: {required: false, default: '', type: string}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+concurrency:
+  group: prae-hosting-${{ inputs.product }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - name: Fail closed unless the owner review environment is configured
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
+          PRODUCT: ${{ inputs.product }}
+          ACTION: ${{ inputs.action }}
+          CONTROL_REF: ${{ inputs.control_ref }}
+        run: node control/automation/release/check-gate.mjs "$PRODUCT" "$ACTION" "$CONTROL_REF"
+  deploy:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.product }}-${{ (inputs.action == 'preview' || inputs.action == 'inspect') && 'preview' || 'production' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Jerronce/Farad-App
+          ref: ${{ inputs.control_ref }}
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.action != 'rollback' && inputs.action != 'inspect'
+        with:
+          name: prae-web-${{ inputs.product }}
+          path: overlay
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Preserve live files, deploy approved overlay, verify and roll back failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRAE_CONTROL_SHA: ${{ vars.PRAE_CONTROL_SHA }}
+          FIREBASE_HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_HOSTING_SERVICE_ACCOUNT }}
+          FIREBASE_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          PRODUCT: ${{ inputs.product }}
+          ACTION: ${{ inputs.action }}
+          CONTROL_REF: ${{ inputs.control_ref }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          FROM_VERSION: ${{ inputs.from_version }}
+          TO_VERSION: ${{ inputs.rollback_version }}
+        run: node control/automation/release/deploy.mjs "$PRODUCT" "$ACTION" "$CONTROL_REF" "$SOURCE_RUN" overlay "$FROM_VERSION" "$TO_VERSION"
+      - name: Retain rollback and verification receipt even when verification fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prae-hosting-receipt-${{ inputs.product }}-${{ github.run_id }}
+          path: receipts/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,0 +1,30 @@
+name: Prae release system checks
+on:
+  push:
+    branches: [codex/ecosystem-cicd-20261222]
+    paths: ['automation/release/**', '.github/workflows/prae-*.yml']
+  pull_request:
+    paths: ['automation/release/**', '.github/workflows/prae-*.yml']
+permissions:
+  contents: read
+concurrency:
+  group: prae-control-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: node --test automation/release/tests/*.test.mjs
+      - name: Check workflow YAML and unsafe workflow patterns
+        run: |
+          python3 automation/release/check-workflows.py
+          curl -fL --retry 2 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes= .github/workflows/prae-*.yml
+

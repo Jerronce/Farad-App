@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Prepared template, not an activated feed. Substitute only verified existing MSIX identity/publisher/HTTPS URLs. -->
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018" Version="VERIFIED_VERSION" Uri="VERIFIED_HTTPS_APPINSTALLER_URL">
+  <MainPackage Name="VERIFIED_EXISTING_MSIX_NAME" Publisher="VERIFIED_EXISTING_PUBLISHER" Version="VERIFIED_VERSION" ProcessorArchitecture="x64" Uri="VERIFIED_HTTPS_SIGNED_MSIX_URL" />
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="24" ShowPrompt="true" UpdateBlocksActivation="false" />
+  </UpdateSettings>
+</AppInstaller>

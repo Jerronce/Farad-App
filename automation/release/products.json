@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "owner": "Jerronce",
+  "products": {
+    "farad": {
+      "repository": "Jerronce/Farad-App",
+      "branch": "codex/farad-app-20261222",
+      "project": "farad-5bc61",
+      "site": "farad",
+      "origin": "https://farad.praetechnologies.online",
+      "version": "2.2.2",
+      "native": "flutter",
+      "packageId": "com.example.farad",
+      "questPackageId": "com.example.farad.xr",
+      "certificateSha256": "9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC",
+      "webPaths": [
+        "index.html",
+        "src/",
+        "public/",
+        "package.json",
+        "package-lock.json",
+        "vite.config.",
+        "automation/release-config.json"
+      ],
+      "nativePaths": [
+        "lib/",
+        "android/",
+        "ios/",
+        "macos/",
+        "windows/",
+        "assets/",
+        "pubspec.yaml",
+        "pubspec.lock",
+        "functions/logistics/plans.json",
+        "functions/logistics/countries.json",
+        "scripts/mobile/",
+        "automation/native-recipe.json"
+      ],
+      "nativePlatforms": [
+        "android",
+        "ios",
+        "macos",
+        "windows",
+        "quest"
+      ],
+      "webMode": "vite",
+      "webOutput": "dist",
+      "protectedFiles": []
+    },
+    "prachat": {
+      "repository": "Jerronce/Prachat",
+      "branch": "release/prachat-conversation",
+      "project": "praehire-ai",
+      "site": "prachat",
+      "origin": "https://prachat.praetechnologies.online",
+      "version": "1.0.0",
+      "native": "blocked-cordova-audit",
+      "packageId": "com.prachatai.app",
+      "nativePlatforms": [],
+      "webPaths": [
+        "www/",
+        "scripts/build.cjs",
+        "package.json",
+        "package-lock.json",
+        "automation/release-config.json"
+      ],
+      "nativePaths": [
+        "config.xml",
+        "platforms/",
+        "plugins/"
+      ],
+      "webMode": "static-build",
+      "webOutput": "dist/hosting",
+      "protectedFiles": []
+    },
+    "praehire": {
+      "repository": "Jerronce/PraeHire",
+      "branch": "codex/praehire-web-20261221",
+      "project": "praehire-ai",
+      "site": "praehire-ai",
+      "origin": "https://praehire.com",
+      "version": "1.0.0",
+      "native": "blocked-legacy-shell-audit",
+      "packageId": "com.praehire.app",
+      "nativePlatforms": [],
+      "webPaths": [
+        "index.html",
+        "intro.css",
+        "login.html",
+        "js/auth.js",
+        "js/firebase-config.js",
+        "js/intro.mjs",
+        "js/member-session.mjs",
+        "js/password-controls.mjs",
+        "automation/release-config.json"
+      ],
+      "nativePaths": [
+        "android/",
+        "apk-shell/",
+        "capacitor.config.json"
+      ],
+      "webMode": "overlay",
+      "webOutput": ".",
+      "allowFiles": [
+        "index.html",
+        "intro.css",
+        "login.html",
+        "js/auth.js",
+        "js/firebase-config.js",
+        "js/intro.mjs",
+        "js/member-session.mjs",
+        "js/password-controls.mjs"
+      ],
+      "protectedFiles": [
+        "/dashboard.html",
+        "/payment.html",
+        "/success.html"
+      ]
+    },
+    "mexty": {
+      "repository": "Jerronce/mexty",
+      "branch": "codex/mexty-web-20261221",
+      "project": "mexty101",
+      "site": "mexty",
+      "origin": "https://mexty.praetechnologies.online",
+      "version": "1.0.0",
+      "native": "pwa-only",
+      "nativePlatforms": [],
+      "webPaths": [
+        "index.html",
+        "src/",
+        "public/",
+        "package.json",
+        "package-lock.json",
+        "vite.config.",
+        "automation/release-config.json"
+      ],
+      "nativePaths": [],
+      "webMode": "vite",
+      "webOutput": "dist",
+      "protectedFiles": [
+        "/env.js"
+      ]
+    }
+  }
+}
