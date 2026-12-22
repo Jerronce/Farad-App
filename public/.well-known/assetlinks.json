@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.example.farad.xr",
+      "sha256_cert_fingerprints": [
+        "9A:EC:6A:D8:E1:61:A6:D9:6D:2B:95:10:8C:32:6A:25:8A:84:E9:49:1B:4B:77:18:1E:4D:AA:C0:56:2E:79:AC"
+      ]
+    }
+  }
+]
