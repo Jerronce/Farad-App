@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 env:
   FARAD_RELEASE_TAG: farad-2.2.2-build24
+  FARAD_BUILD_SCOPE: ${{ github.event.head_commit.message }}
 jobs:
   prepare:
     if: github.repository == 'Jerronce/Farad-App' && github.event.repository.private == false
@@ -24,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
+          if [[ "$FARAD_BUILD_SCOPE" != *"[apple-only]"* && "$FARAD_BUILD_SCOPE" != *"[windows-only]"* ]] && gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
             echo 'Signing already exists for this version. Recover and reuse that key; do not create a duplicate.'
             exit 1
           fi

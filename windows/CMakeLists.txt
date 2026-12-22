@@ -1,5 +1,8 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
+# The pinned Firebase C++ SDK declares older compatibility. CMake 4 requires
+# an explicit supported floor rather than rejecting that dependency at configure.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "Pinned Firebase SDK compatibility floor")
 project(farad LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
