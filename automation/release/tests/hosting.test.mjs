@@ -16,13 +16,13 @@ function fixture(){
   }
   fs.writeFileSync(path.join(dir,'bundle.json'),JSON.stringify(bundle));return {dir,bodies,bundle};
 }
-function provider({concurrent=false}={}){
+function provider({concurrent=false,cleanUrls=false}={}){
   const calls=[];let current=old;
   const call=async(route,opt={})=>{
     calls.push({route,method:opt.method||'GET',body:opt.body?JSON.parse(opt.body):undefined});
     if(route==='projects/mexty101/sites/mexty')return {name:'projects/mexty101/sites/mexty',defaultUrl:'https://mexty.web.app'};
     if(route==='sites/mexty/channels/live')return {release:{version:{name:current}}};
-    if(route===old)return {name:old,status:'FINALIZED',fileCount:2,config:{headers:[{glob:'**',headers:{'Content-Security-Policy':"default-src 'self'"}}],rewrites:[{glob:'**',path:'/index.html'}]}};
+    if(route===old)return {name:old,status:'FINALIZED',fileCount:2,config:{cleanUrls,headers:[{glob:'**',headers:{'Content-Security-Policy':"default-src 'self'"}}],rewrites:[{glob:'**',path:'/index.html'}]}};
     if(route.startsWith(old+'/files'))return {files:[{path:'/index.html',hash,status:'ACTIVE'},{path:'/env.js',hash,status:'ACTIVE'}]};
     if(route==='sites/mexty/versions'){if(concurrent)current='sites/mexty/versions/other';return {name:next};}
     if(route===next+':populateFiles')return {uploadRequiredHashes:[]};
@@ -58,3 +58,10 @@ test('preview propagation retries retain exact content verification',async()=>{
   try{await release('mexty',f.dir,sourceSha,'live',p.call,'sample-token',{pause:async()=>{}});assert.equal(attempts,6);assert.equal(p.getCurrent(),next);assert.equal(p.calls.filter(c=>c.method==='POST'&&c.route.includes('/releases?')).length,1);}
   finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
 });
+test('clean URLs verify root HTML without allowing arbitrary redirects',async()=>{
+  const f=fixture(),p=provider({cleanUrls:true}),fetchOld=globalThis.fetch,cwd=process.cwd(),work=fs.mkdtempSync(path.join(os.tmpdir(),'prae-receipt-test-'));process.chdir(work);const requested=[];
+  globalThis.fetch=async(url,options)=>{const name=new URL(url).pathname;requested.push(name);assert.equal(options.redirect,'error');return new Response(f.bodies[name==='/'?'/index.html':name],{status:200});};
+  try{await release('mexty',f.dir,sourceSha,'live',p.call,'sample-token');assert.deepEqual(requested,['/','/prae-sw.js','/prae-update.js','/release.json']);assert.equal(p.getCurrent(),next);}
+  finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
+});
+

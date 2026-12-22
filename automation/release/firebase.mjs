@@ -85,9 +85,10 @@ export async function release(id,dir,sourceSha,action,call,token,options={}){
     if(!origin?.startsWith('https://'))throw Error('Preview URL unavailable');
     for(const pathname of ['/index.html','/prae-sw.js','/prae-update.js','/release.json']){
       const f=bundle.files.find(f=>f.path===pathname);if(!f)throw Error('Missing update asset');
+      const verificationPath=pathname==='/index.html'&&plan.config.cleanUrls===true?'/':pathname;
       let matched=false,lastStatus='network';
       for(let attempt=0;attempt<8;attempt++){
-        try{const r=await fetch(origin+pathname,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});lastStatus=r.status;matched=r.ok&&sha(Buffer.from(await r.arrayBuffer()))===f.sha256;}catch{lastStatus='network';}
+        try{const r=await fetch(origin+verificationPath,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});lastStatus=r.status;matched=r.ok&&sha(Buffer.from(await r.arrayBuffer()))===f.sha256;}catch{lastStatus='network';}
         if(matched)break;
         if(attempt<7)await (options.pause||((ms)=>new Promise(resolve=>setTimeout(resolve,ms))))(1500);
       }
@@ -106,3 +107,4 @@ export async function rollback(id,fromVersion,toVersion,call){
   if((await call(toVersion)).status!=='FINALIZED')throw Error('Rollback target is not finalized');
   return call(`sites/${p.site}/channels/live/releases?versionName=${encodeURIComponent(toVersion)}`,{method:'POST',body:JSON.stringify({message:'Owner-approved Hosting rollback'})});
 }
+
