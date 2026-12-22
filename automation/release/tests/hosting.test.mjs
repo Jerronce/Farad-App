@@ -39,7 +39,7 @@ test('full mock deployment preserves runtime and retains rollback receipt',async
 });
 test('failed post-deployment static check automatically restores previous release',async()=>{
   const f=fixture(),p=provider(),fetchOld=globalThis.fetch,cwd=process.cwd(),work=fs.mkdtempSync(path.join(os.tmpdir(),'prae-receipt-test-'));process.chdir(work);globalThis.fetch=async()=>new Response('wrong content',{status:200});
-  try{await assert.rejects(release('mexty',f.dir,sourceSha,'live',p.call,'sample-token'));assert.equal(p.getCurrent(),old);assert.equal(p.calls.filter(c=>c.method==='POST'&&c.route.includes('/releases?')).length,2);assert.equal(JSON.parse(fs.readFileSync('receipts/deployment.json')).verified,false);}
+  try{await assert.rejects(release('mexty',f.dir,sourceSha,'live',p.call,'sample-token',{pause:async()=>{}}));assert.equal(p.getCurrent(),old);assert.equal(p.calls.filter(c=>c.method==='POST'&&c.route.includes('/releases?')).length,2);assert.equal(JSON.parse(fs.readFileSync('receipts/deployment.json')).verified,false);}
   finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
 });
 test('concurrent live release is never overwritten',async()=>{
@@ -51,4 +51,10 @@ test('tampered compressed artifact is rejected before provider mutation',async()
   const f=fixture(),p=provider(),cwd=process.cwd(),work=fs.mkdtempSync(path.join(os.tmpdir(),'prae-receipt-test-'));process.chdir(work);fs.writeFileSync(path.join(f.dir,'files',f.bundle.files[0].hostingHash+'.gz'),gzipSync(Buffer.from('tampered')));
   try{await assert.rejects(release('mexty',f.dir,sourceSha,'live',p.call,'sample-token'));assert.equal(p.calls.some(c=>c.method==='POST'),false);}
   finally{process.chdir(cwd);cleanup(f.dir,work);}
+});
+test('preview propagation retries retain exact content verification',async()=>{
+  const f=fixture(),p=provider(),fetchOld=globalThis.fetch,cwd=process.cwd(),work=fs.mkdtempSync(path.join(os.tmpdir(),'prae-receipt-test-'));process.chdir(work);let attempts=0;
+  globalThis.fetch=async url=>new Response(++attempts<=2?'warming up':f.bodies[new URL(url).pathname],{status:200});
+  try{await release('mexty',f.dir,sourceSha,'live',p.call,'sample-token',{pause:async()=>{}});assert.equal(attempts,6);assert.equal(p.getCurrent(),next);assert.equal(p.calls.filter(c=>c.method==='POST'&&c.route.includes('/releases?')).length,1);}
+  finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
 });

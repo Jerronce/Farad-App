@@ -17,6 +17,10 @@ export function mergeOverlay(snapshot,bundle,id){
   for(const f of bundle.files)files[f.path]=f.hostingHash;
   for(const name of p.protectedFiles)if(before[name]!==files[name])throw Error('Protected account file changed');
   const config=structuredClone(snapshot.version.config);
+  // The existing PraeHire site has no custom headers block. Preserve that legacy
+  // configuration; add only the three new update-asset rules. Other sites must
+  // retain their established headers instead of silently losing them.
+  if(config.headers===undefined && id==='praehire' && config.cleanUrls===true && Array.isArray(config.rewrites))config.headers=[];
   if(!Array.isArray(config.headers))throw Error('Serving security headers missing');
   for(const name of ['/prae-sw.js','/prae-update.js','/release.json'])config.headers.push({glob:name,headers:{'Cache-Control':'no-cache, no-store, must-revalidate','X-Content-Type-Options':'nosniff'}});
   return {files,config,rollbackVersion:snapshot.version.name};
@@ -52,7 +56,7 @@ export async function snapshot(id,call){
   do{const page=await call(name+'/files?pageSize=1000'+(next?'&pageToken='+encodeURIComponent(next):''));pages.push(page);next=page.nextPageToken||'';if(pages.length>50)throw Error('Unexpected Hosting size');}while(next);
   return {project:p.project,site:p.site,version,channel,pages};
 }
-export async function release(id,dir,sourceSha,action,call,token){
+export async function release(id,dir,sourceSha,action,call,token,options={}){
   const p=product(id),bundle=JSON.parse(fs.readFileSync(path.join(dir,'bundle.json'),'utf8'));
   assertBundle(bundle,id,sourceSha);
   const old=await snapshot(id,call),plan=mergeOverlay(old,bundle,id);
@@ -81,7 +85,13 @@ export async function release(id,dir,sourceSha,action,call,token){
     if(!origin?.startsWith('https://'))throw Error('Preview URL unavailable');
     for(const pathname of ['/index.html','/prae-sw.js','/prae-update.js','/release.json']){
       const f=bundle.files.find(f=>f.path===pathname);if(!f)throw Error('Missing update asset');
-      const r=await fetch(origin+pathname,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});if(!r.ok||sha(Buffer.from(await r.arrayBuffer()))!==f.sha256)throw Error('Live verification failed');
+      let matched=false,lastStatus='network';
+      for(let attempt=0;attempt<8;attempt++){
+        try{const r=await fetch(origin+pathname,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});lastStatus=r.status;matched=r.ok&&sha(Buffer.from(await r.arrayBuffer()))===f.sha256;}catch{lastStatus='network';}
+        if(matched)break;
+        if(attempt<7)await (options.pause||((ms)=>new Promise(resolve=>setTimeout(resolve,ms))))(1500);
+      }
+      if(!matched)throw Error('Static verification failed after bounded retry: '+pathname+' status '+lastStatus);
     }
     verified=true;
   }catch(error){
