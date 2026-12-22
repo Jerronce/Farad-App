@@ -87,10 +87,14 @@ export async function release(id,dir,sourceSha,action,call,token,options={}){
       const f=bundle.files.find(f=>f.path===pathname);if(!f)throw Error('Missing update asset');
       const verificationPath=pathname==='/index.html'&&plan.config.cleanUrls===true?'/':pathname;
       let matched=false,lastStatus='network';
-      for(let attempt=0;attempt<8;attempt++){
+      // New preview hostnames may initially serve Firebase's 404 while their
+      // channel propagates. Keep the content check strict but allow up to 57s
+      // between preview attempts; existing production hosts retain 8 attempts.
+      const attempts=action==='preview'?20:8,delay=action==='preview'?3000:1500;
+      for(let attempt=0;attempt<attempts;attempt++){
         try{const r=await fetch(origin+verificationPath,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});lastStatus=r.status;matched=r.ok&&sha(Buffer.from(await r.arrayBuffer()))===f.sha256;}catch{lastStatus='network';}
         if(matched)break;
-        if(attempt<7)await (options.pause||((ms)=>new Promise(resolve=>setTimeout(resolve,ms))))(1500);
+        if(attempt<attempts-1)await (options.pause||((ms)=>new Promise(resolve=>setTimeout(resolve,ms))))(delay);
       }
       if(!matched)throw Error('Static verification failed after bounded retry: '+pathname+' status '+lastStatus);
     }
@@ -107,4 +111,3 @@ export async function rollback(id,fromVersion,toVersion,call){
   if((await call(toVersion)).status!=='FINALIZED')throw Error('Rollback target is not finalized');
   return call(`sites/${p.site}/channels/live/releases?versionName=${encodeURIComponent(toVersion)}`,{method:'POST',body:JSON.stringify({message:'Owner-approved Hosting rollback'})});
 }
-

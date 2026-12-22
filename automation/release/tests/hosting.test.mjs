@@ -16,7 +16,7 @@ function fixture(){
   }
   fs.writeFileSync(path.join(dir,'bundle.json'),JSON.stringify(bundle));return {dir,bodies,bundle};
 }
-function provider({concurrent=false,cleanUrls=false}={}){
+function provider({concurrent=false,cleanUrls=false,preview=false}={}){
   const calls=[];let current=old;
   const call=async(route,opt={})=>{
     calls.push({route,method:opt.method||'GET',body:opt.body?JSON.parse(opt.body):undefined});
@@ -27,6 +27,8 @@ function provider({concurrent=false,cleanUrls=false}={}){
     if(route==='sites/mexty/versions'){if(concurrent)current='sites/mexty/versions/other';return {name:next};}
     if(route===next+':populateFiles')return {uploadRequiredHashes:[]};
     if(route.startsWith(next+'?updateMask'))return {name:next,status:'FINALIZED'};
+    if(preview&&route==='sites/mexty/channels/prae-'+sourceSha.slice(0,12))return {url:'https://mexty--preview.web.app'};
+    if(preview&&route.startsWith('sites/mexty/channels/prae-'+sourceSha.slice(0,12)+'/releases?'))return {name:'preview-receipt'};
     if(route.startsWith('sites/mexty/channels/live/releases?versionName=')){current=decodeURIComponent(route.split('versionName=')[1]);return {name:'release-receipt'};}
     throw Error('Unexpected mocked request: '+route);
   };return {call,calls,getCurrent:()=>current};
@@ -65,3 +67,9 @@ test('clean URLs verify root HTML without allowing arbitrary redirects',async()=
   finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
 });
 
+test('new preview host may initially return 404 without weakening hashes or touching live',async()=>{
+  const f=fixture(),p=provider({preview:true}),fetchOld=globalThis.fetch,cwd=process.cwd(),work=fs.mkdtempSync(path.join(os.tmpdir(),'prae-receipt-test-'));process.chdir(work);let attempts=0;const pauses=[];
+  globalThis.fetch=async url=>++attempts<=12?new Response('preview provisioning',{status:404}):new Response(f.bodies[new URL(url).pathname],{status:200});
+  try{await release('mexty',f.dir,sourceSha,'preview',p.call,'sample-token',{pause:async ms=>pauses.push(ms)});assert.equal(attempts,16);assert.equal(pauses.length,12);assert.ok(pauses.every(ms=>ms===3000));assert.equal(p.getCurrent(),old);assert.equal(JSON.parse(fs.readFileSync('receipts/deployment.json')).verified,true);}
+  finally{globalThis.fetch=fetchOld;process.chdir(cwd);cleanup(f.dir,work);}
+});
