@@ -1,0 +1,8 @@
+{
+  "product": "farad",
+  "repository": "Jerronce/Farad-App",
+  "sourceBranch": "codex/farad-app-20261222",
+  "controlCommit": "84c56dc10db93a0d3ad8372675b5792711b5cc20",
+  "productionRequiresOwnerApproval": true,
+  "storeUploadsEnabled": false
+}
