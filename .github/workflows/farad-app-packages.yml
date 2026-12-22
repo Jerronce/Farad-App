@@ -118,7 +118,7 @@ jobs:
           retention-days: 1
   apple:
     needs: prepare
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[windows-only]') && !contains(github.event.head_commit.message, '[verify-only]') && !contains(github.event.head_commit.message, '[collect-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[windows-only]') && !contains(github.event.head_commit.message, '[verify-only]') && !contains(github.event.head_commit.message, '[collect-only]') && !contains(github.event.head_commit.message, '[brand-apple-only]')"
     runs-on: macos-latest
     timeout-minutes: 55
     permissions:
@@ -295,4 +295,47 @@ jobs:
         with:
           name: Farad-final-draft-contents
           path: ${{ runner.temp }}/FINAL_DRAFT_CONTENTS.json
+          retention-days: 1
+  brand-apple:
+    needs: prepare
+    if: contains(github.event.head_commit.message, '[brand-apple-only]')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Compile Farad's existing logo into the unsigned iPhone archive
+        run: |
+          export FARAD_APPLE_BRANDING="$RUNNER_TEMP/farad-apple-branding"
+          mkdir -p "$FARAD_APPLE_BRANDING"
+          gh release download "$FARAD_RELEASE_TAG" --repo Jerronce/Farad-App --dir "$FARAD_APPLE_BRANDING" --pattern '*iPhone-iPad-UNSIGNED.zip'
+          FARAD_APPLE_PLATFORM=ios python3 scripts/mobile/brand-apple-archives.py
+          gh release upload "$FARAD_RELEASE_TAG" "$FARAD_APPLE_BRANDING/Farad-2.2.2-build24-iPhone-iPad-BRANDED-UNSIGNED.zip" --repo Jerronce/Farad-App
+      - name: Finish Mac branding after its independent native compilation
+        run: |
+          export FARAD_APPLE_BRANDING="$RUNNER_TEMP/farad-apple-branding"
+          available=false
+          for attempt in $(seq 1 40); do
+            if gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx 'Farad-2.2.2-build24-macOS-UNSIGNED.zip'; then available=true; break; fi
+            sleep 30
+          done
+          if [ "$available" != true ]; then echo 'Native Mac archive is not ready; no successful Mac package is invented.'; exit 1; fi
+          gh release download "$FARAD_RELEASE_TAG" --repo Jerronce/Farad-App --dir "$FARAD_APPLE_BRANDING" --pattern '*macOS-UNSIGNED.zip'
+          FARAD_APPLE_PLATFORM=macos python3 scripts/mobile/brand-apple-archives.py
+          gh release upload "$FARAD_RELEASE_TAG" "$FARAD_APPLE_BRANDING/Farad-2.2.2-build24-macOS-BRANDED-UNSIGNED.zip" "$FARAD_APPLE_BRANDING/APPLE_BRANDING_VERIFICATION.json" --repo Jerronce/Farad-App
+          gh release view "$FARAD_RELEASE_TAG" --json name,isDraft,assets,url,tagName,targetCommitish > "$FARAD_APPLE_BRANDING/BRANDED_DRAFT_CONTENTS.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Farad-Apple-branding-evidence
+          path: |
+            ${{ runner.temp }}/farad-apple-branding/APPLE_BRANDING_VERIFICATION.json
+            ${{ runner.temp }}/farad-apple-branding/Farad-iPhone-iPad-branding-resources.zip
+            ${{ runner.temp }}/farad-apple-branding/Farad-macOS-branding-resources.zip
+            ${{ runner.temp }}/farad-apple-branding/BRANDED_DRAFT_CONTENTS.json
+            ${{ runner.temp }}/farad-apple-branding/FARAD_APPLE_SOURCE_ICONS.zip
           retention-days: 1
