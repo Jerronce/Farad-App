@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');
 const output=process.env.FARAD_PACKAGE_OUTPUT,privateDir=path.join(process.env.RUNNER_TEMP,'farad-private-signing');
 if(!output||process.env.GITHUB_REPOSITORY!=='Jerronce/Farad-App')throw Error('Unexpected release context');
+if(process.env.FARAD_RELEASE_TAG!=='farad-2.2.2-build24'||fs.existsSync('docs/mobile/android-distribution-certificate.json'))throw Error('Initial signing is retired. Reuse the owner-held distribution/upload key for updates; never generate a replacement automatically.');
 fs.mkdirSync(output,{recursive:true});fs.mkdirSync(privateDir,{recursive:true,mode:0o700});
 function run(cmd,args,env=process.env){const r=cp.spawnSync(cmd,args,{env,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:8*1024*1024});if(r.status!==0)throw Error('Signing or verification step failed: '+path.basename(cmd));return r.stdout;}
 const keyFile=path.join(privateDir,'farad-upload.p12'),alias='farad-upload',password=crypto.randomBytes(36).toString('base64url');

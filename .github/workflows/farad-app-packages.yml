@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$FARAD_BUILD_SCOPE" != *"[apple-only]"* && "$FARAD_BUILD_SCOPE" != *"[windows-only]"* && "$FARAD_BUILD_SCOPE" != *"[verify-only]"* && "$FARAD_BUILD_SCOPE" != *"[collect-only]"* ]] && gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_SIGNING_RECOVERY'; then
+          if [[ "$FARAD_BUILD_SCOPE" != *"[apple-only]"* && "$FARAD_BUILD_SCOPE" != *"[windows-only]"* && "$FARAD_BUILD_SCOPE" != *"[verify-only]"* && "$FARAD_BUILD_SCOPE" != *"[collect-only]"* ]] && gh release view "$FARAD_RELEASE_TAG" --json assets --jq '.assets[].name' | grep -q 'ANDROID_CERTIFICATE.json'; then
             echo 'Signing already exists for this version. Recover and reuse that key; do not create a duplicate.'
             exit 1
           fi
@@ -186,7 +186,7 @@ jobs:
           gh release upload $env:FARAD_RELEASE_TAG $packagePath --repo Jerronce/Farad-App
   verify:
     needs: prepare
-    if: contains(github.event.head_commit.message, '[verify-only]')
+    if: contains(github.event.head_commit.message, '[verify-only]') && !contains(github.event.head_commit.message, '[retire-signing-export]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -271,4 +271,28 @@ jobs:
           path: |
             ${{ runner.temp }}/farad-collection/COLLECTION_MANIFEST.json
             ${{ runner.temp }}/farad-collection/DRAFT_RELEASE_CONTENTS.json
+          retention-days: 1
+  retire-signing-export:
+    needs: prepare
+    if: contains(github.event.head_commit.message, '[retire-signing-export]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Retire only the recovered encrypted signing export
+        run: |
+          test -f docs/mobile/android-distribution-certificate.json
+          gh release delete-asset "$FARAD_RELEASE_TAG" ANDROID_SIGNING_RECOVERY.enc.json --repo Jerronce/Farad-App --yes
+          gh api --method DELETE repos/Jerronce/Farad-App/actions/artifacts/17536151065
+          gh release view "$FARAD_RELEASE_TAG" --json name,isDraft,assets,url,tagName,targetCommitish > "$RUNNER_TEMP/FINAL_DRAFT_CONTENTS.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Farad-final-draft-contents
+          path: ${{ runner.temp }}/FINAL_DRAFT_CONTENTS.json
           retention-days: 1
