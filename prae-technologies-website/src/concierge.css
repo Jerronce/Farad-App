@@ -14,3 +14,6 @@ html[data-company-theme=light] :is(.company-theme-label,#company-prompt-form>lab
 html[data-company-theme=light] .site-header{background:#f5f8fcf5!important}
 
 .company-mcp-details{margin-top:24px;border:1px solid var(--line);border-radius:16px;padding:20px}.company-mcp-details summary{cursor:pointer;min-height:44px;font-weight:700;color:var(--text)}.company-mcp-details p{line-height:1.7}.company-mcp-details input{display:block;width:100%;max-width:100%;min-width:0;padding:12px;font:inherit;font-size:.8rem;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;margin:10px 0}.company-mcp-details .button{margin:8px 8px 0 0}
+/* Small watches/phones and large-text browsers can wrap instead of clipping. */
+html,body,#app{max-width:100%;overflow-wrap:anywhere}.company-social-providers{display:grid;gap:10px}
+@media(max-width:320px){.hero-actions .button{min-width:0}.founder-strip{flex-wrap:wrap}.ecosystem-visual{min-width:0}.company-account-dialog{width:calc(100% - 16px);padding:16px}.company-controls,.assistant-controls{flex-wrap:wrap}.site-header{gap:8px}.company-mcp-details{padding:12px}}

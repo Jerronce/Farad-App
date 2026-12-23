@@ -43,7 +43,7 @@
           },
           {
             "key": "Permissions-Policy",
-            "value": "accelerometer=(), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(), usb=()"
+            "value": "accelerometer=(self), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(self), usb=(), gyroscope=(self), xr-spatial-tracking=(self), gamepad=(self)"
           },
           {
             "key": "Referrer-Policy",
@@ -80,7 +80,7 @@
           },
           {
             "key": "Permissions-Policy",
-            "value": "accelerometer=(), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(), usb=()"
+            "value": "accelerometer=(self), ambient-light-sensor=(), autoplay=(), browsing-topics=(), camera=(), magnetometer=(self), usb=(), gyroscope=(self), xr-spatial-tracking=(self), gamepad=(self)"
           },
           {
             "key": "Referrer-Policy",

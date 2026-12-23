@@ -12,7 +12,12 @@
           "package_name": "com.example.farad"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "541862121948-77e53nl3hk5tu3v8kb6l85vfjppib1qf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCi39QxU67_1B76KgaWKKEJ6GW_2Vj_UtQ"
@@ -20,7 +25,55 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "541862121948-77e53nl3hk5tu3v8kb6l85vfjppib1qf.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "541862121948-ha4lv8jaufdhvudlru78f1fb8sr53u1d.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.farad"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:541862121948:android:b405f73a3612857714ff19",
+        "android_client_info": {
+          "package_name": "com.example.farad_app_final"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "541862121948-77e53nl3hk5tu3v8kb6l85vfjppib1qf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCi39QxU67_1B76KgaWKKEJ6GW_2Vj_UtQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "541862121948-77e53nl3hk5tu3v8kb6l85vfjppib1qf.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "541862121948-ha4lv8jaufdhvudlru78f1fb8sr53u1d.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.farad"
+              }
+            }
+          ]
         }
       }
     }

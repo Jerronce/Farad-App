@@ -1,0 +1,5 @@
+{
+  "enabledProviders": ["google.com", "github.com", "yahoo.com"],
+  "phoneLoginEnabled": false,
+  "checkedOn": "2026-12-21"
+}

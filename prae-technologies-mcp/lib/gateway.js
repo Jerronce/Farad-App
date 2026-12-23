@@ -17,7 +17,7 @@ async function body(request,form=false){
   const reader=request.body?.getReader();let size=0;const chunks=[];if(reader)while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>24000){await reader.cancel();fail(413,'BODY_TOO_LARGE','Use a shorter request.');}chunks.push(value);}
   const raw=Buffer.concat(chunks).toString();try{const result=form?Object.fromEntries(new URLSearchParams(raw)):JSON.parse(raw);if(!result||typeof result!=='object'||Array.isArray(result))throw Error();return result;}catch{fail(400,'INVALID_BODY','That request could not be read.');}
 }
-export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],testOnly=false,consentPage=issuer,domainTransport=false}){
+export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],testOnly=false,consentPage=issuer,domainTransport=false,verifyFirebase}){
   const protocol=createProtocol(runtime);
   return async function handler(request){
     const url=new URL(request.url),route=(url.pathname.replace(/^\/(?:functions\/v1\/)?prae-mcp(?:-staging)?(?=\/|$)/,'')||'/').replace(/^\/api\/mcp$/,'/mcp'),origin=request.headers.get('Origin');
@@ -39,8 +39,12 @@ export function createGateway({runtime,oauth,resource,issuer,apiKeyHashes=[],tes
       if(route==='/oauth/token'&&request.method==='POST'){await runtime.rate('token:'+digest(ip),20);return json(await oauth.token(await body(request,true),request.headers.get('Authorization')?.match(/^Basic +(.+)$/i)?.[1]));}
       if(route==='/oauth/revoke'&&request.method==='POST'){await oauth.revoke((await body(request,true)).token);return json({});}
       if(route==='/concierge'&&request.method==='POST'){
+        const token=request.headers.get('Authorization')?.match(/^Bearer +(\S+)$/i)?.[1];
+        if(!token||!verifyFirebase)fail(401,'SIGN_IN_REQUIRED','Sign in to continue the conversation.');
+        let account;try{account=await verifyFirebase(token,true);}catch{fail(401,'SIGN_IN_REQUIRED','Please sign in again to continue.');}
+        if(!account?.uid)fail(401,'SIGN_IN_REQUIRED','Please sign in again to continue.');
         const input=await body(request);if(typeof input.task!=='string'||!input.task.trim()||input.task.length>1500||Object.keys(input).some(k=>k!=='task'))fail(400,'INVALID_INPUT','Write a short question or task.');
-        await runtime.rate('public:'+digest(ip),6);return json(await runtime.concierge(input.task,{clientId:'public:'+digest(ip)}));
+        await runtime.rate('company:'+account.uid,6);return json(await runtime.concierge(input.task,{uid:account.uid,clientId:'company:'+account.uid,mode:'company'}));
       }
       if(!['/mcp','/sse','/api/tools','/api/status','/status','/tools'].includes(route))fail(404,'NOT_FOUND','This route is not available.');
       const bearer=request.headers.get('Authorization')?.match(/^Bearer +(\S+)$/i)?.[1];

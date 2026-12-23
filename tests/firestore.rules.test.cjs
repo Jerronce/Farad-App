@@ -77,6 +77,13 @@ if (!host) {
     denied(await patch('trips/trip-a',admin,{paymentStatus:'paid'}));
     denied(await patch('subscriptions/rider-a',admin,{status:'active'}));
   });
+  test('contact-number settings cannot grant phone identity, change someone else or alter billing',async()=>{
+    allowed(await patch('users/rider-a',rider,{phone:'+442071234567'}));
+    allowed(await patch('drivers/driver-a',driver,{phone:'+2348012345678'}));
+    denied(await patch('users/rider-b',rider,{phone:'+442071234567'}));
+    denied(await patch('drivers/driver-a',rider,{phone:'+442071234567'}));
+    for(const change of [{phoneVerified:true},{providerData:[{providerId:'phone'}]},{phone:'+442071234567',subscription_status:'active'}]) denied(await patch('users/rider-a',rider,change));
+  });
   test('subscription reads are owner/admin only and all client writes are denied',async()=>{
     allowed(await get('subscriptions/rider-a',rider));allowed(await get('subscriptions/rider-a',admin));
     denied(await get('subscriptions/rider-a',stranger));denied(await get('subscriptions/rider-a',null));

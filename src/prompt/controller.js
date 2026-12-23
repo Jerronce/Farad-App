@@ -1,3 +1,5 @@
+import {wireIntroForm} from '../../web-guest/browser.mjs';
+import '../../web-guest/browser.css';
 import {plainReply,tripStatusReply} from './replies.js';
 import {controlIntent,onboardingProposal,verifiedCustomerPayments} from './actions.js';
 import {readPreferences,updatePreferences,voiceAvailable,startVoice,stopVoice,speakReply,quietSound} from './preferences.js';
@@ -27,6 +29,7 @@ export function createAssistantController(context){
   document.querySelector('#trip-time-zone')?.addEventListener('change',event=>{state.intent={...state.intent,timeZone:event.target.value};state.availableDrivers=[];state.selectedDriverId='';state.approvedQuoteId='';render();});
   document.querySelector('[data-skip-main]')?.addEventListener('click',event=>{event.preventDefault();document.querySelector('#main-content')?.focus();});
   document.querySelector('#home-prompt')?.addEventListener('input',event=>{ui.homePrompt=event.target.value;});
+  wireIntroForm(document.querySelector('#home-prompt-form'),{product:'farad',signedIn:()=>Boolean(state.authUser),signIn:()=>{ui.showAuth=true;state.roleView=ui.portal==='driver'?'driver-login':'user-login';render();document.querySelector('#auth-form')?.scrollIntoView({block:'center'});}});
   document.querySelector('#home-prompt-form')?.addEventListener('submit',event=>{event.preventDefault();ui.pendingPrompt=ui.homePrompt;ui.showAuth=true;if(!state.authUser){state.roleView=ui.portal==='driver'?'driver-login':'user-login';render();document.querySelector('#auth-form')?.scrollIntoView({block:'center'});}else{state.commandInput=ui.homePrompt;render();}});
   document.querySelectorAll('[data-quick-prompt]').forEach(button=>button.addEventListener('click',()=>{ui.homePrompt=button.dataset.quickPrompt;render();document.querySelector('#home-prompt')?.focus();}));
   document.querySelectorAll('[data-open-auth],[data-start-free]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();ui.showAuth=true;state.roleView=button.hasAttribute('data-start-free')?'user-signup':ui.portal==='driver'?'driver-login':'user-login';window.location.hash=ui.portal==='driver'?'driver-portal':'home';render();document.querySelector('#auth-form')?.scrollIntoView({block:'center'});}));

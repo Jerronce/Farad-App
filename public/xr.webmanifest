@@ -1,0 +1,12 @@
+{
+  "id": "/xr",
+  "name": "Farad Immersive Preview",
+  "short_name": "Farad XR",
+  "description": "A stationary immersive conversation workspace for planning rides and deliveries. Real trips require approved drivers and explicit confirmation.",
+  "start_url": "/?xr=1#home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08131f",
+  "theme_color": "#08131f",
+  "icons": [{"src":"/icons/Icon-512.png","sizes":"512x512","type":"image/png"}]
+}
