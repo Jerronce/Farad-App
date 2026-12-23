@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, apple-repair, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, pack-existing, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
@@ -16,7 +16,7 @@ env:
   REMEDIATION_TAG: farad-remediation-${{ github.run_id }}
 jobs:
   quality:
-    if: github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    if: inputs.scope != 'pack-existing' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -32,6 +32,19 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze lib/mobile lib/journey test/mobile test/journey
       - run: flutter test test/mobile test/journey --reporter expanded --timeout 2m
+  retain-small-copy:
+    if: inputs.scope == 'pack-existing' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Retain an unchanged audited arm64 APK within the existing download limit
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: node scripts/remediation/retain-small-copy.mjs
   firestore-rules:
     needs: quality
     runs-on: ubuntu-latest
