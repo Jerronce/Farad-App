@@ -9,9 +9,12 @@ void main() {
    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
    await tester.pumpWidget(const FaradJourneyApp());await tester.pumpAndSettle();
-   expect(find.textContaining('does not provide road directions'),findsOneWidget);expect(tester.takeException(),isNull);
+   expect(find.textContaining('Farad is not arranging real rides'),findsOneWidget);expect(tester.takeException(),isNull);
+   await tester.scrollUntilVisible(find.byType(TextField), 120, scrollable: find.byType(Scrollable).first);
    await tester.enterText(find.byType(TextField),'A truck from Meiran market to Lekki market tomorrow');
    await tester.ensureVisible(find.text('Add to plan'));await tester.tap(find.text('Add to plan'));await tester.pumpAndSettle();expect(find.text('Truck'),findsOneWidget);expect(tester.takeException(),isNull);
+   await tester.scrollUntilVisible(find.textContaining('does not provide road directions'), 120, scrollable: find.byType(Scrollable).first);
+   expect(find.textContaining('does not provide road directions'),findsOneWidget);expect(tester.takeException(),isNull);
    await tester.pumpWidget(const SizedBox());await tester.pumpAndSettle();
   });
  }

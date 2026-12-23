@@ -26,7 +26,7 @@ jobs:
         with: {node-version: '22'}
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - run: node --test tests/remediation-security.test.cjs
+      - run: node --test tests/remediation-*.test.cjs
       - run: npm run build
       - run: node automation/release/install-flutter.mjs
       - run: flutter pub get

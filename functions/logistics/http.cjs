@@ -103,6 +103,12 @@ function createHandler({
       });
       await service.rate(actor);
       let result;
+      if(route==='/account/deletion' && service.accountDeletion){
+        if(req.method==='POST')result=await service.accountDeletion.request(actor,body,decoded.auth_time);
+        else if(req.method==='GET')result=await service.accountDeletion.status(actor);
+        else throw new Fault(405,'METHOD_NOT_ALLOWED','Use GET or POST.');
+        status=200;return res.status(status).json({ok:true,...result});
+      }
       if(route==='/drivers/public-profile'&&req.method==='POST'){result=await service.publicProfile(actor,body);status=200;return res.status(status).json({ok:true,...result});}
       if(route==='/staging/account'&&req.method==='POST'&&typeof service.stagingAccount==='function'){result={account:await service.stagingAccount(actor,body.role)};} else if (route === '/intent' && req.method === 'POST') {
         const local = extractIntent(body.message, body.previous, Date.now(), body.answerTo);
