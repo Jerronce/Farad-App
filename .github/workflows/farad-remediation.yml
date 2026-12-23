@@ -4,13 +4,13 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, android, desktops, apple-companions]
+        options: [all, quality, repair, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
   contents: read
 concurrency:
-  group: farad-remediation-${{ github.ref }}
+  group: farad-remediation-${{ github.ref }}-${{ inputs.scope }}
   cancel-in-progress: false
 env:
   REMEDIATION_TAG: farad-remediation-${{ github.run_id }}
@@ -26,7 +26,7 @@ jobs:
         with: {node-version: '22'}
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - run: node --test tests/remediation-*.test.cjs
+      - run: node --test tests/remediation-*.test.*
       - run: npm run build
       - run: node automation/release/install-flutter.mjs
       - run: flutter pub get
@@ -44,7 +44,7 @@ jobs:
         run: gh release create "$REMEDIATION_TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title 'Farad signing and quality remediation - not approved for distribution' --notes 'Unpublished engineering builds. Original Android identity retained. Desktop trusted signing, verified publisher identities, service scope and device/store gates remain. No Uptodown resubmission, public release or paid activation.'
   android:
     needs: [quality, draft]
-    if: inputs.scope == 'all' || inputs.scope == 'android'
+    if: inputs.scope == 'all' || inputs.scope == 'android' || inputs.scope == 'repair'
     runs-on: ubuntu-latest
     environment: farad-signing
     timeout-minutes: 55
@@ -66,19 +66,21 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: node scripts/remediation/existing-android-key.mjs
       - run: node scripts/remediation/build-native.mjs android
+      - run: python3 scripts/remediation/audit-android.py
       - name: Save review files - no public release
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Build the separate experimental watch without hiding completed phone files
+        run: python3 scripts/remediation/build-wear.py
+      - name: Retain the separately verified watch prototype
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/Farad-2.2.3-WearOS-EXPERIMENTAL.apk remediation-output/wear-receipt.json --repo "$GITHUB_REPOSITORY" --clobber
   desktops:
     needs: [quality, draft]
-    if: inputs.scope == 'all' || inputs.scope == 'desktops'
+    if: inputs.scope == 'all' || inputs.scope == 'desktops' || inputs.scope == 'windows' || inputs.scope == 'repair'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {os: ubuntu-24.04, platform: linux}
-          - {os: windows-latest, platform: windows}
-          - {os: macos-latest, platform: macos}
+      matrix: ${{ fromJSON((inputs.scope == 'windows' || inputs.scope == 'repair') && '{"include":[{"os":"windows-latest","platform":"windows"}]}' || '{"include":[{"os":"ubuntu-24.04","platform":"linux"},{"os":"windows-latest","platform":"windows"},{"os":"macos-latest","platform":"macos"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions: {contents: write}
@@ -103,7 +105,7 @@ jobs:
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
   apple:
     needs: [quality, draft]
-    if: inputs.scope == 'all' || inputs.scope == 'apple-companions'
+    if: inputs.scope == 'all' || inputs.scope == 'ios'
     runs-on: macos-latest
     timeout-minutes: 45
     permissions: {contents: write}
@@ -114,7 +116,19 @@ jobs:
         with: {node-version: '22'}
       - run: node automation/release/install-flutter.mjs
       - run: node scripts/remediation/build-native.mjs ios
-      - run: python3 scripts/remediation/build-apple-companions.py
       - name: Save unsigned/simulator review files - no Store submission
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+  apple-companions:
+    needs: [quality, draft]
+    if: inputs.scope == 'all' || inputs.scope == 'apple-companions' || inputs.scope == 'repair'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 scripts/remediation/build-apple-companions.py
+      - name: Save simulator prototypes only - no Store submission
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber

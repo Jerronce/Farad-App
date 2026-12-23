@@ -3,7 +3,12 @@ $bundle = Join-Path $PWD 'build/windows/x64/runner/Release'
 if (!(Test-Path -LiteralPath (Join-Path $bundle 'farad.exe'))) { throw 'Actual Farad executable missing' }
 $output = Join-Path $PWD 'remediation-output'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$redist = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (!(Test-Path -LiteralPath $vswhere)) { throw 'Official Visual Studio inventory tool missing' }
+$visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if ($LASTEXITCODE -ne 0 -or !$visualStudio) { throw 'Official C++ toolchain missing' }
+$redistPattern = Join-Path $visualStudio 'VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT'
+$redist = Get-ChildItem -Path $redistPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if (!$redist) { throw 'Official redistributable runtime is unavailable' }
 $runtime = @()
 foreach ($dll in Get-ChildItem -LiteralPath $redist.FullName -Filter '*.dll') {
@@ -37,10 +42,10 @@ $publisher = [System.Security.SecurityElement]::Escape($publisher)
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
-  <Identity Name="$identity" Publisher="$publisher" Version="2.2.3.25" ProcessorArchitecture="x64"/>
+  <Identity Name="$identity" Publisher="$publisher" Version="2.2.25.0" ProcessorArchitecture="x64"/>
   <Properties><DisplayName>Farad</DisplayName><PublisherDisplayName>Prae Autonomous Systems</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo></Properties>
   <Resources><Resource Language="en-us"/></Resources>
-  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
   <Applications><Application Id="Farad" Executable="farad.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="Farad" Description="Plan a public-place journey. No real rides or deliveries are arranged." BackgroundColor="transparent" Square44x44Logo="Assets\Square44x44Logo.png" Square150x150Logo="Assets\Square150x150Logo.png"/></Application></Applications>
   <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
 </Package>

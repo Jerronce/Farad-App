@@ -8,7 +8,7 @@ def run(args):return subprocess.check_output([str(a) for a in args],text=True,st
 source=Path('platforms/wear');res=out/'res/drawable';res.mkdir(parents=True);shutil.copy2('assets/icon/logo.png',res/'icon.png')
 run([tools/'aapt2','compile','--dir',out/'res','-o',out/'resources.zip'])
 run([tools/'aapt2','link','-I',android,'--manifest',source/'AndroidManifest.xml','-o',out/'unsigned.apk',out/'resources.zip'])
-classes=out/'classes';classes.mkdir();run(['javac','-source','8','-target','8','-bootclasspath',android,'-d',classes,source/'MainActivity.java'])
+classes=out/'classes';classes.mkdir();run(['javac','--release','8','-classpath',android,'-d',classes,source/'MainActivity.java'])
 dex=out/'dex';dex.mkdir();run([tools/'d8','--lib',android,'--min-api','26','--output',dex,*classes.rglob('*.class')])
 with zipfile.ZipFile(out/'unsigned.apk','a',zipfile.ZIP_DEFLATED) as z:z.write(dex/'classes.dex','classes.dex')
 run([tools/'zipalign','-p','4',out/'unsigned.apk',out/'aligned.apk'])

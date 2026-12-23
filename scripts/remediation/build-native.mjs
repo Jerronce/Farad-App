@@ -17,7 +17,6 @@ if(platform==='android'){
  const sdk=path.join(process.env.ANDROID_HOME,'build-tools'),tools=path.join(sdk,fs.readdirSync(sdk).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).at(-1));
  for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.apk'))){const file=path.join(out,name),proof=execFileSync(path.join(tools,'apksigner'),['verify','--verbose','--print-certs',file],{encoding:'utf8'});if(!proof.toLowerCase().includes('9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac'))throw Error('Existing signer mismatch');run(path.join(tools,'zipalign'),['-c','-P','16','4',file]);}
  run('jarsigner',['-verify',path.join(out,'Farad-2.2.3-Play.aab')]);
- run('python3',['scripts/remediation/build-wear.py']);
 } else if(platform==='linux'){
  // The Linux entry deliberately excludes unsupported native Firebase plugins.
  flutter(['create','--platforms=linux','--project-name','farad_app','.']);
