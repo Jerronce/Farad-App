@@ -13,9 +13,13 @@ class JourneyPlan {
     final text = input.trim();
     if (text.isEmpty || text.length > 500 || text.contains(RegExp(r'[\u0000-\u0008]'))) throw const FormatException('Please use between 1 and 500 characters.');
     var start = pickup, end = destination, service = kind, time = when;
-    if (RegExp(r'\b(truck|lorry)\b', caseSensitive: false).hasMatch(text)) service = 'Truck';
-    else if (RegExp(r'\b(deliver|delivery|parcel|package)\b', caseSensitive: false).hasMatch(text)) service = 'Delivery';
-    else if (RegExp(r'\b(ride|taxi|car)\b', caseSensitive: false).hasMatch(text)) service = 'Ride';
+    if (RegExp(r'\b(truck|lorry)\b', caseSensitive: false).hasMatch(text)) {
+      service = 'Truck';
+    } else if (RegExp(r'\b(deliver|delivery|parcel|package)\b', caseSensitive: false).hasMatch(text)) {
+      service = 'Delivery';
+    } else if (RegExp(r'\b(ride|taxi|car)\b', caseSensitive: false).hasMatch(text)) {
+      service = 'Ride';
+    }
     final timing = RegExp(r'\b(today|tomorrow|next week)(?:\s+(?:morning|afternoon|evening))?', caseSensitive: false).firstMatch(text);
     if (timing != null) time = timing.group(0)!;
     final route = RegExp(r'\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s+(?:today|tomorrow|next week)\b.*)?[.!?]?$', caseSensitive: false).firstMatch(text);
