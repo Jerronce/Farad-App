@@ -19,6 +19,9 @@ export function configureWorker(env,{fetchImpl=fetch}={}){
  const usePhoton=env.FARAD_GEOCODER_PROVIDER==='photon',useGeoapify=env.FARAD_GEOCODER_PROVIDER==='geoapify';
  const provider=(useGeoapify?providers.geoapify:usePhoton?providers.photon:providers.nominatim)({store,quotaStore:rawStore,logger:entry=>console.log(JSON.stringify(entry)),enabled:env.FARAD_NOMINATIM_ENABLED==='true',apiKey:()=>env.GEOAPIFY_API_KEY||'',baseUrl:env.FARAD_GEOCODER_BASE_URL||(useGeoapify?'https://api.geoapify.com':usePhoton?'https://photon.komoot.io':'https://nominatim.openstreetmap.org'),fetchImpl});
  const service=createService({creditPurchasesEnabled:env.FARAD_CREDIT_PURCHASES_ENABLED==='true',store,geocoder:stage?staging.restrictedGeocoder(provider):provider,payments:providers.flutterwave({publicBaseUrl:stage?'https://farad-staging-21725079.netlify.app':'https://farad.praetechnologies.online',secret:()=>env.FLUTTERWAVE_SECRET_KEY||'',fetchImpl}),ecosystemProvisioner:bridge});
+ // The presence of a driver profile is not operational service clearance.
+ // Preserve old records and their lifecycle, but fail closed for new live trips.
+ if(!stage && !(env.FARAD_REAL_DISPATCH_ENABLED==='true' && env.FARAD_OPERATIONAL_REVIEW_CONFIRMED==='true'))service.book=async()=>{throw new Fault(503,'REAL_DISPATCH_DISABLED','Farad currently provides journey planning. No real ride or delivery has been arranged.');};
  const origins=['https://farad.praetechnologies.online','https://farad.web.app','https://farad.firebaseapp.com',...String(env.FARAD_ALLOWED_ORIGINS||'').split(',').map(value=>value.trim()).filter(value=>/^https:\/\//.test(value))];
  if(stage)service.stagingAccount=(actor,role)=>(stage.paymentTestOnly?paymentStaging:staging).account(store,actor,role);
  const verify=accounts.firebaseVerifier({project,google,fetchImpl});

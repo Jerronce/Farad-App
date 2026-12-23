@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../firebase_options.dart';
 import 'screens.dart';
 import 'services.dart';
+import '../journey/screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = AppPreferences();
   await preferences.load();
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 15));
     runApp(FaradMobile(preferences: preferences));
   } catch (_) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Farad could not start. Please reopen the app. Your account and trips have not changed.'))))));
+    // Account service failures must not make the whole app unusable. This
+    // separate local planner never pretends authentication or booking worked.
+    runApp(MaterialApp(theme: faradTheme(Brightness.light), darkTheme: faradTheme(Brightness.dark), home: const JourneyPlanner()));
   }
 }
 

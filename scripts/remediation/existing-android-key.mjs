@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+if(process.env.GITHUB_REPOSITORY!=='Jerronce/Farad-App'||process.env.GITHUB_REF_NAME!=='codex/farad-uptodown-20261223'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw Error('Only the owner-reviewed remediation dispatch may access existing signing');
+for(const name of ['ANDROID_KEYSTORE_B64','ANDROID_STORE_PASSWORD','ANDROID_KEY_ALIAS'])if(!process.env[name]||/[\r\n]/.test(process.env[name]))throw Error('Existing signing secret missing or malformed');
+const store=path.join(process.env.RUNNER_TEMP,'farad-existing-signing.p12');fs.writeFileSync(store,Buffer.from(process.env.ANDROID_KEYSTORE_B64,'base64'),{mode:0o600});
+const bytes=execFileSync('keytool',['-exportcert','-keystore',store,'-storetype','PKCS12','-storepass:env','ANDROID_STORE_PASSWORD','-alias',process.env.ANDROID_KEY_ALIAS]);
+if(crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase()!=='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC')throw Error('Original Android key changed');
+for(const [name,value]of Object.entries({FARAD_UPLOAD_STORE_FILE:store,FARAD_UPLOAD_STORE_PASSWORD:process.env.ANDROID_STORE_PASSWORD,FARAD_UPLOAD_KEY_ALIAS:process.env.ANDROID_KEY_ALIAS,FARAD_UPLOAD_KEY_PASSWORD:process.env.ANDROID_KEY_PASSWORD||process.env.ANDROID_STORE_PASSWORD}))fs.appendFileSync(process.env.GITHUB_ENV,name+'='+value+'\n');
+console.log('Original Android signing identity verified. No key created or exported.');

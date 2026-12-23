@@ -9,6 +9,7 @@ class MobileConfig {
   static bool get desktopBrowserSignIn => !kIsWeb && [TargetPlatform.windows, TargetPlatform.linux].contains(defaultTargetPlatform);
   static List<String> get availableProviders => desktopBrowserSignIn ? const [] : enabledProviders;
   static const phoneLoginEnabled = false;
+  static const liveTransportationEnabled = false;
   // Digital checkout needs receipt-verified store billing. Web Flutterwave plans
   // and existing entitlements are preserved; store builds do not redirect to it.
   static const digitalPurchasesEnabled = false;

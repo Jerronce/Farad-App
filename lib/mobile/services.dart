@@ -30,10 +30,12 @@ class AppPreferences extends ChangeNotifier {
   Future<void> save({ThemeMode? appearance, bool? sound, bool? largeControls}) async {
     theme = appearance ?? theme; sounds = sound ?? sounds; spacious = largeControls ?? spacious;
     notifyListeners();
-    final saved = await SharedPreferences.getInstance();
-    await saved.setString('farad_theme', theme.name);
-    await saved.setBool('farad_sounds', sounds);
-    await saved.setBool('farad_spacious', spacious);
+    try {
+      final saved = await SharedPreferences.getInstance();
+      await saved.setString('farad_theme', theme.name);
+      await saved.setBool('farad_sounds', sounds);
+      await saved.setBool('farad_spacious', spacious);
+    } catch (_) { /* Keep the selected appearance usable if storage is full. */ }
   }
 }
 
@@ -46,7 +48,7 @@ class AccountService {
   Future<Map<String, dynamic>?> profile(String uid, String role) async {
     if (auth.currentUser?.uid != uid) throw const FaradFailure('Sign in again to open your account.');
     for (final table in role == 'driver' ? ['drivers'] : ['users', 'drivers']) {
-      final record = await db.collection(table).doc(uid).get();
+      final record = await db.collection(table).doc(uid).get().timeout(const Duration(seconds: 15));
       if (record.exists) return {...record.data()!, 'collection': table, 'role': table == 'drivers' ? 'driver' : 'user'};
     }
     return null;
