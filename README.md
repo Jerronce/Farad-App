@@ -1,50 +1,27 @@
-﻿# Farad Fleet AI
+# Farad AI
 
-Farad AI is a prompt-first assistant for transportation, ride and delivery planning at [farad.praetechnologies.online](https://farad.praetechnologies.online). Actual trips depend on approved driver coverage and release safety controls; planning does not confirm a booking. The existing `farad.web.app` address remains supported.
+Farad helps people prepare a ride, delivery or goods journey in their own words. It is made by [Prae Autonomous Systems](https://praetechnologies.online). Website: [farad.praetechnologies.online](https://farad.praetechnologies.online). The existing [farad.web.app](https://farad.web.app) address is supported. Support: [support@praetechnologies.online](mailto:support@praetechnologies.online).
 
-Public support: [support@praetechnologies.online](mailto:support@praetechnologies.online). Product correspondence: [farad@praetechnologies.online](mailto:farad@praetechnologies.online). Company: [Prae Technologies](https://praetechnologies.online).
+## Current availability
 
-See the existing release and volunteer-beta documentation for the current server-backed architecture and deployment gates; the original bootstrap notes below are historical and do not replace those instructions.
+The 2.2.3 remediation release provides journey planning. **No verified transport operators or live operating regions are available.** It does not book real transport, dispatch a driver, guarantee a fare or provide road navigation. Existing customer records and historical trips are preserved. Volunteer practice trips are simulations.
 
-## Stack
+Read [what Farad can do](https://farad.praetechnologies.online/service-availability.html), [account-deletion instructions](https://farad.praetechnologies.online/account-deletion.html) and [privacy/terms](https://farad.praetechnologies.online/#policies).
 
-- Vite web app
-- Firebase Authentication, Firestore, and Storage
-- Google AI Studio Gemini conversation and vehicle-audit wrappers
-- Flutterwave checkout wrapper for premium access and driver settlement in USD
+The native phone app includes an offline planner for public-place notes: describe or edit a journey, review missing details, save on this device with confirmation, copy or clear local plans. It does not upload these notes to the Farad account service or claim that a booking occurred. Account features use Firebase authentication and the secured backend. Voice is optional and platform-dependent.
 
-## Codespaces bootstrap
+The existing USD 29 Farad and USD 39 Ecosystem Pass prices, one-time free allowances and customer entitlements are preserved. Native digital checkout remains disabled while store-specific billing is reviewed. A subscription does not promise an available driver.
 
-```bash
-chmod +x scripts/codespaces-bootstrap.sh
-./scripts/codespaces-bootstrap.sh
-```
+## Build and test
 
-That script prompts once for your Gemini key, installs dependencies, and runs a production build without hardcoding the key into the repository.
+Web: use the existing public Firebase configuration, then `npm ci`, `npm test` and `npm run build`. Private inference, payment, webhook, service-account and signing credentials belong only in protected server settings or GitHub Secrets. Never place a private provider key in a `VITE_` variable or browser bundle.
 
-To persist local build env values in the workspace, run:
+Native builds use pinned Flutter 3.38.7 and the existing Android signing identity. The manual `farad-remediation.yml` workflow runs regression/security/Flutter checks, creates platform packages and keeps review files in unpublished GitHub drafts. Scope options retry affected platforms independently. A compiled file or valid Android signature is not store approval or a completed physical-device test.
 
-```bash
-PERSIST_ENV=1 ./scripts/codespaces-bootstrap.sh
-```
+Backend bundles are built with `node scripts/build-supabase.cjs`. Firebase bearer validation, revocation, account isolation, strict request bodies, allowances and existing payment verification remain enforced. New live bookings fail closed pending operational clearance. Account-deletion intake requires recent sign-in and records a request for review; it does not claim that erasure or shared-account deletion is complete.
 
-## Required environment values
+## Publication gates
 
-Copy `.env.example` into `.env.local` and set the real values for:
+The verified website security/availability update is deployed with rollback retained. Native Android, Linux, Windows, macOS, iPhone, Wear OS and Apple simulator candidates are separate review outputs. Windows and Mac/iPhone archives remain unsigned where no eligible trusted identity is configured. Watch/visionOS outputs are simulator prototypes. Headset features remain capability-dependent and need physical tests.
 
-- `VITE_GEMINI_API_KEY`
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
-- `VITE_FIREBASE_APP_ID`
-- `VITE_FLUTTERWAVE_PUBLIC_KEY`
-
-## Deploy
-
-```bash
-npm run deploy
-```
-
-The app builds into `dist/` and deploys to the existing Firebase Hosting site configured for `farad.web.app`.
+See [signing and platform gates](docs/FARAD_SIGNING_AND_PLATFORM_GATES.md) for the free Microsoft Store route, Apple requirements, experimental platforms and remaining tests. Do not publish an unsigned desktop candidate, invent transport availability, disable OS security, generate a replacement Android key or resubmit a rejected listing before its requirements are met. No paid service is activated by these build workflows.
