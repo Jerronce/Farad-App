@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
@@ -105,7 +105,7 @@ jobs:
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
   apple:
     needs: [quality, draft]
-    if: inputs.scope == 'all' || inputs.scope == 'ios'
+    if: inputs.scope == 'all' || inputs.scope == 'ios' || inputs.scope == 'apple-repair'
     runs-on: macos-latest
     timeout-minutes: 45
     permissions: {contents: write}
@@ -121,7 +121,7 @@ jobs:
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
   apple-companions:
     needs: [quality, draft]
-    if: inputs.scope == 'all' || inputs.scope == 'apple-companions' || inputs.scope == 'repair'
+    if: inputs.scope == 'all' || inputs.scope == 'apple-companions' || inputs.scope == 'repair' || inputs.scope == 'apple-repair'
     runs-on: macos-latest
     timeout-minutes: 20
     permissions: {contents: write}
@@ -130,5 +130,6 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 scripts/remediation/build-apple-companions.py
       - name: Save simulator prototypes only - no Store submission
+        if: always() && !cancelled()
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber

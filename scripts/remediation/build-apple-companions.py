@@ -13,7 +13,7 @@ def project(name,source,sdk,family,deployment,identifier):
     with (root/'Info.plist').open('wb') as f:plistlib.dump(info,f)
     ids=[f'{i:024X}' for i in range(1,24)]
     a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w=ids
-    settings=f'PRODUCT_NAME = Farad; PRODUCT_BUNDLE_IDENTIFIER = {identifier}; INFOPLIST_FILE = Info.plist; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "{family}"; {deployment}; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; GENERATE_INFOPLIST_FILE = NO; SDKROOT = {sdk};'
+    settings=f'PRODUCT_NAME = Farad; PRODUCT_BUNDLE_IDENTIFIER = {identifier}; INFOPLIST_FILE = Info.plist; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "{family}"; {deployment}; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; GENERATE_INFOPLIST_FILE = NO; SDKROOT = {sdk};'+(' ARCHS = arm64; ONLY_ACTIVE_ARCH = YES;' if name=='visionOS' else '')
     text=f'''// !$*UTF8*$!
 {{archiveVersion=1;classes={{}};objectVersion=56;objects={{
 {a}={{isa=PBXProject;attributes={{LastUpgradeCheck=2600;}};buildConfigurationList={b};compatibilityVersion="Xcode 14.0";developmentRegion=en;knownRegions=(en,Base);mainGroup={c};productRefGroup={d};projectDirPath="";projectRoot="";targets=({e});}};
@@ -47,5 +47,7 @@ def project(name,source,sdk,family,deployment,identifier):
     subprocess.check_call(['ditto','-c','-k','--sequesterRsrc','--keepParent',str(app),str(archive)])
     return {'platform':name,'source':os.environ['GITHUB_SHA'],'file':archive.name,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'compiled':True,'simulatorOnly':True,'deviceSigned':False,'physicalDeviceTested':False,'storeReady':False,'packageId':identifier}
 rows=[]
-for args in [('watchOS','platforms/apple/Watch.swift','watchsimulator','4','WATCHOS_DEPLOYMENT_TARGET = 10.0','com.example.farad.watchkitapp'),('visionOS','platforms/apple/Vision.swift','xrsimulator','7','XROS_DEPLOYMENT_TARGET = 2.0','com.example.farad.vision')]:rows.append(project(*args))
+for args in [('watchOS','platforms/apple/Watch.swift','watchsimulator','4','WATCHOS_DEPLOYMENT_TARGET = 10.0','com.example.farad.watchkitapp'),('visionOS','platforms/apple/Vision.swift','xrsimulator','7','XROS_DEPLOYMENT_TARGET = 2.0','com.example.farad.vision')]:
+    rows.append(project(*args))
+    (out/'apple-companions.json').write_text(json.dumps(rows,indent=2))
 (out/'apple-companions.json').write_text(json.dumps(rows,indent=2))

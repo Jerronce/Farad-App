@@ -2,7 +2,7 @@ import SwiftUI
 import RealityKit
 
 @main struct FaradVision: App {
-    var body: some Scene {
+    var body: some SwiftUI.Scene {
         WindowGroup { VisionPlanner() }.defaultSize(width: 650, height: 700)
         ImmersiveSpace(id: "FaradSpace") { RealityView { content in
             let marker = ModelEntity(mesh: .generateSphere(radius: 0.25), materials: [SimpleMaterial(color: .cyan, isMetallic: false)])
