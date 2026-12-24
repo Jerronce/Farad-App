@@ -1,0 +1,67 @@
+name: Farad temporary overlay equivalence evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/farad-overlay-evidence-20261224.yml'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare-public-overlays:
+    if: github.repository == 'Jerronce/Farad-App' && github.event.pull_request.head.ref == 'codex/farad-overlay-evidence-20261224' && github.event.pull_request.base.ref == 'codex/farad-trusted-web-promotion-review-20261224'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download exact live-basis reviewed public overlay
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '17803524470'
+          run-id: '51676251044'
+          repository: Jerronce/Farad-App
+          github-token: ${{ github.token }}
+          path: reviewed
+      - name: Download exact trusted-branch candidate public overlay
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '17805870458'
+          run-id: '51677249082'
+          repository: Jerronce/Farad-App
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify both manifests and compare every actual public file
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import gzip, hashlib, json, pathlib, re
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+          def load(directory, source, release):
+              root = pathlib.Path(directory)
+              manifest = json.loads((root / 'bundle.json').read_text())
+              assert manifest['schema'] == 1 and manifest['product'] == 'farad'
+              assert manifest['repository'] == 'Jerronce/Farad-App'
+              assert manifest['sourceSha'] == source and manifest['releaseId'] == release
+              files = {}
+              for meta in manifest['files']:
+                  path, hosting_hash = meta['path'], meta['hostingHash']
+                  assert path.startswith('/') and '..' not in path.split('/') and path not in files
+                  assert re.fullmatch(r'[0-9a-f]{64}', hosting_hash)
+                  packed = (root / 'files' / (hosting_hash + '.gz')).read_bytes()
+                  assert sha(packed) == hosting_hash
+                  data = gzip.decompress(packed)
+                  assert sha(data) == meta['sha256'] and len(data) == meta['bytes']
+                  files[path] = data
+              assert len(files) == 33
+              assert json.loads(files.pop('/release.json')) == {'product':'farad','version':release,'sourceSha':source}
+              stamp = (release + ' ' + source).encode()
+              sw = files.pop('/prae-sw.js')
+              assert sw.count(stamp) == 1
+              return files, sw.replace(stamp, b'NORMALIZED_EXPECTED_RELEASE_STAMP')
+          a, a_sw = load('reviewed','94d711453383f4e20b433def8234f2ce5f9a4e26','farad-2.2.53-b10051')
+          b, b_sw = load('candidate','4527e8032cc0ed37062c13659497a344fa2d76a5','farad-2.2.54-b10052')
+          assert a.keys() == b.keys()
+          assert all(a[path] == b[path] for path in a)
+          assert a_sw == b_sw
+          digest = sha(json.dumps(sorted((path, sha(data)) for path, data in a.items()), separators=(',',':')).encode())
+          print(f'PASS: {len(a)} byte-identical public files; 2 expected release-metadata files validated and normalized; aggregate SHA-256 {digest}')
+          PY
