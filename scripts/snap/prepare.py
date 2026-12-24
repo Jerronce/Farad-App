@@ -43,8 +43,9 @@ def main():
         sdk = Path(os.environ['RUNNER_TEMP']) / 'farad-flutter-arm64'
         run('git', 'init', str(sdk))
         run('git', '-C', str(sdk), 'remote', 'add', 'origin', 'https://github.com/flutter/flutter.git')
-        run('git', '-C', str(sdk), 'fetch', '--depth=1', 'origin', FLUTTER_COMMIT)
-        run('git', '-C', str(sdk), 'checkout', '--detach', 'FETCH_HEAD')
+        run('git', '-C', str(sdk), 'fetch', '--depth=1', 'origin',
+            'refs/tags/3.38.7:refs/tags/3.38.7')
+        run('git', '-C', str(sdk), 'checkout', '--detach', 'refs/tags/3.38.7')
         actual = subprocess.check_output(['git', '-C', str(sdk), 'rev-parse', 'HEAD'], text=True).strip()
         if actual != FLUTTER_COMMIT:
             raise SystemExit('Official Flutter source commit mismatch')

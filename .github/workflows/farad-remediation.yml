@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, apple-repair, pack-existing, snap, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
@@ -16,7 +16,7 @@ env:
   REMEDIATION_TAG: farad-remediation-${{ github.run_id }}
 jobs:
   snap-draft:
-    if: inputs.scope == 'snap' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    if: startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {contents: write}
@@ -38,10 +38,7 @@ jobs:
     needs: snap-draft
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {os: ubuntu-24.04, arch: amd64}
-          - {os: ubuntu-24.04-arm, arch: arm64}
+      matrix: ${{ fromJSON(inputs.scope == 'snap-arm64' && '{"include":[{"os":"ubuntu-24.04-arm","arch":"arm64"}]}' || '{"include":[{"os":"ubuntu-24.04","arch":"amd64"},{"os":"ubuntu-24.04-arm","arch":"arm64"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     permissions: {contents: write}
@@ -82,7 +79,7 @@ jobs:
           echo 'Runtime validation is incomplete or failed. Retained files are review candidates, not verified production releases.'
           exit 1
   quality:
-    if: inputs.scope != 'pack-existing' && inputs.scope != 'snap' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    if: inputs.scope != 'pack-existing' && !startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
