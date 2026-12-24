@@ -36,6 +36,24 @@ export async function openAccountSettings(){
  panel.querySelector('[data-share-name]').checked=account.publicProfile?.enabled===true;panel.querySelector('[data-share-photo]').checked=Boolean(account.publicProfile?.photoUrl);
  panel.querySelector('[data-save-public]').onclick=async event=>{event.currentTarget.disabled=true;try{if(auth.currentUser?.uid!==uid)throw Error();await faradRequest('/drivers/public-profile',{enabled:panel.querySelector('[data-share-name]').checked,showPhoto:panel.querySelector('[data-share-photo]').checked});message('Your sharing choice is saved. Only completed real trips can appear.');}catch{message('Your sharing choice could not be saved. Please try again.');}finally{event.currentTarget.disabled=false;}};
  }
+ const deletion=document.createElement('section');
+ const heading=document.createElement('h3');heading.textContent='Account deletion';
+ const explanation=document.createElement('p');explanation.textContent='Request deletion of your Farad account and personal information. We review the request before removal. Other Prae accounts and shared sign-in are not erased here. Payment records may need separate review.';
+ const deletionButton=document.createElement('button');deletionButton.type='button';deletionButton.textContent='Request Farad account deletion';
+ const deletionInfo=document.createElement('a');deletionInfo.href='/account-deletion.html';deletionInfo.textContent='How deletion works';
+ deletionButton.onclick=async()=>{
+   if(!window.confirm('Send a request to delete your Farad account? This begins a review. It does not mean deletion is complete.'))return;
+   deletionButton.disabled=true;
+   try{
+     if(auth.currentUser?.uid!==uid)throw Error('Session changed');
+     await auth.currentUser.getIdToken(true);
+     const receipt=await faradRequest('/account/deletion',{scope:'farad',confirmation:'DELETE FARAD'});
+     if(receipt.scope!=='farad'||receipt.completed!==false||receipt.status!=='pending_review')throw Error('Unconfirmed receipt');
+     message('Your Farad deletion request is saved for review. Deletion is not complete. Contact support for updates.');
+   }catch(error){message(error.code==='RECENT_LOGIN_REQUIRED'?'Sign out and sign in again, then request deletion.':'Your deletion request could not be confirmed. Please contact support; no completed deletion is implied.');}
+   finally{deletionButton.disabled=false;}
+ };
+ deletion.append(heading,explanation,deletionButton,document.createElement('br'),deletionInfo);find('account-settings-status').before(deletion);
  const unsubscribe=subscribeToAuth(current=>{if(current?.uid!==uid)dialog.close();});
  dialog.addEventListener('close',()=>{unsubscribe();dialog.remove();},{once:true});
  find('close-account-settings').onclick=()=>dialog.close();dialog.showModal();find('account-phone').focus();

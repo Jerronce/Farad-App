@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "reviewedOn": "2026-12-23",
+  "product": "Farad AI",
+  "company": "Prae Autonomous Systems",
+  "website": "https://farad.praetechnologies.online",
+  "support": "support@praetechnologies.online",
+  "mode": "journey_planning",
+  "liveTransportationEnabled": false,
+  "operatingRegions": [],
+  "verifiedTransportationOperators": [],
+  "bindingBookingsAvailable": false,
+  "turnByTurnNavigationAvailable": false,
+  "emergencyService": false,
+  "features": ["Prepare and edit a journey or delivery draft", "Save public-place plans on your device by choice", "Copy a plan for your own arrangements", "Use existing account features where configured"],
+  "limitations": ["Farad does not currently arrange a real ride or delivery in any region", "No transport operator or partnership is verified for this release", "A plan is not a booking, fare quote or promise of availability", "Practice requests and headset views do not provide real-world navigation"]
+}
