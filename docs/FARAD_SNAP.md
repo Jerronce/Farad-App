@@ -62,7 +62,8 @@ an unpublished file and **does not disable strict confinement**. It never uses d
 classic confinement, AppArmor disablement or a local trust-root workaround.
 
 Runtime tests require a genuinely enforcing host, verify the AppArmor label, deny a
-dummy private-home read, and exercise the installed UI through AT-SPI: plan creation,
+dummy private-home read, and exercise the installed UI with actual keyboard input and
+AT-SPI focus/text observations: plan creation,
 explicit save, restart/persistence and confirmed clearing. Read the generated receipt
 for what passed. A compile, extracted-binary launch or unconfined Flutter test is not a
 strict-snap runtime pass. Website HTTPS availability and a visible account-entry button
@@ -79,6 +80,37 @@ Snap's documented `${SNAP}` icon placeholder is checked after expansion, and sna
 actual installed desktop entry is independently validated. Neither correction changes
 the completed packages. The `snap-test` workflow scope reuses their exact recorded
 asset bytes and hashes instead of rebuilding the application.
+
+## Verified results for version2.2.3
+
+The final square-icon packages were built in [run51579458892](https://github.com/Jerronce/Farad-App/actions/runs/51579458892)
+and retained in the [existing unpublished review draft](https://github.com/Jerronce/Farad-App/releases/tag/untagged-4a52cd73388f4a14cd79).
+Its historical test-harness failures remain visible; they were not production release passes.
+The exact same final package bytes subsequently passed full strict-runtime validation:
+
+- [AMD64 run51581095368](https://github.com/Jerronce/Farad-App/actions/runs/51581095368).
+- [ARM64 run51581515427](https://github.com/Jerronce/Farad-App/actions/runs/51581515427).
+
+Both verified actual strict AppArmor enforcement, denied access to the synthetic private-home
+file, launched the installed app, accepted real keyboard input, interpreted a public-place
+request, saved only after confirmation, restored the plan after a real process restart, and
+cleared local plans after confirmation. Screenshots and architecture-specific input/audit/runtime
+receipts are retained with the files. No native rebuild was needed for test harness repairs.
+
+| Architecture | Bytes | SHA256 |
+|---|---:|---|
+| AMD64 | 13,004,800 | c89a113cee8a48c1d82c0c734aff5004f2e46f65303eef5124b6e44162ed1ae7 |
+| ARM64 | 12,304,384 | c64599e4326ac8375db7da6199f81c096ec1c6483a0f0e27f14af6c895ebd43e |
+
+The existing Windows Chrome account session also survived a website update and restored
+the signed-in assistant. This is an existing web-session check, not a new OAuth sign-in
+or completed interactive Snap-to-Linux-browser authentication. Native Linux login remains
+unimplemented by design in the reused local planner. The public Store must not claim otherwise.
+
+Store registration is verified, but no Snapcraft CLI upload credential was available and no
+Store upload/public channel release occurred. The owner's publication approval is retained;
+upload authorization and Store review remain separate requirements. No paid service or new
+credential was activated.
 
 ## Before any Snap Store upload
 
