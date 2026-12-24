@@ -4,11 +4,11 @@ import hashlib, json, subprocess, sys
 
 files = {
  'amd64': [
-  ('farad-ai_2.2.3_amd64.snap',934161457,'21f7765ec9f0aebfa306b2500a8a89068a82852ed183ffa641b3fa4bccbde857',12890112),
-  ('input-amd64.json',934161479,'edee73e74d4c5d0a5d469f82345aee5ad36c8b4e069230a761b6b73bef6ac802',4115)],
+  ('farad-ai_2.2.3_amd64.snap',934255238,'c89a113cee8a48c1d82c0c734aff5004f2e46f65303eef5124b6e44162ed1ae7',13004800),
+  ('input-amd64.json',934255239,'9b776f1c2f26423e664fa5c78af42598262b8e1949690e524299d2dce107028d',4166)],
  'arm64': [
-  ('farad-ai_2.2.3_arm64.snap',934161158,'ff0c9831bc85121b2ee8f83fc070b04bbd1b8dc0ef98001d745fb22da1e6bd86',12185600),
-  ('input-arm64.json',934161198,'665ebaee54a79d90bd97726cd973c71c254b8934d052cf0eeaef4f7facc12662',4311)]}
+  ('farad-ai_2.2.3_arm64.snap',934258815,'c64599e4326ac8375db7da6199f81c096ec1c6483a0f0e27f14af6c895ebd43e',12304384),
+  ('input-arm64.json',934258901,'119478069208b999fee68c30ff47aa10ff75462de3c80f2d85cb6dc8a44542de',4316)]}
 arch=sys.argv[1]
 if arch not in files:
     raise SystemExit('Unsupported architecture')

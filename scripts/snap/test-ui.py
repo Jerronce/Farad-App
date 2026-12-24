@@ -5,6 +5,7 @@ import pyatspi
 
 arch = sys.argv[1]
 result = {'architecture':arch, 'version':'2.2.3', 'installed':True,
+          'testSource':os.environ.get('GITHUB_SHA'), 'testRun':os.environ.get('GITHUB_RUN_ID'),
           'strictEnforcementVerified':False, 'nativeAuthentication':'not implemented in existing Linux app',
           'interactiveWebsiteSignIn':'not tested; requires an authorized interactive account',
           'actualUiTests':[], 'passed':False, 'publicRelease':False}
@@ -58,37 +59,36 @@ def wait_for(text, seconds=25):
             return
         time.sleep(0.4)
     raise AssertionError('Actual accessible UI did not show: '+text)
-def press(name):
-    for node in nodes():
-        try:
-            if node.name == name:
-                action=node.queryAction()
-                names=[action.getName(i) for i in range(action.nActions)]
-                result.setdefault('accessibleActions',{})[name]=names
-                for i, value in enumerate(names):
-                    if value.lower().replace(' ','').replace('_','') in ('tap','click','press','activate'):
-                        assert action.doAction(i), 'Accessible activation rejected'
+def focus_by_keyboard(name=None, editable=False):
+    # Do not call Flutter's AT-SPI getExtents/SetText/DoAction methods. Drive
+    # the real keyboard and inspect the resulting actual focus instead.
+    ids=subprocess.check_output(['xdotool','search','--onlyvisible','--pid',str(process.pid)],text=True).split()
+    assert len(ids)==1, 'Expected exactly one visible window for the actual app process'
+    subprocess.run(['xdotool','windowfocus','--sync',ids[0]],check=True)
+    observed=[]
+    for _ in range(35):
+        for node in nodes():
+            try:
+                state=node.getState()
+                if state.contains(pyatspi.STATE_FOCUSED):
+                    observed.append(node.name or '')
+                    if (editable and state.contains(pyatspi.STATE_EDITABLE)) or (name is not None and node.name==name):
                         return
-        except NotImplementedError:
-            pass
-    raise AssertionError('Actual accessible button missing: '+name)
+            except (NotImplementedError, AttributeError):
+                pass
+        subprocess.run(['xdotool','key','--clearmodifiers','Tab'],check=True)
+        time.sleep(0.15)
+    result['observedKeyboardFocus']=observed[-40:]
+    raise AssertionError('Actual keyboard could not focus '+(name or 'the editable field'))
+def press(name):
+    focus_by_keyboard(name=name)
+    subprocess.run(['xdotool','key','--clearmodifiers','space'],check=True)
+    time.sleep(0.15)
 def enter(text):
-    for node in nodes():
-        try:
-            editable=node.queryEditableText()
-            if node.getState().contains(pyatspi.STATE_EDITABLE):
-                component=node.queryComponent()
-                bounds=component.getExtents(pyatspi.DESKTOP_COORDS)
-                assert bounds.width>0 and bounds.height>0
-                subprocess.run(['xdotool','mousemove','--sync',str(bounds.x+bounds.width//2),
-                                str(bounds.y+bounds.height//2),'click','1'],check=True)
-                subprocess.run(['xdotool','key','--clearmodifiers','ctrl+a'],check=True)
-                subprocess.run(['xdotool','type','--clearmodifiers','--delay','10',text],check=True)
-                result['actualKeyboardInputSent']=True
-                return
-        except (NotImplementedError, AttributeError):
-            pass
-    raise AssertionError('Actual accessible editable field missing')
+    focus_by_keyboard(editable=True)
+    subprocess.run(['xdotool','key','--clearmodifiers','ctrl+a'],check=True)
+    subprocess.run(['xdotool','type','--clearmodifiers','--delay','10',text],check=True)
+    result['actualKeyboardInputSent']=True
 try:
     confinement=subprocess.check_output(['snap','debug','confinement'], text=True).strip()
     assert confinement == 'strict', f'System confinement is {confinement}'

@@ -7,6 +7,11 @@ on:
         options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, snap-test, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
+      snap_arch:
+        type: choice
+        options: [all, amd64, arm64]
+        default: all
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -38,10 +43,10 @@ jobs:
   snap:
     needs: snap-draft
     env:
-      REMEDIATION_TAG: ${{ inputs.scope == 'snap-test' && 'farad-remediation-51576181339' || format('farad-remediation-{0}', github.run_id) }}
+      REMEDIATION_TAG: ${{ inputs.scope == 'snap-test' && 'farad-remediation-51579458892' || format('farad-remediation-{0}', github.run_id) }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(inputs.scope == 'snap-arm64' && '{"include":[{"os":"ubuntu-24.04-arm","arch":"arm64"}]}' || '{"include":[{"os":"ubuntu-24.04","arch":"amd64"},{"os":"ubuntu-24.04-arm","arch":"arm64"}]}') }}
+      matrix: ${{ fromJSON((inputs.scope == 'snap-arm64' || inputs.snap_arch == 'arm64') && '{"include":[{"os":"ubuntu-24.04-arm","arch":"arm64"}]}' || inputs.snap_arch == 'amd64' && '{"include":[{"os":"ubuntu-24.04","arch":"amd64"}]}' || '{"include":[{"os":"ubuntu-24.04","arch":"amd64"},{"os":"ubuntu-24.04-arm","arch":"arm64"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     permissions: {contents: write}
