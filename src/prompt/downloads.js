@@ -1,6 +1,9 @@
 // Device detection is only for presentation. Users can always pick another device.
 // Keep distribution links explicit and public. Never link unpublished builds.
 const RELEASES = Object.freeze({
+  androidArm64: 'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-arm64.apk',
+  androidArmv7: 'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-armv7.apk',
+  android: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-android-preview.1',
   macos: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-macos-preview.1',
   linux: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-linux-preview.1'
 });
@@ -23,9 +26,14 @@ export function detectDownloadPlatform({userAgent='', platform='', maxTouchPoint
 
 const cards = Object.freeze([
   {
-    id:'android',name:'Android phone or tablet',status:'Native app review pending',
-    body:'The Android APK is not publicly available through a verified listing yet. Use Farad online in the meantime. In Chrome, open the browser menu and choose Install app or Add to Home screen if offered.',
-    action:{label:'Open Farad on Android',href:'#home'}
+    id:'android',name:'Android phone or tablet',status:'Signed Android preview · free download',
+    body:'Download the Android APK for your phone or tablet. Choose ARM64 for most newer devices or ARMv7 only for a compatible 32-bit ARM device. We cannot reliably identify your chip from the browser. These are signed previews, not approved store releases. Native sign-in and device use are not verified end-to-end; live rides, fares and payments are not offered. Android may request permission to install the APK; never disable device security. For everyday use, open Farad online or choose Install app / Add to Home screen in Chrome if offered.',
+    actions:[
+      {label:'Download ARM64 APK',href:RELEASES.androidArm64},
+      {label:'Download ARMv7 APK',href:RELEASES.androidArmv7},
+      {label:'Preview notes and checksums',href:RELEASES.android},
+      {label:'Open Farad on Android',href:'#home'}
+    ]
   },
   {
     id:'ios',name:'iPhone or iPad',status:'Use the web app today',
@@ -67,5 +75,5 @@ export function renderDownloads(device={},route='download') {
   // All text and URLs originate in the static allowlist above, never browser data.
   return '<section class="plans-section" aria-labelledby="downloads-title"><div class="section-heading"><p class="eyebrow">FARAD ON YOUR DEVICES</p><h1 id="downloads-title">Download Farad</h1><p>Choose the version for your device. Where native downloads are still in review or not available, use the web version. Device selection is a suggestion; you can always choose another option.</p></div>'+
     '<div class="support-note"><h2>Want to use Farad right now?</h2><p>Open the full browser version. No installer is needed.</p><a class="button primary" href="#home">Open Farad online</a></div>'+
-    '<div class="plans-grid download-grid">'+ordered.map(card=>'<article class="plan-card" id="download-'+card.id+'"><p class="plan-label">'+(card.id===selected?(explicit?'Selected device · ':'Suggested for this device · '):'')+card.status+'</p><h2>'+card.name+'</h2><p>'+card.body+'</p><a class="button secondary" href="'+card.action.href+'">'+card.action.label+'</a></article>').join('')+'</div><p class="plan-note">Support: <a href="mailto:support@praetechnologies.online">support@praetechnologies.online</a>. Never disable device security to install an app.</p></section>';
+    '<div class="plans-grid download-grid">'+ordered.map(card=>'<article class="plan-card" id="download-'+card.id+'"><p class="plan-label">'+(card.id===selected?(explicit?'Selected device · ':'Suggested for this device · '):'')+card.status+'</p><h2>'+card.name+'</h2><p>'+card.body+'</p><div class="top-actions">'+(card.actions||[card.action]).map(action=>'<a class="button secondary" href="'+action.href+'">'+action.label+'</a>').join('')+'</div></article>').join('')+'</div><p class="plan-note">Support: <a href="mailto:support@praetechnologies.online">support@praetechnologies.online</a>. Never disable device security to install an app.</p></section>';
 }

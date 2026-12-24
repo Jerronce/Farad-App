@@ -31,20 +31,35 @@ for (const [label,device,want] of cases) test(label,()=> {
   } else {
     assert.doesNotMatch(html,/Suggested for this device/);
   }
-  assert.doesNotMatch(html,/\.apk|\.ipa|untagged-|farad-remediation-/i);
+  assert.doesNotMatch(html,/\.ipa|untagged-|farad-remediation-/i);
+  assert.equal((html.match(/\.apk"/g)||[]).length,2);
 });
 
-test('only two verified public preview links; no fake app store downloads',()=>{
+test('only verified public preview links; no fake app store downloads',()=>{
   const html=renderDownloads({});
   const links=[...html.matchAll(/href="([^"]+)"/g)].map(x=>x[1]);
   assert.deepEqual(links.filter(x=>x.startsWith('https:')).sort(),[
+    'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-arm64.apk',
+    'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-armv7.apk',
+    'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-android-preview.1',
     'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-linux-preview.1',
     'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-macos-preview.1'
   ]);
   assert.match(html,/not a native iOS download/);
   assert.match(html,/does not install it on the watch/);
-  assert.match(html,/not publicly available through a verified listing yet/);
+  assert.match(html,/not approved store releases/);
+  assert.match(html,/cannot reliably identify your chip/);
+  assert.match(html,/Native sign-in and device use are not verified end-to-end/);
   assert.match(html,/Never disable device security/);
+});
+
+test('Android exposes both architectures, with no automatic download or guessed architecture',()=>{
+  const html=renderDownloads({userAgent:'Android'});
+  assert.match(html,/Download ARM64 APK/);
+  assert.match(html,/Download ARMv7 APK/);
+  assert.match(html,/Preview notes and checksums/);
+  assert.match(html,/Open Farad on Android/);
+  assert.doesNotMatch(html,/window\.location|location\.assign|<iframe|<script/i);
 });
 
 test('cross-device options can override detection safely',()=>{
