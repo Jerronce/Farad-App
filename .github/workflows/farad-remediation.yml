@@ -51,7 +51,7 @@ jobs:
       - name: Install packaging and real UI-test dependencies on the disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-user-session dbus-x11 libglib2.0-bin xvfb
+          sudo apt-get install -y desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-user-session dbus-x11 libglib2.0-bin xvfb xdotool scrot
           if [ '${{ inputs.scope }}' != 'snap-test' ] && [ '${{ matrix.arch }}' = 'arm64' ]; then
             sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev
           fi
@@ -90,6 +90,7 @@ jobs:
           sha256sum "farad-ai_2.2.3_${SNAP_ARCH}.snap" > "SHA256SUMS-${SNAP_ARCH}.txt"
       - name: Test actual strict installation, enforcement, launch and core UI behavior
         id: runtime
+        timeout-minutes: 5
         continue-on-error: true
         run: bash scripts/snap/test-confined.sh '${{ matrix.arch }}'
       - name: Preserve candidates and real results without public distribution
@@ -100,7 +101,7 @@ jobs:
         if: always() && steps.existing.outcome == 'success'
         env: {GH_TOKEN: '${{ github.token }}', SNAP_ARCH: '${{ matrix.arch }}'}
         run: |
-          for file in "snap-output/audit-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.json" "snap-output/SHA256SUMS-${SNAP_ARCH}.txt"; do
+          for file in "snap-output/audit-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.png" "snap-output/SHA256SUMS-${SNAP_ARCH}.txt"; do
             if [ -f "$file" ]; then gh release upload "$REMEDIATION_TAG" "$file" --repo "$GITHUB_REPOSITORY" --clobber; fi
           done
       - name: Fail the test gate if strict runtime validation did not pass

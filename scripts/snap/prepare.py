@@ -1,6 +1,6 @@
 """Prepare the exact audited amd64 bundle, or build the same source natively on ARM64."""
 from pathlib import Path
-import hashlib, json, os, platform, shutil, struct, subprocess, sys
+import hashlib, json, os, platform, shutil, struct, subprocess, sys, tarfile
 import yaml
 
 ROOT = Path.cwd()
@@ -38,7 +38,7 @@ def main():
         # Read only: the original DEB and AppImage assets are never replaced.
         reuse = {'reusedOriginalAmd64Binary': True, 'originalDebSha256': OLD_DEB_SHA,
                  'applicationSource': OLD_SOURCE, 'nativeRebuild': False}
-    else:
+    elif os.environ.get('FARAD_REBUILD_ARM64') == 'true':
         # Official release archives only provide x64 for this pinned Flutter version.
         # Bootstrap the exact official framework commit on the native ARM runner.
         sdk = Path(os.environ['RUNNER_TEMP']) / 'farad-flutter-arm64'
@@ -77,6 +77,42 @@ def main():
                  'frameworkCommit': actual, 'nativeRebuild': True,
                  'existingHostedDependenciesPreserved': True,
                  'missingTestDependenciesResolved': additions}
+    else:
+        # A native ARM64 bundle has now been compiled and independently retained.
+        # Reuse it for packaging-only changes instead of downloading an SDK again.
+        comparison=json.loads(subprocess.check_output(['gh','api',
+            'repos/Jerronce/Farad-App/compare/1a8aca632af9147c850d4b5b5276bb1801f4fe2f...'+os.environ['GITHUB_SHA']],text=True))
+        allowed_prefixes=('snap/','scripts/snap/','docs/','.github/')
+        if comparison.get('status') not in ('ahead','identical') or len(comparison.get('files',[]))>=300:
+            raise SystemExit('Native input ancestry or comparison completeness could not be verified')
+        if any(not (f['filename'].startswith(allowed_prefixes) or f['filename']=='.gitignore')
+               for f in comparison.get('files', [])):
+            raise SystemExit('Native source changed; an explicit new native build is required')
+        temp=Path(os.environ['RUNNER_TEMP'])
+        specs=[('farad-native-arm64.tar.gz',934161201,'abcb0b162f3e2900533255946fe281af1a154fb67702fe27b6664353deec21a5'),
+               ('farad-native-arm64.json',934161198,'665ebaee54a79d90bd97726cd973c71c254b8934d052cf0eeaef4f7facc12662')]
+        for name, asset, expected in specs:
+            with (temp/name).open('wb') as stream:
+                run('gh','api',f'repos/Jerronce/Farad-App/releases/assets/{asset}',
+                    '-H','Accept: application/octet-stream',stdout=stream)
+            if digest(temp/name)!=expected:
+                raise SystemExit('Previously compiled ARM64 input digest mismatch')
+        previous=json.loads((temp/'farad-native-arm64.json').read_text())
+        origin=temp/'farad-existing-arm64';origin.mkdir()
+        with tarfile.open(temp/'farad-native-arm64.tar.gz') as archive:
+            for member in archive.getmembers():
+                relative=Path(member.name)
+                if relative.is_absolute() or '..' in relative.parts or not (member.isdir() or member.isfile()):
+                    raise SystemExit('Unsafe native input archive entry')
+            archive.extractall(origin,filter='data')
+        for row in previous['bundleFiles']:
+            if digest(origin/row['path'])!=row['sha256']:
+                raise SystemExit('Previously compiled ARM64 file mismatch')
+        reuse={'reusedOriginalAmd64Binary':False,'nativeInputReused':True,
+               'applicationSource':previous['applicationSource'], 'nativeRebuild':False,
+               'frameworkCommit':previous['frameworkCommit'],
+               'existingHostedDependenciesPreserved':True,
+               'originalNativeInputSha256':specs[0][2]}
     if elf_arch(origin / 'farad') != arch or elf_arch(origin / 'lib/libflutter_linux_gtk.so') != arch:
         raise SystemExit('Native architecture mismatch')
     shutil.copytree(origin, bundle)
@@ -84,7 +120,8 @@ def main():
     files = [{'path':str(f.relative_to(bundle)), 'sha256':digest(f), 'bytes':f.stat().st_size}
              for f in sorted(bundle.rglob('*')) if f.is_file()]
     receipt = {'version':'2.2.3', 'architecture':arch, 'packagingSource':os.environ['GITHUB_SHA'],
-               **reuse, 'bundleFiles':files, 'officialIconSha256':digest(ROOT / 'assets/icon/logo.png'),
+               **reuse, 'bundleFiles':files, 'officialIconPath':'public/icons/Icon-512.png',
+               'officialIconSha256':digest(ROOT / 'public/icons/Icon-512.png'),
                'previousAppImageAndDebModified':False, 'accountMode':'Existing website in external browser',
                'nativeAuthenticationImplemented':False, 'publicRelease':False}
     (OUT / f'input-{arch}.json').write_text(json.dumps(receipt, indent=2))

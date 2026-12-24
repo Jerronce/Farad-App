@@ -63,9 +63,12 @@ def press(name):
         try:
             if node.name == name:
                 action=node.queryAction()
-                if action.nActions:
-                    assert action.doAction(0), 'Accessible action rejected'
-                    return
+                names=[action.getName(i) for i in range(action.nActions)]
+                result.setdefault('accessibleActions',{})[name]=names
+                for i, value in enumerate(names):
+                    if value.lower().replace(' ','').replace('_','') in ('tap','click','press','activate'):
+                        assert action.doAction(i), 'Accessible activation rejected'
+                        return
         except NotImplementedError:
             pass
     raise AssertionError('Actual accessible button missing: '+name)
@@ -74,7 +77,14 @@ def enter(text):
         try:
             editable=node.queryEditableText()
             if node.getState().contains(pyatspi.STATE_EDITABLE):
-                assert editable.setTextContents(text), 'Editable text rejected'
+                component=node.queryComponent()
+                bounds=component.getExtents(pyatspi.DESKTOP_COORDS)
+                assert bounds.width>0 and bounds.height>0
+                subprocess.run(['xdotool','mousemove','--sync',str(bounds.x+bounds.width//2),
+                                str(bounds.y+bounds.height//2),'click','1'],check=True)
+                subprocess.run(['xdotool','key','--clearmodifiers','ctrl+a'],check=True)
+                subprocess.run(['xdotool','type','--clearmodifiers','--delay','10',text],check=True)
+                result['actualKeyboardInputSent']=True
                 return
         except (NotImplementedError, AttributeError):
             pass
@@ -148,8 +158,10 @@ try:
     result['passed']=True
 except Exception as error:
     result['failure']=str(error)[:500]
+    result['syntheticUiTextAtFailure']=content()[:12000]
     raise
 finally:
+    subprocess.run(['scrot','snap-output/runtime-'+arch+'.png'],check=False)
     stop()
     out.write_text(json.dumps(result,indent=2))
     print(json.dumps(result))

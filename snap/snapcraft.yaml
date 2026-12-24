@@ -25,7 +25,7 @@ license: Proprietary
 website: https://farad.praetechnologies.online
 contact: mailto:support@praetechnologies.online
 issues: https://github.com/Jerronce/Farad-App/issues
-icon: assets/icon/logo.png
+icon: public/icons/Icon-512.png
 platforms:
   amd64:
   arm64:

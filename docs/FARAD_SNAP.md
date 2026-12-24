@@ -7,12 +7,17 @@ Website: https://farad.praetechnologies.online . Support: support@praetechnologi
 ## Scope and safety
 
 The strict `core24` snap packages the existing native Linux offline journey planner.
+Its Store icon reuses the existing official square512px web icon at
+`public/icons/Icon-512.png`; the original app logo is not edited or replaced.
 The AMD64 job downloads the existing draft DEB by immutable asset ID927543499,
 checks SHA256 `a43e41470f3a25918ad47b5a9b542070b8b19999b9ff4342447d65650d0f6d5c`
 and copies its unchanged application bundle. The original DEB and AppImage remain intact.
 ARM64 needs a separate native build: the same Dart entry point and locked dependencies,
 using official Flutter3.38.7 framework commit `3b62efc2a3da49882f43c372e0bc53daef7295a6`.
 No x64 binary is relabelled ARM64. Existing Android/Quest identities and keys are untouched.
+Once the ARM64 native input was built and retained, packaging-only repairs reuse its
+verified archive and per-file hashes. The script rejects reuse if native source has
+changed. It does not download another SDK or rebuild native code for an icon/test change.
 
 Accounts open on the existing website in an external browser. The Linux app does not
 provide native Firebase login, driver dispatch, real bookings, fares, payments, road

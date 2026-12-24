@@ -13,6 +13,7 @@ assert spec['parts']['farad-bundle']['plugin']=='dump'
 assert spec['parts']['farad-bundle']['source']=='snap/local/bundle'
 assert spec['license']=='Proprietary'
 assert (root/spec['icon']).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+assert spec['icon']=='public/icons/Icon-512.png'
 assert 'no live transport' in spec['description'].lower()
 assert 'does not book' in spec['description'].lower()
 launcher=(root/'snap/launcher/farad-ai').read_text()
