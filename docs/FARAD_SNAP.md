@@ -67,6 +67,8 @@ not implemented in the reused build; do not report it as tested successfully.
 On a headless CI runner the test starts the normal systemd user manager and uses its
 real session bus, so snapd can create its required tracking cgroups. X11 authentication
 remains enabled; the test display's authority file is kept in the snap's own directory.
+The unconfined test parent reads the actual child process's AppArmor label; the app is
+not granted additional access to process metadata to make the test pass.
 A standalone private D-Bus session is not an adequate replacement for a desktop login.
 Snap's documented `${SNAP}` icon placeholder is checked after expansion, and snapd's
 actual installed desktop entry is independently validated. Neither correction changes

@@ -82,7 +82,23 @@ def enter(text):
 try:
     confinement=subprocess.check_output(['snap','debug','confinement'], text=True).strip()
     assert confinement == 'strict', f'System confinement is {confinement}'
-    label=subprocess.check_output(['snap','run','--shell','farad-ai','-c','cat /proc/self/attr/current'], text=True).strip()
+    subprocess.run(['gsettings','set','org.gnome.desktop.interface','toolkit-accessibility','true'], check=True)
+    os.environ['GTK_MODULES']='gail:atk-bridge'
+    os.environ['NO_AT_BRIDGE']='0'
+    # Observe the actual child from the unconfined test parent. The snap is
+    # deliberately not granted proc/process-observe access just for a test.
+    process=start()
+    label=''
+    for _ in range(80):
+        if process.poll() is not None:
+            raise AssertionError('Installed application exited before enforcement could be checked')
+        try:
+            label=Path(f'/proc/{process.pid}/attr/current').read_text().strip()
+        except (PermissionError, FileNotFoundError):
+            pass
+        if 'snap.farad-ai.farad-ai' in label and '(enforce)' in label:
+            break
+        time.sleep(0.1)
     assert 'snap.farad-ai.farad-ai' in label and '(enforce)' in label, label
     result['apparmorProfile']=label
     result['strictEnforcementVerified']=True
@@ -98,10 +114,6 @@ try:
     finally:
         if probe.exists():
             probe.unlink()
-    subprocess.run(['gsettings','set','org.gnome.desktop.interface','toolkit-accessibility','true'], check=True)
-    os.environ['GTK_MODULES']='gail:atk-bridge'
-    os.environ['NO_AT_BRIDGE']='0'
-    process=start()
     wait_for('Start with a few words.')
     wait_for('Appearance')
     result['actualUiTests'].append('strict installed launch and readable controls')

@@ -51,7 +51,10 @@ jobs:
       - name: Install packaging and real UI-test dependencies on the disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-x11 xvfb
+          sudo apt-get install -y desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-user-session dbus-x11 libglib2.0-bin xvfb
+          if [ '${{ inputs.scope }}' != 'snap-test' ] && [ '${{ matrix.arch }}' = 'arm64' ]; then
+            sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev
+          fi
       - name: Reuse AMD64; build only the missing native ARM64 bundle
         if: inputs.scope != 'snap-test'
         env: {GH_TOKEN: '${{ github.token }}', CI: 'true', FLUTTER_SUPPRESS_ANALYTICS: 'true'}
