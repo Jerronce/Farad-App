@@ -1,6 +1,7 @@
 """Prepare the exact audited amd64 bundle, or build the same source natively on ARM64."""
 from pathlib import Path
 import hashlib, json, os, platform, shutil, struct, subprocess, sys
+import yaml
 
 ROOT = Path.cwd()
 OUT = ROOT / 'snap-output'
@@ -52,12 +53,30 @@ def main():
         flutter = str(sdk / 'bin/flutter')
         run(flutter, '--version')
         run(flutter, 'config', '--enable-linux-desktop', '--no-analytics')
+        # The previous reviewed pubspec added integration_test without updating
+        # its lockfile. Resolve only the missing SDK/test dependencies; refuse
+        # to change any existing hosted package version or verified checksum.
+        before = yaml.safe_load((ROOT / 'pubspec.lock').read_text())['packages']
+        run(flutter, 'pub', 'get')
+        after = yaml.safe_load((ROOT / 'pubspec.lock').read_text())['packages']
+        for name, old in before.items():
+            if old.get('source') == 'hosted':
+                for field in ('version', 'source', 'description'):
+                    if after.get(name, {}).get(field) != old.get(field):
+                        raise SystemExit(f'Existing dependency changed: {name}/{field}')
+        additions = sorted(set(after) - set(before))
+        allowed = {'flutter_driver','fuchsia_remote_debug_protocol','integration_test',
+                   'process','sync_http','webdriver'}
+        if set(additions) - allowed:
+            raise SystemExit('Unexpected new dependency')
         run(flutter, 'pub', 'get', '--enforce-lockfile')
         run(flutter, 'build', 'linux', '--release', '--target', 'lib/journey/main.dart',
             '--build-name', '2.2.3', '--build-number', '25')
         origin = ROOT / 'build/linux/arm64/release/bundle'
         reuse = {'reusedOriginalAmd64Binary': False, 'applicationSource': os.environ['GITHUB_SHA'],
-                 'frameworkCommit': actual, 'nativeRebuild': True}
+                 'frameworkCommit': actual, 'nativeRebuild': True,
+                 'existingHostedDependenciesPreserved': True,
+                 'missingTestDependenciesResolved': additions}
     if elf_arch(origin / 'farad') != arch or elf_arch(origin / 'lib/libflutter_linux_gtk.so') != arch:
         raise SystemExit('Native architecture mismatch')
     shutil.copytree(origin, bundle)

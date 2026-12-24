@@ -32,7 +32,7 @@ platforms:
 apps:
   farad-ai:
     command: bin/farad-ai
-    desktop: snap/gui/farad-ai.desktop
+    desktop: usr/share/applications/farad-ai.desktop
     extensions: [gnome]
     plugs: [network]
 parts:
@@ -48,3 +48,8 @@ parts:
     source: snap/launcher
     organize:
       farad-ai: bin/farad-ai
+  farad-desktop:
+    plugin: dump
+    source: snap/gui
+    organize:
+      farad-ai.desktop: usr/share/applications/farad-ai.desktop

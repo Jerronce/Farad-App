@@ -52,6 +52,14 @@ jobs:
       - name: Reuse AMD64; build only the missing native ARM64 bundle
         env: {GH_TOKEN: '${{ github.token }}', CI: 'true', FLUTTER_SUPPRESS_ANALYTICS: 'true'}
         run: python3 scripts/snap/prepare.py '${{ matrix.arch }}'
+      - name: Retain the completed ARM64 input so packaging repairs can reuse it
+        if: matrix.arch == 'arm64'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          tar -C snap/local/bundle -czf snap-output/farad-linux-arm64-input.tar.gz .
+          cd snap-output
+          sha256sum farad-linux-arm64-input.tar.gz > input-arm64-SHA256SUMS.txt
+          gh release upload "$REMEDIATION_TAG" farad-linux-arm64-input.tar.gz input-arm64-SHA256SUMS.txt input-arm64.json --repo "$GITHUB_REPOSITORY"
       - name: Build the strict snap with the official Snapcraft LXD action
         id: snapcraft
         uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
@@ -72,7 +80,7 @@ jobs:
       - name: Preserve candidates and real results without public distribution
         if: always() && steps.snapcraft.outcome == 'success'
         env: {GH_TOKEN: '${{ github.token }}'}
-        run: gh release upload "$REMEDIATION_TAG" snap-output/* --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$REMEDIATION_TAG" snap-output/* --repo "$GITHUB_REPOSITORY" --clobber
       - name: Fail the test gate if strict runtime validation did not pass
         if: steps.runtime.outcome != 'success'
         run: |

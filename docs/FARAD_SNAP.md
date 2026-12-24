@@ -1,6 +1,7 @@
 # Farad AI 2.2.3 Linux Snap
 
-Publisher: Prae Autonomous Systems. Snap name: `farad-ai` (the owner reports it registered).
+Publisher: Prae Autonomous Systems. Snap name: `farad-ai`, verified in the existing
+authenticated publisher dashboard. Registration is separate from a published listing.
 Website: https://farad.praetechnologies.online . Support: support@praetechnologies.online .
 
 ## Scope and safety
@@ -72,9 +73,10 @@ not implemented in the reused build; do not report it as tested successfully.
    test with an authorized sample account. Keep unsupported features out of the listing.
 3. Review the accurate local-planner description, privacy/deletion policy, icon and
    screenshots from the actual app. Real transport remains unavailable.
-4. The owner's **new approval is required before public publication**. This task authorizes
-   GitHub drafts only. No `snapcraft upload`, `release`, Store login or public-channel
-   update is performed automatically. Store review/acceptance is independent of a build.
+4. The owner subsequently approved publication. That approval is retained, but successful
+   technical checks, authenticated Store upload and Store review remain necessary. The
+   build workflow only creates GitHub drafts and never releases to a public channel.
+   Store review/acceptance is independent of a build.
 
 After approval and publisher verification, an authorized owner can upload for review
 without releasing to a public channel using `snapcraft upload <file>`. Review it in the
