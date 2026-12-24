@@ -41,11 +41,17 @@ test('only verified public preview links; no fake app store downloads',()=>{
   assert.deepEqual(links.filter(x=>x.startsWith('https:')).sort(),[
     'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-arm64.apk',
     'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-armv7.apk',
+    'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-ios-preview.1/altstore-source.json',
     'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-android-preview.1',
+    'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-ios-preview.1',
     'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-linux-preview.1',
     'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-macos-preview.1'
   ]);
   assert.match(html,/not a native iOS download/);
+  assert.match(html,/Safari cannot install that IPA directly/);
+  assert.match(html,/own Apple account/);
+  assert.match(html,/refreshing every seven days/);
+  assert.match(html,/Signing, physical installation and operation of this preview are unverified/);
   assert.match(html,/does not install it on the watch/);
   assert.match(html,/not approved store releases/);
   assert.match(html,/cannot reliably identify your chip/);
@@ -60,6 +66,18 @@ test('Android exposes both architectures, with no automatic download or guessed 
   assert.match(html,/Preview notes and checksums/);
   assert.match(html,/Open Farad on Android/);
   assert.doesNotMatch(html,/window\.location|location\.assign|<iframe|<script/i);
+});
+
+test('iOS keeps Safari first and offers only opt-in preview documentation and source, not direct install',()=>{
+  const html=renderDownloads({userAgent:'iPhone'});
+  const ios=html.match(/<article class="plan-card" id="download-ios">([\s\S]*?)<\/article>/)[1];
+  const actions=[...ios.matchAll(/href="([^"]+)"/g)].map(x=>x[1]);
+  assert.deepEqual(actions,[
+    '#home',
+    'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-ios-preview.1',
+    'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-ios-preview.1/altstore-source.json'
+  ]);
+  assert.doesNotMatch(ios,/href="[^"]*\.ipa"|itms-services:|<script|<iframe/i);
 });
 
 test('cross-device options can override detection safely',()=>{

@@ -4,6 +4,8 @@ const RELEASES = Object.freeze({
   androidArm64: 'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-arm64.apk',
   androidArmv7: 'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-android-preview.1/Farad-2.2.3-Android-armv7.apk',
   android: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-android-preview.1',
+  ios: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-ios-preview.1',
+  iosSource: 'https://github.com/Jerronce/Farad-App/releases/download/v2.2.3-ios-preview.1/altstore-source.json',
   macos: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-macos-preview.1',
   linux: 'https://github.com/Jerronce/Farad-App/releases/tag/v2.2.3-linux-preview.1'
 });
@@ -37,8 +39,12 @@ const cards = Object.freeze([
   },
   {
     id:'ios',name:'iPhone or iPad',status:'Use the web app today',
-    body:'Open Farad in Safari, tap Share, then Add to Home Screen (under More if needed). Choose Open as Web App if offered and tap Add. This creates a web app shortcut, not a native iOS download. The native app awaits Apple signing and distribution.',
-    action:{label:'Open Farad for Safari',href:'#home'}
+    body:'Open Farad in Safari, tap Share, then Add to Home Screen (under More if needed). Choose Open as Web App if offered and tap Add. This creates a web app shortcut, not a native iOS download. For voluntary developer testing only, a separate unsigned preview IPA is available in the release notes. Safari cannot install that IPA directly. AltStore Classic users may try importing the source link into AltStore Classic and signing with their own Apple account; free personal signatures normally need refreshing every seven days. Signing, physical installation and operation of this preview are unverified. Native account and transport features are not verified; no live payments, dispatch or guaranteed rides are promised. This is not an approved App Store release. Use Safari for everyday use and never disable device security.',
+    actions:[
+      {label:'Open Farad for Safari',href:'#home'},
+      {label:'View unsigned iOS developer preview',href:RELEASES.ios},
+      {label:'AltStore Classic source (copy link for testing)',href:RELEASES.iosSource}
+    ]
   },
   {
     id:'apple-watch',name:'Apple Watch',status:'Native app not available yet',
