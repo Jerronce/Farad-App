@@ -1,0 +1,50 @@
+name: farad-ai
+title: Farad AI
+version: '2.2.3'
+summary: Plan journeys in your own words
+description: |
+  Prepare a ride, delivery or truck journey using simple words. Farad asks
+  for missing places and helps you keep a clear planning note. Make, save,
+  copy and clear public-place plans on your device, even without internet.
+  Choose a light, dark or device appearance.
+
+  This Linux release is an offline planner. Existing accounts and account
+  features open separately on the Farad website in your browser. Signing
+  into the website does not sign into this local planner. No live transport
+  operators or service regions are verified. Farad does not book transport,
+  dispatch drivers, provide road navigation or collect fares in this release.
+  Voice input is not available in the Linux planner. No microphone, camera,
+  location or access to your home documents is requested.
+
+  Use public places only. Saved plans remain on this device until you clear
+  them. For help, contact support@praetechnologies.online.
+base: core24
+grade: stable
+confinement: strict
+license: Proprietary
+website: https://farad.praetechnologies.online
+contact: mailto:support@praetechnologies.online
+issues: https://github.com/Jerronce/Farad-App/issues
+icon: assets/icon/logo.png
+platforms:
+  amd64:
+  arm64:
+apps:
+  farad-ai:
+    command: bin/farad-ai
+    desktop: snap/gui/farad-ai.desktop
+    extensions: [gnome]
+    plugs: [network]
+parts:
+  farad-bundle:
+    plugin: dump
+    source: snap/local/bundle
+    organize:
+      farad: app/farad
+      lib: app/lib
+      data: app/data
+  farad-launcher:
+    plugin: dump
+    source: snap/launcher
+    organize:
+      farad-ai: bin/farad-ai

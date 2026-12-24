@@ -1,0 +1,143 @@
+"""Exercise the installed strict snap through real AT-SPI accessibility actions."""
+from pathlib import Path
+import json, os, signal, subprocess, sys, time, urllib.request
+import pyatspi
+
+arch = sys.argv[1]
+result = {'architecture':arch, 'version':'2.2.3', 'installed':True,
+          'strictEnforcementVerified':False, 'nativeAuthentication':'not implemented in existing Linux app',
+          'interactiveWebsiteSignIn':'not tested; requires an authorized interactive account',
+          'actualUiTests':[], 'passed':False, 'publicRelease':False}
+out = Path('snap-output') / f'runtime-{arch}.json'
+process = None
+def start():
+    return subprocess.Popen(['snap','run','farad-ai'], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+def stop():
+    global process
+    if process is not None and process.poll() is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=5)
+    process = None
+def nodes():
+    found = []
+    def visit(node, depth=0):
+        if depth > 22 or len(found) > 4000:
+            return
+        try:
+            found.append(node)
+            for child in node:
+                visit(child, depth+1)
+        except Exception:
+            pass
+    visit(pyatspi.Registry.getDesktop(0))
+    return found
+def content():
+    values=[]
+    for node in nodes():
+        try:
+            if node.name:
+                values.append(node.name)
+            try:
+                values.append(node.queryText().getText(0,-1))
+            except Exception:
+                pass
+        except Exception:
+            pass
+    return '\n'.join(values)
+def wait_for(text, seconds=25):
+    until=time.monotonic()+seconds
+    while time.monotonic() < until:
+        if process is not None and process.poll() is not None:
+            raise AssertionError('Installed confined application exited unexpectedly')
+        if text in content():
+            return
+        time.sleep(0.4)
+    raise AssertionError('Actual accessible UI did not show: '+text)
+def press(name):
+    for node in nodes():
+        try:
+            if node.name == name:
+                action=node.queryAction()
+                if action.nActions:
+                    assert action.doAction(0), 'Accessible action rejected'
+                    return
+        except NotImplementedError:
+            pass
+    raise AssertionError('Actual accessible button missing: '+name)
+def enter(text):
+    for node in nodes():
+        try:
+            editable=node.queryEditableText()
+            if node.getState().contains(pyatspi.STATE_EDITABLE):
+                assert editable.setTextContents(text), 'Editable text rejected'
+                return
+        except (NotImplementedError, AttributeError):
+            pass
+    raise AssertionError('Actual accessible editable field missing')
+try:
+    confinement=subprocess.check_output(['snap','debug','confinement'], text=True).strip()
+    assert confinement == 'strict', f'System confinement is {confinement}'
+    label=subprocess.check_output(['snap','run','--shell','farad-ai','-c','cat /proc/self/attr/current'], text=True).strip()
+    assert 'snap.farad-ai.farad-ai' in label and '(enforce)' in label, label
+    result['apparmorProfile']=label
+    result['strictEnforcementVerified']=True
+    probe=Path.home()/'farad-snap-dummy-private-test.txt'
+    if probe.exists():
+        raise AssertionError('Refusing to overwrite a pre-existing test path')
+    try:
+        probe.write_text('Synthetic confinement test only. Not customer data.')
+        denied=subprocess.run(['snap','run','--shell','farad-ai','-c', 'cat '+str(probe)],
+                              capture_output=True, text=True)
+        assert denied.returncode != 0 and 'Permission denied' in denied.stderr
+        result['privateHomeReadDenied']=True
+    finally:
+        if probe.exists():
+            probe.unlink()
+    subprocess.run(['gsettings','set','org.gnome.desktop.interface','toolkit-accessibility','true'], check=True)
+    os.environ['GTK_MODULES']='gail:atk-bridge'
+    os.environ['NO_AT_BRIDGE']='0'
+    process=start()
+    wait_for('Start with a few words.')
+    wait_for('Appearance')
+    result['actualUiTests'].append('strict installed launch and readable controls')
+    enter('A truck from Meiran market to Lekki market tomorrow')
+    press('Add to plan')
+    wait_for('From: Meiran market')
+    wait_for('To: Lekki market')
+    wait_for('This is a planning note.')
+    result['actualUiTests'].append('typed public-place request interpreted; honest service limitations visible')
+    press('Save on device')
+    wait_for('Save on this device?')
+    press('Continue')
+    wait_for('Saved on this device. Nothing has been booked.')
+    result['actualUiTests'].append('explicit save confirmation and actual confined preference write')
+    stop()
+    process=start()
+    wait_for('Meiran market to Lekki market')
+    result['actualUiTests'].append('actual restart preserved local plan')
+    press('Clear local plans')
+    wait_for('Clear saved plans?')
+    press('Continue')
+    wait_for('Saved local plans cleared.')
+    wait_for('No local plans saved.')
+    result['actualUiTests'].append('confirmed local plan deletion without cloud-account changes')
+    wait_for('Open the Farad website')
+    result['websiteAccountEntryVisible']=True
+    request=urllib.request.Request('https://farad.praetechnologies.online/release.json',
+                                  headers={'User-Agent':'Farad-Snap-ReadOnly-Check/2.2.3'})
+    with urllib.request.urlopen(request, timeout=25) as response:
+        assert response.status == 200
+        result['actualWebsiteHttpsAvailable']=True
+    result['passed']=True
+except Exception as error:
+    result['failure']=str(error)[:500]
+    raise
+finally:
+    stop()
+    out.write_text(json.dumps(result,indent=2))
+    print(json.dumps(result))

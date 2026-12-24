@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, apple-repair, pack-existing, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, pack-existing, snap, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
@@ -15,8 +15,74 @@ concurrency:
 env:
   REMEDIATION_TAG: farad-remediation-${{ github.run_id }}
 jobs:
+  snap-draft:
+    if: inputs.scope == 'snap' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Check Snap packaging policy before allocating build runners
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-yaml
+          python3 scripts/snap/validate.py
+      - name: Create an unpublished review draft only
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: >-
+          gh release create "$REMEDIATION_TAG" --repo "$GITHUB_REPOSITORY"
+          --draft --target "$GITHUB_SHA" --title 'Farad AI 2.2.3 - strict Linux Snap review'
+          --notes 'Unpublished Snap candidates. AMD64 reuses the audited existing Linux application; ARM64 uses the same planner source on a native runner. Native account sign-in is not implemented in the existing Linux app; account features remain on the website. Inspect architecture-specific audit and runtime receipts. No Snap Store upload, public publication, payment or other-product deployment is authorized by this job.'
+  snap:
+    needs: snap-draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: amd64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Install packaging and real UI-test dependencies on the disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-x11 xvfb
+      - name: Reuse AMD64; build only the missing native ARM64 bundle
+        env: {GH_TOKEN: '${{ github.token }}', CI: 'true', FLUTTER_SUPPRESS_ANALYTICS: 'true'}
+        run: python3 scripts/snap/prepare.py '${{ matrix.arch }}'
+      - name: Build the strict snap with the official Snapcraft LXD action
+        id: snapcraft
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
+        with:
+          snapcraft-channel: 8.x/stable
+          snapcraft-args: --platform=${{ matrix.arch }}
+      - name: Verify the actual package, exact payload, interfaces, icon and desktop entry
+        env: {SNAP_RESULT: '${{ steps.snapcraft.outputs.snap }}', SNAP_ARCH: '${{ matrix.arch }}'}
+        run: |
+          cp -- "$SNAP_RESULT" "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap"
+          python3 scripts/snap/audit.py "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap" "$SNAP_ARCH"
+          cd snap-output
+          sha256sum "farad-ai_2.2.3_${SNAP_ARCH}.snap" > "SHA256SUMS-${SNAP_ARCH}.txt"
+      - name: Test actual strict installation, enforcement, launch and core UI behavior
+        id: runtime
+        continue-on-error: true
+        run: bash scripts/snap/test-confined.sh '${{ matrix.arch }}'
+      - name: Preserve candidates and real results without public distribution
+        if: always() && steps.snapcraft.outcome == 'success'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" snap-output/* --repo "$GITHUB_REPOSITORY"
+      - name: Fail the test gate if strict runtime validation did not pass
+        if: steps.runtime.outcome != 'success'
+        run: |
+          echo 'Runtime validation is incomplete or failed. Retained files are review candidates, not verified production releases.'
+          exit 1
   quality:
-    if: inputs.scope != 'pack-existing' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    if: inputs.scope != 'pack-existing' && inputs.scope != 'snap' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
