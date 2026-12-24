@@ -16,5 +16,18 @@ for theme in gtk-3-themes icon-themes sound-themes; do
 done
 snap list farad-ai
 snap connections farad-ai
-dbus-run-session -- xvfb-run -a -s '-screen 0 1440x1000x24' \
-  /usr/bin/python3 scripts/snap/test-ui.py "$arch"
+# A genuine systemd user manager is required for snapd's tracking cgroups.
+# A standalone dbus-run-session has no user manager and causes snap-confine
+# to reject the hosted runner's system-service cgroup before the app starts.
+farad_test_uid="$(id -u)"
+sudo systemctl start "user@${farad_test_uid}.service"
+export XDG_RUNTIME_DIR="/run/user/${farad_test_uid}"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+test -S "${XDG_RUNTIME_DIR}/bus"
+systemctl --user is-active default.target
+# Keep X11 authentication enabled, with its cookie in the snap's own private
+# directory rather than an inaccessible host /tmp path. No xhost/--devmode.
+umask 077
+mkdir -p "$HOME/snap/farad-ai/common"
+xvfb-run -a -f "$HOME/snap/farad-ai/common/ci.Xauthority" -s '-screen 0 1440x1000x24' \
+  bash -c 'dbus-update-activation-environment --systemd DISPLAY XAUTHORITY; exec systemd-run --user --scope --quiet --collect /usr/bin/python3 scripts/snap/test-ui.py "$1"' -- "$arch"

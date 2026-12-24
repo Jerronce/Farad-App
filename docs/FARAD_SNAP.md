@@ -64,6 +64,15 @@ strict-snap runtime pass. Website HTTPS availability and a visible account-entry
 are separate from completed interactive authentication. Native Linux authentication is
 not implemented in the reused build; do not report it as tested successfully.
 
+On a headless CI runner the test starts the normal systemd user manager and uses its
+real session bus, so snapd can create its required tracking cgroups. X11 authentication
+remains enabled; the test display's authority file is kept in the snap's own directory.
+A standalone private D-Bus session is not an adequate replacement for a desktop login.
+Snap's documented `${SNAP}` icon placeholder is checked after expansion, and snapd's
+actual installed desktop entry is independently validated. Neither correction changes
+the completed packages. The `snap-test` workflow scope reuses their exact recorded
+asset bytes and hashes instead of rebuilding the application.
+
 ## Before any Snap Store upload
 
 1. Verify that `farad-ai` belongs to the intended publisher account in the existing
