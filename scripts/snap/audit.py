@@ -28,7 +28,14 @@ def main():
     assert digest(target / 'meta/gui/icon.png') == receipt['officialIconSha256']
     desktop = target / 'meta/gui/farad-ai.desktop'
     assert desktop.exists() and 'Name=Farad AI' in desktop.read_text()
-    subprocess.run(['desktop-file-validate', str(desktop)], check=True)
+    # Snapd expands this documented Snap-specific placeholder at installation.
+    # Validate the expanded desktop file, then validate snapd's actual installed
+    # launcher in the runtime test. A literal ${SNAP} is not freedesktop syntax.
+    desktop_text = desktop.read_text()
+    assert 'Icon=${SNAP}/meta/gui/icon.png' in desktop_text
+    expanded = target / 'meta/gui/farad-ai-expanded.desktop'
+    expanded.write_text(desktop_text.replace('${SNAP}', str(target)))
+    subprocess.run(['desktop-file-validate', str(expanded)], check=True)
     patterns = [b'-----BEGIN PRIVATE KEY-----', b'-----BEGIN RSA PRIVATE KEY-----',
                 b'FLWSECK_TEST-', b'FLWSECK-', b'GROQ_API_KEY=gsk_', b'SUPABASE_ACCESS_TOKEN=sbp_']
     for f in target.rglob('*'):

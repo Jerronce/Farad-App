@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, snap-test, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
 permissions:
@@ -29,6 +29,7 @@ jobs:
           sudo apt-get install -y python3-yaml
           python3 scripts/snap/validate.py
       - name: Create an unpublished review draft only
+        if: inputs.scope != 'snap-test'
         env: {GH_TOKEN: '${{ github.token }}'}
         run: >-
           gh release create "$REMEDIATION_TAG" --repo "$GITHUB_REPOSITORY"
@@ -36,6 +37,8 @@ jobs:
           --notes 'Unpublished Snap candidates. AMD64 reuses the audited existing Linux application; ARM64 uses the same planner source on a native runner. Native account sign-in is not implemented in the existing Linux app; account features remain on the website. Inspect architecture-specific audit and runtime receipts. No Snap Store upload, public publication, payment or other-product deployment is authorized by this job.'
   snap:
     needs: snap-draft
+    env:
+      REMEDIATION_TAG: ${{ inputs.scope == 'snap-test' && 'farad-remediation-51576181339' || format('farad-remediation-{0}', github.run_id) }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.scope == 'snap-arm64' && '{"include":[{"os":"ubuntu-24.04-arm","arch":"arm64"}]}' || '{"include":[{"os":"ubuntu-24.04","arch":"amd64"},{"os":"ubuntu-24.04-arm","arch":"arm64"}]}') }}
@@ -50,26 +53,35 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-x11 xvfb
       - name: Reuse AMD64; build only the missing native ARM64 bundle
+        if: inputs.scope != 'snap-test'
         env: {GH_TOKEN: '${{ github.token }}', CI: 'true', FLUTTER_SUPPRESS_ANALYTICS: 'true'}
         run: python3 scripts/snap/prepare.py '${{ matrix.arch }}'
       - name: Retain the completed ARM64 input so packaging repairs can reuse it
-        if: matrix.arch == 'arm64'
+        if: matrix.arch == 'arm64' && inputs.scope != 'snap-test'
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           tar -C snap/local/bundle -czf snap-output/farad-linux-arm64-input.tar.gz .
           cd snap-output
           sha256sum farad-linux-arm64-input.tar.gz > input-arm64-SHA256SUMS.txt
           gh release upload "$REMEDIATION_TAG" farad-linux-arm64-input.tar.gz input-arm64-SHA256SUMS.txt input-arm64.json --repo "$GITHUB_REPOSITORY"
+      - name: Verify and reuse the existing completed Snap for runtime-only tests
+        if: inputs.scope == 'snap-test'
+        id: existing
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: python3 scripts/snap/fetch-existing.py '${{ matrix.arch }}'
       - name: Build the strict snap with the official Snapcraft LXD action
+        if: inputs.scope != 'snap-test'
         id: snapcraft
         uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
         with:
           snapcraft-channel: 8.x/stable
           snapcraft-args: --platform=${{ matrix.arch }}
       - name: Verify the actual package, exact payload, interfaces, icon and desktop entry
-        env: {SNAP_RESULT: '${{ steps.snapcraft.outputs.snap }}', SNAP_ARCH: '${{ matrix.arch }}'}
+        env: {SNAP_RESULT: '${{ steps.snapcraft.outputs.snap || format(''snap-output/farad-ai_2.2.3_{0}.snap'', matrix.arch) }}', SNAP_ARCH: '${{ matrix.arch }}'}
         run: |
-          cp -- "$SNAP_RESULT" "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap"
+          if [ "$SNAP_RESULT" != "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap" ]; then
+            cp -- "$SNAP_RESULT" "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap"
+          fi
           python3 scripts/snap/audit.py "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap" "$SNAP_ARCH"
           cd snap-output
           sha256sum "farad-ai_2.2.3_${SNAP_ARCH}.snap" > "SHA256SUMS-${SNAP_ARCH}.txt"
@@ -81,6 +93,13 @@ jobs:
         if: always() && steps.snapcraft.outcome == 'success'
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh release upload "$REMEDIATION_TAG" snap-output/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Retain new runtime evidence without replacing the existing Snap assets
+        if: always() && steps.existing.outcome == 'success'
+        env: {GH_TOKEN: '${{ github.token }}', SNAP_ARCH: '${{ matrix.arch }}'}
+        run: |
+          for file in "snap-output/audit-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.json" "snap-output/SHA256SUMS-${SNAP_ARCH}.txt"; do
+            if [ -f "$file" ]; then gh release upload "$REMEDIATION_TAG" "$file" --repo "$GITHUB_REPOSITORY" --clobber; fi
+          done
       - name: Fail the test gate if strict runtime validation did not pass
         if: steps.runtime.outcome != 'success'
         run: |

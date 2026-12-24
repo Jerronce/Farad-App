@@ -8,6 +8,7 @@ sudo snap install gtk-common-themes
 # --dangerous accepts this unpublished, locally built file without a Store
 # assertion. Strict AppArmor/seccomp confinement remains mandatory below.
 sudo snap install "$snap_file" --dangerous
+desktop-file-validate /var/lib/snapd/desktop/applications/farad-ai_farad-ai.desktop
 sudo snap connect farad-ai:gnome-46-2404 gnome-46-2404
 sudo snap connect farad-ai:gpu-2404 mesa-2404
 for theme in gtk-3-themes icon-themes sound-themes; do
