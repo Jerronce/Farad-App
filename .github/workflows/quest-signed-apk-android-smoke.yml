@@ -54,12 +54,16 @@ jobs:
           image='system-images;android-33;google_apis_playstore;x86_64'
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$image"
           "$ANDROID_HOME/emulator/emulator" -accel-check
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          adb version
           # Both avdmanager and emulator use the same explicit, isolated home.
           export ANDROID_USER_HOME="$RUNNER_TEMP/farad-android-user"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_EMULATOR_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           name=farad_stock_android
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$name" --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/$name.avd"
           "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
@@ -85,7 +89,21 @@ jobs:
           out="$GITHUB_WORKSPACE/quest-android-smoke"
           apk="$RUNNER_TEMP/farad-apk-input/farad-2.2.84-b10082-quest.apk"
           pkg='com.example.farad.xr'
-          adb install "$apk" | tee "$out/install.txt"
+          # Every Actions step starts a new shell; do not rely on prior exports.
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -s "$apk"
+          test -f "$ANDROID_AVD_HOME/farad_stock_android.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx farad_stock_android
+          adb version
+          adb devices -l
+          test "$(adb get-state | tr -d '\r')" = "device"
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "33"
+          adb shell pm list packages | grep -Fx 'package:com.android.chrome'
+          printf '%s  %s\n' 'd817d5d548caf3d22cff4178b16697309b24e5201e0bef20f070f82e2fa9b4b5' "$apk" | sha256sum -c -
+          adb install "$apk" | tr -d '\r' | tee "$out/install.txt"
           grep -x 'Success' "$out/install.txt"
           adb shell dumpsys package "$pkg" | grep -E 'versionCode=|versionName=' | tee "$out/installed-version.txt"
           grep -F 'versionCode=10082' "$out/installed-version.txt"
