@@ -9,6 +9,23 @@ test('Quest automatic startup requires explicit XR launch path and installed-PWA
   assert.equal(isQuestPwaLaunch(r.location,{},r.navigator),false);
   assert.equal(isQuestPwaLaunch(r.location,r.host,{}),false);
 });
+test('malformed or inaccessible browser capability APIs never auto-start XR',()=>{
+  const cases=[
+    r=>{r.host.getDigitalGoodsService=null},
+    r=>{r.host.getDigitalGoodsService=false},
+    r=>{r.host.getDigitalGoodsService={}},
+    r=>{r.navigator.xr.isSessionSupported=null},
+    r=>{r.navigator.xr.requestSession=true},
+    r=>{Object.defineProperty(r.host,'getDigitalGoodsService',{get(){throw Error('unavailable')}})},
+    r=>{Object.defineProperty(r.navigator,'xr',{get(){throw Error('unavailable')}})}
+  ];
+  for(const mutate of cases){
+    const r=runtime();mutate(r);
+    assert.equal(isQuestPwaLaunch(r.location,r.host,r.navigator),false);
+    const launch=createQuestLauncher({...r,start:()=>{throw Error('unexpected session')},report:()=>{throw Error('unexpected UI change')}});
+    assert.equal(launch(),null);
+  }
+});
 test('direct immersive startup is attempted exactly once across repeated application renders',async()=>{
   const r=runtime(); const statuses=[];let started=0;
   const launch=createQuestLauncher({...r,start:async()=>{started++},report:s=>statuses.push(s)});
