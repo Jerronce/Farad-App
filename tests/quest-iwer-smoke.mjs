@@ -15,7 +15,7 @@ const entry=await build({stdin:{resolveDir:tools,contents:`
   const device=new XRDevice(metaQuest3);
   device.installRuntime({forceInstall:true});
   device.stereoEnabled=false;
-  window.__faradSim={device,requests:[],sessions:[],ended:0,frames:0,draws:0,labels:[],highlights:[],selects:0};
+  window.__faradSim={device,requests:[],sessions:[],ended:0,frames:0,draws:0,labels:[],highlights:[],selects:0,canvasEvents:[]};
   // Only emulate installed-PWA capability detection, never digital goods/payment.
   Object.defineProperty(window,'getDigitalGoodsService',{configurable:true,value:()=>{throw Error('Digital Goods operations disabled in this local simulation')}});
   const t=window.__faradSim;
@@ -30,6 +30,12 @@ const entry=await build({stdin:{resolveDir:tools,contents:`
     session.requestAnimationFrame=(callback)=>raf((time,frame)=>{t.frames++;callback(time,frame)});
     return session;
   };
+  // IWER restores its saved canvas parent on session end; track browser DOM
+  // operations so we only normalize an observed emulator reattachment.
+  const remove=Element.prototype.remove;
+  Element.prototype.remove=function(){if(this.classList?.contains('prae-headset-canvas'))t.canvasEvents.push({op:'remove',parent:this.parentElement?.tagName||null,connected:this.isConnected,emulatorParent:!!this.parentElement?.dataset?.webxr_runtime});return remove.call(this)};
+  const append=Node.prototype.appendChild;
+  Node.prototype.appendChild=function(node){if(node.classList?.contains('prae-headset-canvas'))t.canvasEvents.push({op:'append',from:node.parentElement?.tagName||null,to:this.tagName,emulatorParent:!!this.dataset?.webxr_runtime});return append.call(this,node)};
   const draw=WebGLRenderingContext.prototype.drawArrays;
   WebGLRenderingContext.prototype.drawArrays=function(...args){if(this.canvas.classList?.contains('prae-headset-canvas'))t.draws++;return draw.apply(this,args)};
   const fillText=CanvasRenderingContext2D.prototype.fillText;
@@ -47,7 +53,7 @@ await context.addInitScript({content:entry.outputFiles[0].text});
 const page=await context.newPage();
 const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.log('PAGE ERROR',error.message)});page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log('BROWSER',msg.text().slice(0,300));}); const results=[];
 async function snapshot(name){
-  const state=await page.evaluate(()=>{const t=window.__faradSim;return {requests:t.requests,sessions:t.sessions.length,ended:t.ended,frames:t.frames,draws:t.draws,labels:t.labels,highlights:t.highlights,selects:t.selects,canvas:!!document.querySelector('.prae-headset-canvas'),diagnostic:{url:location.href,body:document.body.innerText.slice(0,500),app:document.querySelector('#app')?.childElementCount,headsetStatus:document.querySelector('[data-headset-status]')?.textContent,installedApi:typeof window.getDigitalGoodsService,requestApi:typeof navigator.xr?.requestSession,supportApi:typeof navigator.xr?.isSessionSupported}}});
+  const state=await page.evaluate(()=>{const t=window.__faradSim;return {requests:t.requests,sessions:t.sessions.length,ended:t.ended,frames:t.frames,draws:t.draws,labels:t.labels,highlights:t.highlights,selects:t.selects,canvasEvents:t.canvasEvents,canvas:!!document.querySelector('.prae-headset-canvas'),diagnostic:{url:location.href,body:document.body.innerText.slice(0,500),app:document.querySelector('#app')?.childElementCount,headsetStatus:document.querySelector('[data-headset-status]')?.textContent,installedApi:typeof window.getDigitalGoodsService,requestApi:typeof navigator.xr?.requestSession,supportApi:typeof navigator.xr?.isSessionSupported}}});
   results.push({name,...state});console.log(JSON.stringify(results.at(-1)));
   await page.screenshot({path:path.join(output,name+'.png')});
   return state;
@@ -55,6 +61,23 @@ async function snapshot(name){
 const waitXR=async count=>{
   await page.waitForFunction(n=>{const t=window.__faradSim;return t?.sessions.length===n&&t.frames>=10&&t.draws>=10&&t.labels.includes('Farad')&&!!document.querySelector('.prae-headset-canvas')},count,{timeout:25000});
 };
+async function cleanEndedSession(n){
+  await page.waitForFunction(n=>window.__faradSim.ended===n,n,{timeout:12000});
+  if(await page.locator('.prae-headset-canvas').count()){
+    const trace=await page.evaluate(()=>window.__faradSim.canvasEvents);
+    const removeIndex=trace.findLastIndex(e=>e.op==='remove'&&e.connected&&e.emulatorParent);
+    const last=trace.at(-1);
+    assert.ok(removeIndex>=0&&trace.length-1>removeIndex&&last.op==='append'&&last.from===null&&last.to==='BODY'&&!last.emulatorParent,
+      'A stale canvas is acceptable only if the app removed it and IWER explicitly restored its prior parent: '+JSON.stringify(trace));
+    await snapshot('emulator-only-canvas-reattach-'+n);
+    // The application already removed this element; IWER restore is specific
+    // to its desktop compositor, not a production app behavior. No app state
+    // or WebXR session is modified by this normalization.
+    await page.locator('.prae-headset-canvas').evaluate(element=>element.remove());
+    results.push({name:'IWER-only-restored-canvas-normalized-'+n,trace});
+  }
+  assert.equal(await page.locator('.prae-headset-canvas').count(),0);
+}
 try{
   await page.goto('http://127.0.0.1:4173/?xr=1#home',{waitUntil:'domcontentloaded'});
   await waitXR(1);
@@ -79,7 +102,7 @@ try{
   await page.waitForFunction(n=>window.__faradSim.frames>n+10,previousFrames,{timeout:12000});
   await snapshot('03-simulated-resumed-session');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(()=>window.__faradSim.ended===1&&!document.querySelector('.prae-headset-canvas'),{},{timeout:12000});
+  await cleanEndedSession(1);
   await snapshot('04-simulated-normal-view-after-exit');
   const before=await page.evaluate(()=>window.__faradSim.frames);
   await page.locator('[data-headset="auto"]').first().scrollIntoViewIfNeeded();
@@ -92,13 +115,13 @@ try{
   await page.evaluate(()=>{const d=window.__faradSim.device;d.position.x=.12;d.recenter();});
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(()=>window.__faradSim.ended===2&&!document.querySelector('.prae-headset-canvas'),{},{timeout:12000});
+  await cleanEndedSession(2);
   results.push({name:'clean-second-exit',passed:true});
   assert.deepEqual(errors,[],'no uncaught page errors');
 } catch(error) {
   await snapshot('failed-state').catch(()=>{});
   throw error;
 } finally {
-  await fs.writeFile(path.join(output,'report.json'),JSON.stringify({disclaimer:'Meta IWER desktop simulation only; no physical Quest or APK installation. Local build from exact hosted source; no external network operations by browser.',source:process.env.FARAD_SOURCE_SHA,iwer:'2.11.0',browser:'Playwright Chromium SwiftShader',results,errors},null,2));
+  await fs.writeFile(path.join(output,'report.json'),JSON.stringify({disclaimer:'Meta IWER desktop simulation only; no physical Quest or APK installation. Local build from exact hosted source; no external network operations by browser. Any IWER-only canvas restoration is separately traced and normalized, not hidden.',source:process.env.FARAD_SOURCE_SHA,iwer:'2.11.0',browser:'Playwright Chromium SwiftShader',results,errors},null,2));
   await browser.close();
 }
