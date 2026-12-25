@@ -45,9 +45,9 @@ const context=await browser.newContext({viewport:{width:2560,height:1440},device
 await context.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:4173'||r.request().url().startsWith('data:')?r.continue():r.abort());
 await context.addInitScript({content:entry.outputFiles[0].text});
 const page=await context.newPage();
-const errors=[];page.on('pageerror',error=>errors.push(error.message)); const results=[];
+const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.log('PAGE ERROR',error.message)});page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log('BROWSER',msg.text().slice(0,300));}); const results=[];
 async function snapshot(name){
-  const state=await page.evaluate(()=>{const t=window.__faradSim;return {requests:t.requests,sessions:t.sessions.length,ended:t.ended,frames:t.frames,draws:t.draws,labels:t.labels,highlights:t.highlights,selects:t.selects,canvas:!!document.querySelector('.prae-headset-canvas')}});
+  const state=await page.evaluate(()=>{const t=window.__faradSim;return {requests:t.requests,sessions:t.sessions.length,ended:t.ended,frames:t.frames,draws:t.draws,labels:t.labels,highlights:t.highlights,selects:t.selects,canvas:!!document.querySelector('.prae-headset-canvas'),diagnostic:{url:location.href,body:document.body.innerText.slice(0,500),app:document.querySelector('#app')?.childElementCount,headsetStatus:document.querySelector('[data-headset-status]')?.textContent,installedApi:typeof window.getDigitalGoodsService,requestApi:typeof navigator.xr?.requestSession,supportApi:typeof navigator.xr?.isSessionSupported}}});
   results.push({name,...state});console.log(JSON.stringify(results.at(-1)));
   await page.screenshot({path:path.join(output,name+'.png')});
   return state;
