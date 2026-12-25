@@ -14,6 +14,13 @@ function disableBackup(xml){
  return xml.slice(0,app[0].index)+hardened+xml.slice(app[0].index+original.length);
 }
 
+function assertPackagedPermissions(tree){
+ if(/\bcom\.oculus\.permission\.USE_SCENE\b/.test(tree))throw Error('Packaged Quest APK must not request physical scene access');
+ const permissions=[...tree.matchAll(/^\s*E: uses-permission(?:-sdk-\d+)?(?:\s|\()[^\n]*\n((?:^[ \t]*A: [^\n]*\n?)*)/gm)];
+ const microphone=permissions.some(([,attributes])=>/^\s*A: android:name(?:\(0x[0-9a-f]+\))?="android\.permission\.RECORD_AUDIO"(?:\s|$)/im.test(attributes));
+ if(!microphone)throw Error('Packaged Quest APK must retain user-initiated microphone permission');
+}
+
 // aapt returns the typed, compiled binary manifest, rather than source XML.
 function assertPackagedBackupDisabled(tree){
  const lines=tree.split(/\r?\n/);
@@ -37,7 +44,8 @@ function auditApk(apk){
  if(!tools)throw Error('Android aapt is unavailable for Quest APK privacy audit');
  const tree=execFileSync(path.join(root,tools,'aapt'),['dump','xmltree',apk,'AndroidManifest.xml'],{encoding:'utf8'});
  assertPackagedBackupDisabled(tree);
- console.log('Verified compiled Quest AndroidManifest.xml: android:allowBackup=false');
+ assertPackagedPermissions(tree);
+ console.log('Verified compiled Quest AndroidManifest.xml: backup denied, scene permission absent, microphone retained');
 }
 function groovyString(value){return "'"+value.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";}
 function hardenQuestProject(target){
@@ -55,7 +63,7 @@ function hardenQuestProject(target){
   '    def audit = new ProcessBuilder(['+command+', apk.absolutePath]).inheritIO().start()\n'+
   '    if (audit.waitFor() != 0) throw new GradleException("Quest APK privacy audit failed")\n  }\n}\n');
 }
-module.exports={disableBackup,assertPackagedBackupDisabled,auditApk,hardenQuestProject};
+module.exports={disableBackup,assertPackagedBackupDisabled,assertPackagedPermissions,auditApk,hardenQuestProject};
 if(require.main===module){
  if(process.argv[2]!=='--audit-apk')throw Error('Usage: quest-manifest-privacy.cjs --audit-apk <APK>');
  auditApk(process.argv[3]);
