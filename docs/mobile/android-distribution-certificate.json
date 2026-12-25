@@ -1,0 +1,10 @@
+{
+  "packageId": "com.example.farad",
+  "questPackageId": "com.example.farad.xr",
+  "version": "2.2.2",
+  "build": 24,
+  "sha1": "E2:64:C1:90:EB:E5:CB:28:5F:5E:83:96:FC:DC:5D:2C:8C:2F:57:6E",
+  "sha256": "9A:EC:6A:D8:E1:61:A6:D9:6D:2B:95:10:8C:32:6A:25:8A:84:E9:49:1B:4B:77:18:1E:4D:AA:C0:56:2E:79:AC",
+  "subject": "C=NG\nO=Prae Autonomous Systems\nCN=Prae Autonomous Systems",
+  "classification": "New distribution/upload certificate; store ownership and device checks remain required"
+}

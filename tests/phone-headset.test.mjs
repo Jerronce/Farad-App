@@ -1,3 +1,5 @@
+// Keep the XR startup regressions within the already selected release-CI entry point.
+import './quest-launch.test.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {phoneViewport,phonePoint,phoneRay,phoneMotion} from '../src/prompt/phone-headset.js';
 import {intersectPanel} from '../prae-technologies-website/src/xr-math.js';

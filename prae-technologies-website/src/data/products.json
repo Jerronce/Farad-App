@@ -3,7 +3,7 @@
     "id": "farad",
     "name": "Farad AI",
     "tagline": "Rides, transport and delivery, in your own words.",
-    "status": "Volunteer beta",
+    "status": "Simulated volunteer beta",
     "href": "https://farad.praetechnologies.online/",
     "public": true,
     "theme": "green",
@@ -14,11 +14,11 @@
     "description": "Farad helps customers and drivers work through transport requests conversationally. Real service depends on verified drivers, service coverage and operational readiness.",
     "features": [
       "Conversational trip planning",
-      "Customer and driver interfaces",
-      "Optional voice input",
+      "Customer and driver spaces",
+      "Optional voice and headset view",
       "Maps and route review",
-      "Simulated volunteer beta",
-      "No autonomous or self-driving claims"
+      "App versions for private testing",
+      "App-store publication pending"
     ],
     "artwork": [
       "route mesh",
@@ -83,23 +83,23 @@
   {
     "id": "mexty",
     "name": "Mexty",
-    "tagline": "Meet the person behind the products.",
-    "status": "Public portfolio",
+    "tagline": "Talk with Mexty. Get to know Jerry's public work.",
+    "status": "Public chatbot and portfolio",
     "href": "https://mexty.praetechnologies.online/",
     "public": true,
     "theme": "pink",
     "mark": "MX",
     "logo": "/assets/products/mexty.svg",
     "hero": "/assets/products/heroes/mexty.jpg",
-    "accentName": "Public founder profile",
-    "description": "Mexty brings together Jerry Adedurin’s public portfolio, verified biography, music links and conversational public persona. Private assistant memory is not accessible.",
+    "accentName": "Jerry's public personal chatbot",
+    "description": "Mexty is Jerry Adedurin's public personal chatbot, with conversations about his public projects, biography, ideas and music. Explore it on a phone, tablet or computer, with optional voice and headset controls where supported.",
     "features": [
-      "Public portfolio",
-      "Verified founder biography",
-      "Public persona conversation",
-      "Projects and media",
-      "Music and contact links",
-      "No private memory access"
+      "Public personal chatbot",
+      "Public projects and biography",
+      "Account sign-in",
+      "Light, dark and device appearance",
+      "Optional voice and phone-headset view",
+      "Public information only"
     ],
     "artwork": [
       "memory",

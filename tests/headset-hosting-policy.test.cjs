@@ -1,2 +1,4 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 for(const name of ['firebase.json','prae-technologies-website/firebase.json'])test(name+' allows first-party headset sensors without granting third-party access',()=>{const config=JSON.parse(fs.readFileSync(path.join(__dirname,'..',name))),hosts=Array.isArray(config.hosting)?config.hosting:[config.hosting];let policies=0;for(const host of hosts)for(const row of host.headers||[])for(const header of row.headers||[])if(header.key.toLowerCase()==='permissions-policy'){policies++;for(const sensor of ['accelerometer','gyroscope','magnetometer','xr-spatial-tracking','gamepad'])assert.ok(header.value.split(',').map(x=>x.trim()).includes(sensor+'=(self)'));assert.ok(header.value.includes('usb=()'));assert.ok(!/accelerometer=\(\)|gyroscope=\(\)|magnetometer=\(\)/.test(header.value));}assert.ok(policies>0);});
+
+require('./quest-manifest-privacy.test.cjs');

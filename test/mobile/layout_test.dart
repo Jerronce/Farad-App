@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,34 @@ class UnusedAccount implements AccountService {
 }
 
 void main() {
+  testWidgets('Appearance is available before login and persists the choice', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = AppPreferences();
+    await preferences.load();
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(account: UnusedAccount(), preferences: preferences, onSignedIn: (_) {})));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Choose appearance'));
+    await tester.tap(find.byTooltip('Choose appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(preferences.theme, ThemeMode.dark);
+    final restored = AppPreferences();
+    await restored.load();
+    expect(restored.theme, ThemeMode.dark);
+    expect(find.text('Continue with Yahoo'), findsOneWidget);
+  });
+  testWidgets('Windows does not advertise unavailable native social plugins', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Continue with Yahoo'), findsNothing);
+    expect(find.text('Other ways to sign in'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    } finally { debugDefaultTargetPlatformOverride = null; }
+  });
   setUpAll(() async {
     final sdk = Platform.environment['FLUTTER_ROOT'];
     if (sdk != null) {
@@ -34,7 +64,9 @@ void main() {
         expect(find.text('Customer'), findsOneWidget); expect(find.text('Driver'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.byType(TextFormField), findsNWidgets(2));
+        await tester.ensureVisible(find.text('Driver'));
         await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); expect(tester.takeException(), isNull);
+        expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Driver')).selected, isTrue);
       });
     }
   }
@@ -62,7 +94,7 @@ void main() {
       await tester.pumpWidget(RepaintBoundary(key: capture, child: MaterialApp(debugShowCheckedModeBanner: false, theme: faradTheme(brightness), home: LoginScreen(key: ValueKey(brightness), account: UnusedAccount(), preferences: AppPreferences(), onSignedIn: (_) {}))));
       await tester.pumpAndSettle();
       for (final driver in [false, true]) {
-      if (driver) { await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); }
+      if (driver) { await tester.ensureVisible(find.text('Driver')); await tester.tap(find.text('Driver')); await tester.pumpAndSettle(); }
       await tester.runAsync(() async {
         final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
         final image = await render.toImage(pixelRatio: 1);

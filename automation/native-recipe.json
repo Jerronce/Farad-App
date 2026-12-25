@@ -1,0 +1,13 @@
+{
+  "recipeSha256": "f5163988b780d1ed3e83ff09402b6a2d38dc39cbeb08730ae906a2925271eeb6",
+  "existingCertificateRequired": true,
+  "generateReplacementCertificate": false,
+  "questReviewRebuild": {
+    "rejectedVersionCode": 24,
+    "review": "VRC.Quest.Functional.1",
+    "sourceCommit": "47cef58454baffde9f4d6ec4e046d213887e3b9f",
+    "requestedArtifact": "quest",
+    "purpose": "Retry the internal Quest review APK after the existing Android signing-secret mapping correction and verified hosted XR launch remediation. Require the original certificate. Existing CI may build other internal artifacts; no store upload or publication is authorized by this metadata.",
+    "signingContractCommit": "48560c39025524892016a730f15e3e539ccfdd2c"
+  }
+}

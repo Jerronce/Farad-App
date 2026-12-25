@@ -80,6 +80,7 @@ class AccountService {
     if (signup) { await user.updateDisplayName(name.trim()); await user.sendEmailVerification(); }
   }
   Future<void> social(String provider, {required String role, bool signup = false, bool link = false}) async {
+    if (MobileConfig.desktopBrowserSignIn) throw const FaradFailure('Use email here, or open Farad in your browser for other ways to sign in.');
     if (!MobileConfig.enabledProviders.contains(provider)) throw const FaradFailure('This sign-in option is not ready. Please use Google or email.');
     final linkingUid = link ? auth.currentUser?.uid : null;
     if (link && linkingUid == null) throw const FaradFailure('Sign in before connecting another method.');
@@ -88,7 +89,7 @@ class AccountService {
       _googleInitialization ??= (() async {
         final config = jsonDecode(await rootBundle.loadString('lib/mobile/public-auth.json')) as Map;
         await GoogleSignIn.instance.initialize(serverClientId: config['googleWebClientId'] as String,
-            clientId: defaultTargetPlatform == TargetPlatform.iOS ? config['googleIosClientId'] as String? : null);
+            clientId: [TargetPlatform.iOS, TargetPlatform.macOS].contains(defaultTargetPlatform) ? config['googleIosClientId'] as String? : null);
       })();
       await _googleInitialization;
       final google = await GoogleSignIn.instance.authenticate();

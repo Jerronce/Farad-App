@@ -65,7 +65,7 @@ button, input, textarea, select { font: inherit; }
 
 /* ——— Header ——— */
 .site-header {
-  position: fixed;
+  position: sticky;
   z-index: 20;
   top: 0;
   left: 0;
@@ -1264,6 +1264,18 @@ pre {
   gap: .75rem;
 }
 
+.news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.news-card { display: flex; flex-direction: column; align-items: flex-start; gap: .85rem; overflow-wrap: anywhere; }
+.news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.news-meta time { color: var(--muted); font-size: .85rem; }
+.news-card h3, .news-card p { margin: 0; }
+.news-card p { font-size: 1rem; line-height: 1.65; }
+.news-card .news-availability { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .7rem; color: var(--text); background: var(--panel); }
+.news-card .button { margin-top: auto; min-height: 44px; }
+.updates-note { margin-top: 1.5rem; padding: 1rem; border-left: 3px solid var(--cyan); color: var(--muted); line-height: 1.7; }
+@media (max-width: 760px) { .news-grid { grid-template-columns: minmax(0, 1fr); } }
+
 .dev-side {
   border-radius: 22px;
   padding: 1.05rem;
@@ -1552,8 +1564,8 @@ input:focus, textarea:focus, select:focus {
 @media (max-width: 920px) {
   .nav-toggle { display: inline-flex; }
   .site-nav {
-    position: fixed;
-    top: calc(var(--header-h) - 4px);
+    position: absolute;
+    top: 100%;
     left: 1rem;
     right: 1rem;
     display: none;

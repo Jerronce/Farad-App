@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.541862121948-ha4lv8jaufdhvudlru78f1fb8sr53u1d</string></array></dict></array>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.541862121948-ha4lv8jaufdhvudlru78f1fb8sr53u1d</string><string>app-1-541862121948-ios-e3a24c895c14fb0d14ff19</string></array></dict></array>
     <key>NSMicrophoneUsageDescription</key>
     <string>Farad uses your microphone only when you choose Use voice to draft a message. You review it before sending.</string>
     <key>NSLocationWhenInUseUsageDescription</key>

@@ -1,13 +1,14 @@
 import {intersectPanel,multiply,keyboardInput} from '../../prae-technologies-website/src/xr-math.js';
 import {remoteKey,nextFocus,initialFocus,gamepadActions,perspective,headRotation,inverseRotation,safeDisplayValue,editedText} from './headset-input.js';
 import {phoneViewport,phonePoint,phoneRay,phoneMotion,setFieldValue} from './phone-headset.js';
+import {withDeadline} from './quest-launch.js';
 
 let current,opening;
 const visible=e=>e&&!e.disabled&&!e.closest('[hidden]')&&e.getClientRects().length>0;
 const label=e=>e.getAttribute('aria-label')||e.labels?.[0]?.textContent.trim()||e.placeholder||e.textContent.trim()||e.name||'Choose';
 const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
-const xrAvailable={vr:false,ar:false,checked:!globalThis.navigator?.xr};
-const xrProbe=globalThis.navigator?.xr?Promise.all(['immersive-vr','immersive-ar'].map(async(mode,i)=>{try{xrAvailable[i?'ar':'vr']=await navigator.xr.isSessionSupported(mode);}catch{}})).then(()=>{xrAvailable.checked=true;}):Promise.resolve();
+const xrAvailable={vr:{supported:false,checked:!globalThis.navigator?.xr},ar:{supported:false,checked:!globalThis.navigator?.xr}};
+const xrProbe=globalThis.navigator?.xr?Promise.all(['immersive-vr','immersive-ar'].map(async(mode,i)=>{const check=xrAvailable[i?'ar':'vr'];try{check.supported=await withDeadline(navigator.xr.isSessionSupported(mode),4000,'Headset probe timed out');}catch{}finally{check.checked=true;}})):Promise.resolve();
 
 // Uses the existing authenticated forms, including their approval and role checks.
 // Passwords remain local, are masked on the panel and never spoken or logged.
@@ -15,7 +16,7 @@ export function openHeadsetWorkspace(options){if(current)return Promise.resolve(
 async function startWorkspace(options){
  if(current)return current;
  const {brand,composer,voice,reply,openSignIn,isSignedIn}=options;
- let mode=options.mode||'auto',session,space,gl,program,texture,quad,grid,frameId,ended=false;
+ let mode=options.mode||'auto',session,space,gl,program,texture,quad,grid,frameId,ended=false,watchdog,lastGoodFrame=0;
  let buttons=[],hit=null,focus=-1,field=null,page=0,inputPage=0,actionPage=0,caps=false,symbols=0,menu=false,lastReply='',lastPaint=0,mirrored=null;
  let yaw=0,pitch=0,baseOrientation=null,held=new Set(),lastSelect=0,dwellStart=0,dwellTarget=null,usingRemote=false;
  let gazeEnabled=false,sounds=false,audio,positioned=false,enteredFullscreen=false;
@@ -23,8 +24,10 @@ async function startWorkspace(options){
  const resources=[],previous=document.activeElement,abort=new AbortController(),signal=abort.signal;
  try{sounds=localStorage.getItem('prae_headset_sounds')==='true';}catch{}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(mode!=='phone'&&!xrAvailable.checked)throw Error('The headset check is still finishing. Choose Enter VR again in a moment, or choose Phone headset.');
- const xrSupported=mode!=='phone'&&xrAvailable[mode==='ar'?'ar':'vr'];
+ const questLaunch=mode==='quest'; // already checked immersive-vr in the installed PWA
+ const check=xrAvailable[mode==='ar'?'ar':'vr'];
+ if(mode!=='phone'&&!questLaunch&&!check.checked)throw Error('The headset check is still finishing. Choose Enter VR again in a moment, or choose Phone headset.');
+ const xrSupported=questLaunch||(mode!=='phone'&&check.supported);
  if(mode==='ar'&&!xrSupported)throw Error('This browser cannot open a see-through view. Choose Phone headset or VR instead.');
  mode=xrSupported?(mode==='ar'?'immersive-ar':'immersive-vr'):'phone';
  const canvas=document.createElement('canvas'),board=document.createElement('canvas');board.width=1024;board.height=1024;
@@ -42,9 +45,16 @@ async function startWorkspace(options){
  const phonePose=()=>multiply(headRotation(yaw,pitch),motionMatrix);
  const centre=()=>{baseOrientation=null;motionMatrix=identity;yaw=0;pitch=0;usingRemote=false;focus=-1;};
  const clickSound=()=>{if(!sounds)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=480;g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.07);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.08);}catch{}};
- function close(){if(ended)return;ended=true;abort.abort();if(frameId!=null){if(session)session.cancelAnimationFrame?.(frameId);else cancelAnimationFrame(frameId);}window.speechSynthesis?.cancel();audio?.close().catch(()=>{});
-  if(gl){for(const [kind,value]of resources)gl[kind](value);}paint.clearRect(0,0,1024,1024);if(mirrored)mirrored.classList.remove('prae-headset-mirrored');mirrorStyle.remove();canvas.remove();if(enteredFullscreen&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});try{screen.orientation?.unlock?.();}catch{}current=null;if(previous?.isConnected)previous.focus();}
- const leave=()=>{if(session)session.end().catch(close);else close();};
+ function close(){if(ended)return;ended=true;clearInterval(watchdog);abort.abort();try{if(frameId!=null){if(session)session.cancelAnimationFrame?.(frameId);else cancelAnimationFrame(frameId);}}catch{}
+  try{window.speechSynthesis?.cancel();}catch{}try{audio?.close().catch(()=>{});}catch{}
+  if(gl){for(const [kind,value]of resources)try{gl[kind](value);}catch{}}try{paint.clearRect(0,0,1024,1024);}catch{}
+  if(mirrored)mirrored.classList.remove('prae-headset-mirrored');mirrorStyle.remove();canvas.remove();
+  try{if(enteredFullscreen&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});}catch{}try{screen.orientation?.unlock?.();}catch{}current=null;if(previous?.isConnected)try{previous.focus();}catch{}}
+ const leave=()=>{close();try{void session?.end()?.catch(()=>{});}catch{}};
+ function recover(){if(ended)return;leave();options.onError?.('Headset view stopped responding. Choose Enter VR to try again, or use this standard view.');}
+ canvas.addEventListener('webglcontextlost',recover,{signal});
+ function checkFrames(){if(ended)return;if(document.hidden||session?.visibilityState==='hidden'){lastGoodFrame=performance.now();return;}if(performance.now()-lastGoodFrame>8000)recover();}
+
  function add(text,x,y,w,h,action){const i=buttons.length,over=focus===i||(hit&&hit.x>=x&&hit.x<x+w&&hit.y>=y&&hit.y<y+h);buttons.push({label:String(text),x,y,w,h,action});paint.fillStyle=over?'#236e79':'#163347';paint.fillRect(x,y,w,h);paint.strokeStyle=over?'#e8fff7':'#67b8c3';paint.lineWidth=over?4:2;paint.strokeRect(x,y,w,h);paint.fillStyle='#fff';paint.font='25px system-ui';paint.textAlign='center';paint.fillText(String(text).slice(0,43),x+w/2,y+h/2+9,w-12);paint.textAlign='left';}
  function wrap(text,x,y,width,lineHeight,maxLines){let n=0,line='';for(const word of String(text).replace(/\s+/g,' ').split(' ')){const next=line?line+' '+word:word;if(paint.measureText(next).width>width&&line){paint.fillText(line,x,y+n*lineHeight);n++;line=word;if(n>=maxLines)break;}else line=next;}if(n<maxLines)paint.fillText(line,x,y+n*lineHeight);}
  function surface(){const dialog=[...document.querySelectorAll('dialog[open]')].filter(visible).at(-1);const auth=!isSignedIn();const trial=guestRoot();const root=dialog||(!accountRequested&&auth&&visible(trial)?trial:accountRequested?document.querySelector(options.authRoot||'#auth-form'):auth&&!trial?document.querySelector(options.authRoot||'#auth-form'):null);
@@ -101,18 +111,43 @@ async function startWorkspace(options){
   const p=gl.getAttribLocation(program,'p'),uv=gl.getAttribLocation(program,'uv'),matrix=gl.getUniformLocation(program,'m'),textured=gl.getUniformLocation(program,'textured');
   const bind=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,20,12);};
   function renderView(projection,view,viewport,time){gl.viewport(viewport.x,viewport.y,viewport.width,viewport.height);const pv=multiply(projection,view);if(mode!=='immersive-ar'){bind(grid);gl.uniform1f(textured,0);gl.uniformMatrix4fv(matrix,false,multiply(pv,identity));gl.drawArrays(gl.LINES,0,floor.length/5);}bind(quad);gl.uniform1f(textured,1);gl.uniformMatrix4fv(matrix,false,multiply(pv,model));gl.drawArrays(gl.TRIANGLES,0,6);}
-  function frame(time,xrFrame){if(ended)return;frameId=session?session.requestAnimationFrame(frame):requestAnimationFrame(frame);if(!session&&time-lastFrame<1000/30)return;lastFrame=time;
-   const remote=gamepadActions([...Array.from(navigator.getGamepads?.()||[]),...Array.from(session?.inputSources||[]).map(s=>s.gamepad)],held);held=remote.held;for(const a of remote.actions)action(a);
+  function frame(time,xrFrame){if(ended)return;
+   // Cancel and remove the opaque canvas after any rendering fault, instead of
+   // continuing an exception loop or leaving input blocked behind the canvas.
+   try{if(!session&&time-lastFrame<1000/30)return;lastFrame=time;
+   let gamepads=[];try{gamepads=Array.from(navigator.getGamepads?.()||[]);}catch{}
+   const remote=gamepadActions([...gamepads,...Array.from(session?.inputSources||[]).map(s=>s.gamepad)],held);held=remote.held;for(const a of remote.actions)action(a);
    let pose;
    if(session){pose=xrFrame.getViewerPose(space);if(!pose)return;if(!positioned&&space.getOffsetReferenceSpace&&typeof XRRigidTransform!=='undefined'){const m=pose.transform.matrix,angle=Math.atan2(m[8],m[10]);space=space.getOffsetReferenceSpace(new XRRigidTransform({x:m[12],y:m[13],z:m[14]},{x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)}));positioned=true;pose=xrFrame.getViewerPose(space);if(!pose)return;}hit=null;for(const source of session.inputSources){const ray=xrFrame.getPose(source.targetRaySpace,space);const found=ray&&intersectPanel(ray.transform.matrix);if(found){hit=found;break;}}if(!hit)hit=intersectPanel(pose.transform.matrix);}
    else hit=intersectPanel(phonePose());
    if(gazeEnabled&&!usingRemote){const i=buttons.findIndex(b=>hit&&hit.x>=b.x&&hit.x<b.x+b.w&&hit.y>=b.y&&hit.y<b.y+b.h);if(i!==dwellTarget){dwellTarget=i;dwellStart=time;}else if(i>=0&&time-dwellStart>1600){choose(i);dwellStart=time+1600;}}
-   draw(time);gl.bindFramebuffer(gl.FRAMEBUFFER,session?.renderState.baseLayer.framebuffer||null);const pulse=reduced?0:Math.sin(time/4000)*.006;gl.clearColor(.02+pulse,.045+pulse,.065+pulse,mode==='immersive-ar'?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   if(session){for(const view of pose.views)renderView(view.projectionMatrix,view.transform.inverse.matrix,session.renderState.baseLayer.getViewport(view),time);}
+   if(ended)return;
+   const layer=session?.renderState?.baseLayer;
+   if(session&&!layer)return;
+   draw(time);gl.bindFramebuffer(gl.FRAMEBUFFER,layer?.framebuffer||null);const pulse=reduced?0:Math.sin(time/4000)*.006;gl.clearColor(.02+pulse,.045+pulse,.065+pulse,mode==='immersive-ar'?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   if(session){for(const view of pose.views){const viewport=layer.getViewport(view);if(viewport)renderView(view.projectionMatrix,view.transform.inverse.matrix,viewport,time);}}
    else{resize();const half=Math.floor(canvas.width/2),projection=perspective(half/canvas.height),view=inverseRotation(phonePose());renderView(projection,view,{x:0,y:0,width:half,height:canvas.height},time);renderView(projection,view,{x:half,y:0,width:half,height:canvas.height},time);}
+   lastGoodFrame=performance.now();
+   }catch{recover();}
+   finally{if(!ended)try{frameId=session?session.requestAnimationFrame(frame):requestAnimationFrame(frame);}catch{recover();}}
   }
   document.addEventListener('keydown',key,{signal});window.addEventListener('pagehide',leave,{signal});for(const name of ['farad-session-change','prae-account-change'])window.addEventListener(name,()=>{field=null;page=0;lastReply='';paint.clearRect(0,0,1024,1024);lastPaint=0;},{signal});
-  if(mode!=='phone'){const requested=navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});const compatible=gl.makeXRCompatible();compatible.catch(()=>{});session=await requested;if(ended)throw Error('The headset view was closed.');await compatible;session.addEventListener('end',close,{once:true});session.addEventListener('select',event=>{const ray=event.frame.getPose(event.inputSource.targetRaySpace,space);hit=ray?intersectPanel(ray.transform.matrix):hit;usingRemote=false;focus=-1;action('select');});session.updateRenderState({baseLayer:new XRWebGLLayer(session,gl)});space=await session.requestReferenceSpace('local');frameId=session.requestAnimationFrame(frame);}
+  if(mode!=='phone'){
+   // Installed WebXR PWA launches have the required activation. Ordinary
+   // browser sessions still require a user action (Enter VR).
+   const requested=withDeadline(navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']}),12000,'The headset did not open in time.',late=>late.end());
+   const compatible=withDeadline(Promise.resolve().then(()=>gl.makeXRCompatible()),8000,'Rendering setup timed out.');compatible.catch(()=>{});
+   session=await requested;
+   if(ended){void session.end().catch(()=>{});throw Error('The headset view was closed.');}
+   session.addEventListener('end',close,{once:true});
+   await compatible;if(ended)throw Error('The headset view was closed.');
+   session.addEventListener('select',event=>{if(ended||!space)return;try{const ray=event.frame.getPose(event.inputSource.targetRaySpace,space);hit=ray?intersectPanel(ray.transform.matrix):hit;usingRemote=false;focus=-1;action('select');}catch{recover();}});
+   session.updateRenderState({baseLayer:new XRWebGLLayer(session,gl)});
+   space=await withDeadline(session.requestReferenceSpace('local'),8000,'The headset position could not be initialized.');
+   if(ended)throw Error('The headset view was closed.');
+   lastGoodFrame=performance.now();watchdog=setInterval(checkFrames,1000);
+   frameId=session.requestAnimationFrame(frame);
+  }
   else{
    window.addEventListener('deviceorientation',event=>{const angle=(Number(screen.orientation?.angle||window.orientation)||0)+(phoneLayout?.rotated?90:0),sample=phoneMotion(event,angle,baseOrientation);if(!sample)return;baseOrientation=sample.baseline;motionMatrix=sample.matrix;motionHint=sample.partial?'Phone tilt is working. Use your remote or drag for other directions.':'Phone movement is working. Choose Centre the view in Menu when needed.';},{signal});
    const resized=()=>{centre();resize();};window.addEventListener('resize',resized,{signal});screen.orientation?.addEventListener?.('change',resized,{signal});
@@ -121,12 +156,12 @@ async function startWorkspace(options){
    canvas.addEventListener('pointerup',event=>{touch(event);pointer=null;},{signal});canvas.addEventListener('pointercancel',()=>{pointer=null;},{signal});resize();frameId=requestAnimationFrame(frame);
   }
   current={mode,leave,deviceVerified:false};return current;
- }catch(error){if(session)await session.end().catch(()=>{});close();throw error;}
+ }catch(error){leave();throw error;}
 }
 
 export function mountHeadsetChoices(host,options){
  const box=document.createElement('section');box.className='support-note headset-choices';box.innerHTML='<h2>A view around you</h2><p>Use a phone viewer such as Shinecon, or a supported standalone headset. Pair your remote with your device first. You can also use the on-screen keys or optional voice.</p><div class="headset-buttons"><button type="button" data-headset="auto">Enter VR</button><button type="button" data-headset="phone">Phone headset</button><button type="button" data-headset="ar">See-through view</button></div><p data-headset-status role="status">Turn your phone sideways for a phone headset. Choose Menu in the view for sounds, look-to-select and more pages.</p>';host.append(box);
- const note=box.querySelector('[data-headset-status]');for(const button of box.querySelectorAll('[data-headset]'))button.onclick=()=>openHeadsetWorkspace({...options,mode:button.dataset.headset}).catch(error=>{note.textContent=error.message||'That view could not open. You can still use this screen.';});
- navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{if(ok){note.textContent='A headset view is available. Choose Enter VR to continue.';box.dataset.standaloneReady='true';}}).catch(()=>{});
+ const note=box.querySelector('[data-headset-status]');for(const button of box.querySelectorAll('[data-headset]'))button.onclick=()=>openHeadsetWorkspace({...options,mode:button.dataset.headset}).catch(error=>{const message=error.message||'That view could not open. You can still use this screen.';note.textContent=message;options.onError?.(message);});
+ xrProbe.then(()=>{if(xrAvailable.vr.supported){box.dataset.standaloneReady='true';}});
  xrProbe.then(()=>{box.dataset.xrChecked='true';});
 }
