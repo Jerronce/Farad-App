@@ -11,10 +11,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    uses: Jerronce/Farad-App/.github/workflows/prae-ci-core.yml@60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
+    uses: Jerronce/Farad-App/.github/workflows/prae-ci-core.yml@48560c39025524892016a730f15e3e539ccfdd2c
     with:
       product: farad
-      control_ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
+      control_ref: 48560c39025524892016a730f15e3e539ccfdd2c
       source_head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       source_base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
     # Only the trusted branch may bind the named signing contract; PR calls remain empty.
@@ -30,10 +30,10 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: Jerronce/Farad-App/.github/workflows/prae-hosting-core.yml@60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
+    uses: Jerronce/Farad-App/.github/workflows/prae-hosting-core.yml@48560c39025524892016a730f15e3e539ccfdd2c
     with:
       product: farad
-      control_ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
+      control_ref: 48560c39025524892016a730f15e3e539ccfdd2c
       action: inspect
       source_run: '0'
   failure-notification:
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Jerronce/Farad-App
-          ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
+          ref: 48560c39025524892016a730f15e3e539ccfdd2c
           path: control
           persist-credentials: false
       - name: Send metadata-only GitHub issue alert
