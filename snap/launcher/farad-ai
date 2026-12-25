@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+umask 077
+# Keep local plans and preferences inside this snap's private user directory.
+# Never import another installation's local plans without explicit consent.
+: "${SNAP:?Run this launcher through snap run farad-ai}"
+: "${SNAP_USER_COMMON:?Missing snap user directory}"
+export XDG_CONFIG_HOME="$SNAP_USER_COMMON/config"
+export XDG_DATA_HOME="$SNAP_USER_COMMON/data"
+export XDG_CACHE_HOME="$SNAP_USER_COMMON/cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+exec "$SNAP/app/farad" "$@"

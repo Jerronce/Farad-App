@@ -7,6 +7,8 @@ import accounts from './google.cjs';
 import database from './firestore.cjs';
 import ecosystem from './ecosystem.cjs';
 import groq from './groq.cjs';
+import deletion from '../functions/logistics/account-deletion.cjs';
+import operations from './operations.cjs';
 const {createService,Fault}=core;const {createHandler}=routes;
 const instances=new WeakMap();
 function aiInterpreter(env){return {enabled:env.FARAD_AI_ENABLED==='true'&&Boolean(env.AI),async extract(message,previous){const result=await env.AI.run('@cf/meta/llama-3.1-8b-instruct',{max_tokens:256,messages:[{role:'system',content:'Extract a proposed ride, transport or delivery request in any country as one JSON object with only country, pickup, destination, departureDate, departureWindow, vehicleType, cargo, cargoKg, extraStop, arrivalDeadline. Keep any provided timeZone. Ask for the country when unclear. Today in UTC is '+new Date().toISOString().slice(0,10)+'. Never book, approve, grant access, choose prices or claim payment. Missing values must be empty. Preserve provided dates.'},{role:'user',content:JSON.stringify({message,previous})}]});const text=typeof result?.response==='string'?result.response:'';if(text.length>4000)return null;let value;try{value=JSON.parse(text.replace(/^\s*\x60\x60\x60(?:json)?|\x60\x60\x60\s*$/g,''));}catch{return null;}return Object.fromEntries(Object.entries(value).filter(([key])=>['country','pickup','destination','departureDate','departureWindow','vehicleType','cargo','cargoKg','extraStop','arrivalDeadline'].includes(key)));}};}
@@ -19,6 +21,10 @@ export function configureWorker(env,{fetchImpl=fetch}={}){
  const usePhoton=env.FARAD_GEOCODER_PROVIDER==='photon',useGeoapify=env.FARAD_GEOCODER_PROVIDER==='geoapify';
  const provider=(useGeoapify?providers.geoapify:usePhoton?providers.photon:providers.nominatim)({store,quotaStore:rawStore,logger:entry=>console.log(JSON.stringify(entry)),enabled:env.FARAD_NOMINATIM_ENABLED==='true',apiKey:()=>env.GEOAPIFY_API_KEY||'',baseUrl:env.FARAD_GEOCODER_BASE_URL||(useGeoapify?'https://api.geoapify.com':usePhoton?'https://photon.komoot.io':'https://nominatim.openstreetmap.org'),fetchImpl});
  const service=createService({creditPurchasesEnabled:env.FARAD_CREDIT_PURCHASES_ENABLED==='true',store,geocoder:stage?staging.restrictedGeocoder(provider):provider,payments:providers.flutterwave({publicBaseUrl:stage?'https://farad-staging-21725079.netlify.app':'https://farad.praetechnologies.online',secret:()=>env.FLUTTERWAVE_SECRET_KEY||'',fetchImpl}),ecosystemProvisioner:bridge});
+ // The presence of a driver profile is not operational service clearance.
+ // Preserve old records and their lifecycle, but fail closed for new live trips.
+ operations.guardNewBookings(service,env,Boolean(stage));
+ service.accountDeletion=deletion.createAccountDeletion({store});
  const origins=['https://farad.praetechnologies.online','https://farad.web.app','https://farad.firebaseapp.com',...String(env.FARAD_ALLOWED_ORIGINS||'').split(',').map(value=>value.trim()).filter(value=>/^https:\/\//.test(value))];
  if(stage)service.stagingAccount=(actor,role)=>(stage.paymentTestOnly?paymentStaging:staging).account(store,actor,role);
  const verify=accounts.firebaseVerifier({project,google,fetchImpl});

@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Continue with Google'), findsNothing);
     expect(find.text('Continue with Yahoo'), findsNothing);
-    expect(find.text('Other ways to sign in'), findsOneWidget);
+    expect(find.text('Open the Farad website'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
     } finally { debugDefaultTargetPlatformOverride = null; }
   });

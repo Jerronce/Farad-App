@@ -55,8 +55,17 @@ if (!host) {
       'subscriptions/rider-a':{status:'active',planId:'farad_enterprise'},
       'access_approvals/test-approval':{status:'reviewed'},
       'paymentIntents/test-intent':{status:'pending'},
-      'faradAudit/test-event':{action:'test_only'}
+      'faradAudit/test-event':{action:'test_only'},
+      'farad_deletion_requests/rider-a':{uid:'rider-a',scope:'farad',status:'pending_review'}
     })) allowed(await put(doc,'owner',data));
+  });
+  test('deletion intake stays server-only even for the requesting user and a client admin claim',async()=>{
+    allowed(await get('farad_deletion_requests/rider-a','owner'));
+    for(const actor of [rider,driver,stranger,admin,null]){
+      denied(await get('farad_deletion_requests/rider-a',actor));
+      denied(await patch('farad_deletion_requests/rider-a',actor,{status:'completed'}));
+      denied(await put('farad_deletion_requests/injected',actor,{uid:'rider-a',status:'completed'}));
+    }
   });
   test('owner and assigned driver can read, other and anonymous users cannot',async()=>{
     allowed(await get('trips/trip-a',rider));allowed(await get('trips/trip-a',driver));

@@ -30,10 +30,12 @@ class AppPreferences extends ChangeNotifier {
   Future<void> save({ThemeMode? appearance, bool? sound, bool? largeControls}) async {
     theme = appearance ?? theme; sounds = sound ?? sounds; spacious = largeControls ?? spacious;
     notifyListeners();
-    final saved = await SharedPreferences.getInstance();
-    await saved.setString('farad_theme', theme.name);
-    await saved.setBool('farad_sounds', sounds);
-    await saved.setBool('farad_spacious', spacious);
+    try {
+      final saved = await SharedPreferences.getInstance();
+      await saved.setString('farad_theme', theme.name);
+      await saved.setBool('farad_sounds', sounds);
+      await saved.setBool('farad_spacious', spacious);
+    } catch (_) { /* Keep the selected appearance usable if storage is full. */ }
   }
 }
 
@@ -46,7 +48,7 @@ class AccountService {
   Future<Map<String, dynamic>?> profile(String uid, String role) async {
     if (auth.currentUser?.uid != uid) throw const FaradFailure('Sign in again to open your account.');
     for (final table in role == 'driver' ? ['drivers'] : ['users', 'drivers']) {
-      final record = await db.collection(table).doc(uid).get();
+      final record = await db.collection(table).doc(uid).get().timeout(const Duration(seconds: 15));
       if (record.exists) return {...record.data()!, 'collection': table, 'role': table == 'drivers' ? 'driver' : 'user'};
     }
     return null;
@@ -169,7 +171,7 @@ class FaradApi {
     final token = await getToken();
     _checkSession();
     if (token.isEmpty) throw const FaradFailure('Sign in to continue.');
-    final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability', '/drivers/public-profile'];
+    final allowed = ['/intent', '/quotes', '/bookings', '/subscription', '/drivers/profile', '/drivers/availability', '/drivers/public-profile', '/account/deletion'];
     if (!allowed.contains(route) && !RegExp(r'^/bookings/[\w-]{1,128}(/(accept|reject|cancel|en_route|arrived|in_transit|completed|tracking))?$').hasMatch(route)) throw const FaradFailure('That action is not available in this app.');
     final request = http.Request(body == null ? 'GET' : 'POST', Uri.parse(MobileConfig.apiBase + route));
     request.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
@@ -183,7 +185,7 @@ class FaradApi {
       if (response.statusCode < 200 || response.statusCode >= 300 || decoded['ok'] != true) {
         // Never display arbitrary provider JSON/errors, IDs, tokens or stack traces.
         final code = decoded['error'] is Map ? decoded['error']['code'] : null;
-        const messages = {'AUTH_REQUIRED': 'Please sign in again to continue.', 'FREE_LIMIT_REACHED': 'You have used the free messages or requests for this feature. They do not renew. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s limit for this feature. Your trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please use public places, such as a market or station, for both ends of the trip.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
+        const messages = {'RECENT_LOGIN_REQUIRED': 'Sign out and sign in again before requesting account deletion.', 'DELETION_CONFIRMATION_REQUIRED': 'Please review the deletion confirmation.', 'AUTH_REQUIRED': 'Please sign in again to continue.', 'FREE_LIMIT_REACHED': 'You have used the free messages or requests for this feature. They do not renew. Your account and trips are still here.', 'MONTHLY_LIMIT_REACHED': 'You have reached this month’s limit for this feature. Your trips are still here.', 'REAL_DISPATCH_DISABLED': 'Real trips are not available yet. No request has been sent.', 'DRIVER_NOT_VERIFIED': 'Your driver profile needs approval before you can receive requests.', 'PUBLIC_LANDMARK_REQUIRED': 'Please use public places, such as a market or station, for both ends of the trip.', 'ORIGIN_NOT_ALLOWED': 'This app connection is not ready yet.'};
         throw FaradFailure(messages[code] ?? 'Farad could not complete that request. Please try again or contact support.');
       }
       if ((route == '/intent' && (decoded['intent'] is! Map || decoded['missing'] is! List)) ||
@@ -194,6 +196,7 @@ class FaradApi {
           (route == '/drivers/profile' && decoded['state'] != 'pending_review')) {
         throw const FaradFailure('Farad could not confirm that reply. Check your trips before trying again.');
       }
+      if (route == '/account/deletion' && (decoded['scope'] != 'farad' || decoded['completed'] != false || decoded['status'] is! String)) throw const FaradFailure('Farad could not confirm the deletion request. Please contact support.');
       return decoded;
     } on TimeoutException { throw const FaradFailure('The connection took too long. Check Trips before repeating a request.'); }
     on FormatException { throw const FaradFailure('Farad could not read the reply. Please try again.'); }

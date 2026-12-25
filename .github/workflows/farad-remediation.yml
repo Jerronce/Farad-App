@@ -1,0 +1,326 @@
+name: Farad rejection remediation - review builds only
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, snap-test, xiaomi-proof, android, desktops, windows, ios, apple-companions]
+        default: all
+        required: true
+      snap_arch:
+        type: choice
+        options: [all, amd64, arm64]
+        default: all
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: farad-remediation-${{ github.ref }}-${{ inputs.scope }}
+  cancel-in-progress: false
+env:
+  REMEDIATION_TAG: farad-remediation-${{ github.run_id }}
+jobs:
+  snap-draft:
+    if: startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Check Snap packaging policy before allocating build runners
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-yaml
+          python3 scripts/snap/validate.py
+      - name: Create an unpublished review draft only
+        if: inputs.scope != 'snap-test'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: >-
+          gh release create "$REMEDIATION_TAG" --repo "$GITHUB_REPOSITORY"
+          --draft --target "$GITHUB_SHA" --title 'Farad AI 2.2.3 - strict Linux Snap review'
+          --notes 'Unpublished Snap candidates. AMD64 reuses the audited existing Linux application; ARM64 uses the same planner source on a native runner. Native account sign-in is not implemented in the existing Linux app; account features remain on the website. Inspect architecture-specific audit and runtime receipts. No Snap Store upload, public publication, payment or other-product deployment is authorized by this job.'
+  snap:
+    needs: snap-draft
+    env:
+      REMEDIATION_TAG: ${{ inputs.scope == 'snap-test' && 'farad-remediation-51579458892' || format('farad-remediation-{0}', github.run_id) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON((inputs.scope == 'snap-arm64' || inputs.snap_arch == 'arm64') && '{"include":[{"os":"ubuntu-24.04-arm","arch":"arm64"}]}' || inputs.snap_arch == 'amd64' && '{"include":[{"os":"ubuntu-24.04","arch":"amd64"}]}' || '{"include":[{"os":"ubuntu-24.04","arch":"amd64"},{"os":"ubuntu-24.04-arm","arch":"arm64"}]}') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Install packaging and real UI-test dependencies on the disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y desktop-file-utils squashfs-tools python3-yaml python3-pyatspi dbus-user-session dbus-x11 libglib2.0-bin xvfb xdotool scrot
+          if [ '${{ inputs.scope }}' != 'snap-test' ] && [ '${{ matrix.arch }}' = 'arm64' ]; then
+            sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev
+          fi
+      - name: Reuse AMD64; build only the missing native ARM64 bundle
+        if: inputs.scope != 'snap-test'
+        env: {GH_TOKEN: '${{ github.token }}', CI: 'true', FLUTTER_SUPPRESS_ANALYTICS: 'true'}
+        run: python3 scripts/snap/prepare.py '${{ matrix.arch }}'
+      - name: Retain the completed ARM64 input so packaging repairs can reuse it
+        if: matrix.arch == 'arm64' && inputs.scope != 'snap-test'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          tar -C snap/local/bundle -czf snap-output/farad-linux-arm64-input.tar.gz .
+          cd snap-output
+          sha256sum farad-linux-arm64-input.tar.gz > input-arm64-SHA256SUMS.txt
+          gh release upload "$REMEDIATION_TAG" farad-linux-arm64-input.tar.gz input-arm64-SHA256SUMS.txt input-arm64.json --repo "$GITHUB_REPOSITORY"
+      - name: Verify and reuse the existing completed Snap for runtime-only tests
+        if: inputs.scope == 'snap-test'
+        id: existing
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: python3 scripts/snap/fetch-existing.py '${{ matrix.arch }}'
+      - name: Build the strict snap with the official Snapcraft LXD action
+        if: inputs.scope != 'snap-test'
+        id: snapcraft
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
+        with:
+          snapcraft-channel: 8.x/stable
+          snapcraft-args: --platform=${{ matrix.arch }}
+      - name: Verify the actual package, exact payload, interfaces, icon and desktop entry
+        env: {SNAP_RESULT: '${{ steps.snapcraft.outputs.snap || format(''snap-output/farad-ai_2.2.3_{0}.snap'', matrix.arch) }}', SNAP_ARCH: '${{ matrix.arch }}'}
+        run: |
+          if [ "$SNAP_RESULT" != "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap" ]; then
+            cp -- "$SNAP_RESULT" "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap"
+          fi
+          python3 scripts/snap/audit.py "snap-output/farad-ai_2.2.3_${SNAP_ARCH}.snap" "$SNAP_ARCH"
+          cd snap-output
+          sha256sum "farad-ai_2.2.3_${SNAP_ARCH}.snap" > "SHA256SUMS-${SNAP_ARCH}.txt"
+      - name: Test actual strict installation, enforcement, launch and core UI behavior
+        id: runtime
+        timeout-minutes: 5
+        continue-on-error: true
+        run: bash scripts/snap/test-confined.sh '${{ matrix.arch }}'
+      - name: Preserve candidates and real results without public distribution
+        if: always() && steps.snapcraft.outcome == 'success'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" snap-output/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Retain new runtime evidence without replacing the existing Snap assets
+        if: always() && steps.existing.outcome == 'success'
+        env: {GH_TOKEN: '${{ github.token }}', SNAP_ARCH: '${{ matrix.arch }}'}
+        run: |
+          for file in "snap-output/audit-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.json" "snap-output/runtime-${SNAP_ARCH}.png" "snap-output/SHA256SUMS-${SNAP_ARCH}.txt"; do
+            if [ -f "$file" ]; then gh release upload "$REMEDIATION_TAG" "$file" --repo "$GITHUB_REPOSITORY" --clobber; fi
+          done
+      - name: Fail the test gate if strict runtime validation did not pass
+        if: steps.runtime.outcome != 'success'
+        run: |
+          echo 'Runtime validation is incomplete or failed. Retained files are review candidates, not verified production releases.'
+          exit 1
+  quality:
+    if: inputs.scope != 'pack-existing' && inputs.scope != 'xiaomi-proof' && !startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: node --test tests/remediation-*.test.*
+      - run: npm run build
+      - run: node automation/release/install-flutter.mjs
+      - run: flutter pub get
+      - run: flutter analyze lib/mobile lib/journey test/mobile test/journey
+      - run: flutter test test/mobile test/journey --reporter expanded --timeout 2m
+  retain-small-copy:
+    if: inputs.scope == 'pack-existing' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Retain an unchanged audited arm64 APK within the existing download limit
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: node scripts/remediation/retain-small-copy.mjs
+  firestore-rules:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: {distribution: temurin, java-version: '17'}
+      - name: Verify actual local demo Firestore authorization - no production credentials
+        env: {CI: 'true', FIREBASE_CLI_DISABLE_USAGE_REPORTING: 'true'}
+        run: npx --yes firebase-tools@14.12.1 emulators:exec --project demo-farad-security --only auth,firestore "node --test tests/firestore.rules.test.cjs"
+  draft:
+    needs: [quality, firestore-rules]
+    if: inputs.scope != 'quality'
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - name: Retain unpublished review artifacts only - never submit or publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$REMEDIATION_TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title 'Farad signing and quality remediation - not approved for distribution' --notes 'Unpublished engineering builds. Original Android identity retained. Desktop trusted signing, verified publisher identities, service scope and device/store gates remain. No Uptodown resubmission, public release or paid activation.'
+  android:
+    needs: [quality, draft]
+    if: inputs.scope == 'all' || inputs.scope == 'android' || inputs.scope == 'repair'
+    runs-on: ubuntu-latest
+    environment: farad-signing
+    timeout-minutes: 55
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: {distribution: temurin, java-version: '17'}
+      - run: node automation/release/install-flutter.mjs
+      - run: python3 scripts/remediation/android-mirror.py
+      - name: Verify and reuse the original key in temporary protected storage
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/remediation/existing-android-key.mjs
+      - run: node scripts/remediation/build-native.mjs android
+      - run: python3 scripts/remediation/audit-android.py
+      - name: Save review files - no public release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Build the separate experimental watch without hiding completed phone files
+        run: python3 scripts/remediation/build-wear.py
+      - name: Retain the separately verified watch prototype
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/Farad-2.2.3-WearOS-EXPERIMENTAL.apk remediation-output/wear-receipt.json --repo "$GITHUB_REPOSITORY" --clobber
+  desktops:
+    needs: [quality, draft]
+    if: inputs.scope == 'all' || inputs.scope == 'desktops' || inputs.scope == 'windows' || inputs.scope == 'repair'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON((inputs.scope == 'windows' || inputs.scope == 'repair') && '{"include":[{"os":"windows-latest","platform":"windows"}]}' || '{"include":[{"os":"ubuntu-24.04","platform":"linux"},{"os":"windows-latest","platform":"windows"},{"os":"macos-latest","platform":"macos"}]}') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev xvfb
+      - run: node automation/release/install-flutter.mjs
+      - run: node scripts/remediation/build-native.mjs ${{ matrix.platform }}
+      - if: matrix.platform == 'linux'
+        name: Install the actual Ubuntu package and check its native launch
+        run: |
+          sudo dpkg -i remediation-output/Farad-2.2.3-Ubuntu-amd64.deb
+          xvfb-run -a bash -c '/opt/farad/farad > "$RUNNER_TEMP/farad-linux-smoke.log" 2>&1 & p=$!; sleep 10; kill -0 "$p"; kill "$p"'
+          xvfb-run -a flutter test integration_test/planner_test.dart -d linux --timeout 2m
+      - name: Save review files - no public release
+        shell: bash
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+  apple:
+    needs: [quality, draft]
+    if: inputs.scope == 'all' || inputs.scope == 'ios' || inputs.scope == 'apple-repair'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: node automation/release/install-flutter.mjs
+      - run: node scripts/remediation/build-native.mjs ios
+      - name: Save unsigned/simulator review files - no Store submission
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+  apple-companions:
+    needs: [quality, draft]
+    if: inputs.scope == 'all' || inputs.scope == 'apple-companions' || inputs.scope == 'repair' || inputs.scope == 'apple-repair'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 scripts/remediation/build-apple-companions.py
+      - name: Save simulator prototypes only - no Store submission
+        if: always() && !cancelled()
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  xiaomi-proof:
+    if: inputs.scope == 'xiaomi-proof' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    environment: farad-signing
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - name: Fetch the designated Xiaomi proof APK and pin its bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/xiaomi-in" "$RUNNER_TEMP/xiaomi-out"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --output "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" 'https://ias-developer-web.alsgp0.mi-fds.com/ias-developer-web/original/com.xiaomi.getapps.signature.verification.apk'
+          printf '%s  %s\n' '8867621a29282ab34fe57fbf464134d50e5d93d990e27f2fe50b31b2eee47d61' "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" | sha256sum --check --status
+          tool="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
+          test -x "$tool"
+          test -x "$(dirname "$tool")/aapt"
+          "$(dirname "$tool")/aapt" dump badging "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" | grep -F "package: name='com.xiaomi.getapps.signature.verification'" >/dev/null
+          printf 'FARAD_APKSIGNER=%s\n' "$tool" >> "$GITHUB_ENV"
+      - name: Sign only the designated verification APK using the protected original Farad key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$(mktemp "$RUNNER_TEMP/farad-xiaomi-key.XXXXXX")"
+          trap 'rm -f "$store"' EXIT
+          test -n "$ANDROID_KEYSTORE_B64"
+          test -n "$ANDROID_STORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_STORE_PASSWORD}"
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$store"
+          expected='9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac'
+          actual="$(keytool -exportcert -keystore "$store" -storetype PKCS12 -storepass:env ANDROID_STORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          in="$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk"
+          out="$RUNNER_TEMP/xiaomi-out/com.xiaomi.getapps.signature.verification.apk"
+          "$FARAD_APKSIGNER" sign --ks "$store" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$out" "$in"
+          test "$(stat -c %s "$out")" -lt 4194304
+          "$FARAD_APKSIGNER" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/xiaomi-verify.txt"
+          # Xiaomi accepts either v2 or v3. Print only public scheme results and certificate digest.
+          grep -E 'Verified using v[23] scheme|certificate SHA-256 digest' "$RUNNER_TEMP/xiaomi-verify.txt" || true
+          if ! grep -Eq 'Verified using v[23] scheme .*: true' "$RUNNER_TEMP/xiaomi-verify.txt"; then
+            echo 'Required v2/v3 signature not verified.' >&2
+            exit 1
+          fi
+          if ! grep -Eiq "certificate SHA-256 digest: $expected([[:space:]]|$)" "$RUNNER_TEMP/xiaomi-verify.txt"; then
+            echo 'Signed proof certificate does not match original Farad certificate.' >&2
+            exit 1
+          fi
+          printf 'Official Xiaomi proof APK signed; original Farad certificate and v2/v3 signature verified.\n'
+      - name: Retain only the proof in a private draft release, never publish
+        shell: bash
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/xiaomi-out/com.xiaomi.getapps.signature.verification.apk"
+          test -f "$proof"
+          gh release create "$REMEDIATION_TAG" "$proof" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title 'Farad Xiaomi ownership proof - private draft' --notes 'Signed only the official fixed-hash Xiaomi verification APK with the original protected release key. For private upload to the GetApps ownership verification form only. No public release or app publication.'

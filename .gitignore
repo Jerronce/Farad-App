@@ -24,3 +24,9 @@ netlify-dist/
 netlify-staging-dist/
 staging-dist/
 supabase-dist/
+
+# Snap inputs, packages and test receipts are generated in isolated CI.
+snap/local/
+snap-output/
+*.snap
+scripts/snap/__pycache__/
