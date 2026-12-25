@@ -34,7 +34,13 @@
         "functions/logistics/plans.json",
         "functions/logistics/countries.json",
         "scripts/mobile/",
-        "automation/native-recipe.json"
+        "automation/native-recipe.json",
+        "automation/quest-review-recipe.json"
+      ],
+      "questOnlyPaths": [
+        "scripts/mobile/generate-quest.cjs",
+        "scripts/mobile/quest-manifest-privacy.cjs",
+        "automation/quest-review-recipe.json"
       ],
       "nativePlatforms": [
         "android",

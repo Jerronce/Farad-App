@@ -24,12 +24,18 @@ export function plan(id, repository, files, runNumber=1) {
   if (!Array.isArray(files) || files.some(f => typeof f !== 'string' || f.startsWith('/') || f.split('/').some(part=>part==='..'||part==='.') || /[\r\n\0]/.test(f))) throw Error('Invalid diff');
   const match = prefixes => files.some(f => prefixes.some(prefix => f === prefix || f.startsWith(prefix)));
   const web = match(p.webPaths) || files.some(f => f.startsWith('automation/release/browser/'));
-  const nativeChanged = match(p.nativePaths);
+  const nativeFiles = files.filter(f => p.nativePaths.some(prefix => f === prefix || f.startsWith(prefix)));
+  const nativeChanged = nativeFiles.length > 0;
+  // Only exact Quest-specific generator/privacy/intent files may narrow Farad's
+  // native matrix. Shared, mixed, unknown and prefix-lookalike files always keep
+  // the full existing matrix; nothing accepts an arbitrary caller platform.
+  const questOnly = id === 'farad' && nativeChanged && p.nativePlatforms.includes('quest') &&
+    Array.isArray(p.questOnlyPaths) && nativeFiles.every(f => p.questOnlyPaths.includes(f));
   const build = 10000 + Number(runNumber);
   if (!Number.isSafeInteger(build) || build < 10001 || build >= 2000000000) throw Error('Invalid build counter');
   const parts=p.version.split('.').map(Number);
   const version=`${parts[0]}.${parts[1]}.${parts[2]+Number(runNumber)}`;
-  return { product:id, repository:p.repository, web, nativeChanged, native: nativeChanged && p.native === 'flutter', nativePlatforms:nativeChanged ? p.nativePlatforms : [], version, build, releaseId:`${id}-${version}-b${build}`, nativeBlocked:nativeChanged && p.native !== 'flutter' };
+  return { product:id, repository:p.repository, web, nativeChanged, native: nativeChanged && p.native === 'flutter', nativePlatforms:nativeChanged ? (questOnly ? ['quest'] : p.nativePlatforms) : [], version, build, releaseId:`${id}-${version}-b${build}`, nativeBlocked:nativeChanged && p.native !== 'flutter' };
 }
 export async function api(url, options={}) {
   const r = await fetch(url,{...options,signal:AbortSignal.timeout(60000),redirect:'error'});
