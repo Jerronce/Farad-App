@@ -38,3 +38,20 @@ jobs:
           node "$GITHUB_WORKSPACE/scripts/mobile/quest-manifest-privacy.cjs" --audit-apk "$apk"
           sha256sum "$apk"
           echo "Unsigned local audit only; no release signing or publication."
+      - name: Negative control - generated release must reject backup enabled
+        run: |
+          cd "$RUNNER_TEMP/farad-quest"
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          assert xml.count('android:allowBackup="false"') == 1
+          manifest.write_text(xml.replace('android:allowBackup="false"', 'android:allowBackup="true"'))
+          PY
+          if ./gradlew assembleRelease --no-daemon > "$RUNNER_TEMP/quest-negative-audit.log" 2>&1; then
+            echo 'ERROR: compiled backup-enabled APK was accepted by assembleRelease'
+            exit 1
+          fi
+          grep -F 'Quest APK privacy audit failed' "$RUNNER_TEMP/quest-negative-audit.log"
+          echo 'Confirmed assembleRelease fails closed on a compiled backup-enabled APK.'
+          rm -f app/build/outputs/apk/release/app-release-unsigned.apk
