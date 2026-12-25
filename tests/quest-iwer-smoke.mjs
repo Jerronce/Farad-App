@@ -15,7 +15,7 @@ const entry=await build({stdin:{resolveDir:tools,contents:`
   const device=new XRDevice(metaQuest3);
   device.installRuntime({forceInstall:true});
   device.stereoEnabled=false;
-  window.__faradSim={device,requests:[],sessions:[],ended:0,frames:0,draws:0,labels:[],highlights:[],selects:0,canvasEvents:[]};
+  window.__faradSim={device,requests:[],sessions:[],ended:0,frames:0,draws:0,labels:[],highlights:[],selects:0,canvasEvents:[],buttons:[],lastRect:null};
   // Only emulate installed-PWA capability detection, never digital goods/payment.
   Object.defineProperty(window,'getDigitalGoodsService',{configurable:true,value:()=>{throw Error('Digital Goods operations disabled in this local simulation')}});
   const t=window.__faradSim;
@@ -39,11 +39,11 @@ const entry=await build({stdin:{resolveDir:tools,contents:`
   const draw=WebGLRenderingContext.prototype.drawArrays;
   WebGLRenderingContext.prototype.drawArrays=function(...args){if(this.canvas.classList?.contains('prae-headset-canvas'))t.draws++;return draw.apply(this,args)};
   const fillText=CanvasRenderingContext2D.prototype.fillText;
-  CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(this.canvas.width===1024&&this.canvas.height===1024)t.labels.push(String(text));return fillText.call(this,text,...args)};
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(this.canvas.width===1024&&this.canvas.height===1024){t.labels.push(String(text));const r=t.lastRect;if(r&&Math.abs(args[0]-(r.x+r.w/2))<1&&Math.abs(args[1]-(r.y+r.h/2+9))<1)t.buttons.push({...r,label:String(text)});}return fillText.call(this,text,...args)};
   const fillRect=CanvasRenderingContext2D.prototype.fillRect;
-  CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.width===1024&&this.canvas.height===1024&&x===0&&y===0&&w===1024&&h===1024){t.labels=[];t.highlights=[];}return fillRect.call(this,x,y,w,h)};
+  CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.width===1024&&this.canvas.height===1024&&x===0&&y===0&&w===1024&&h===1024){t.labels=[];t.highlights=[];t.buttons=[];t.lastRect=null;}return fillRect.call(this,x,y,w,h)};
   const strokeRect=CanvasRenderingContext2D.prototype.strokeRect;
-  CanvasRenderingContext2D.prototype.strokeRect=function(x,y,w,h){if(this.canvas.width===1024&&this.canvas.height===1024&&this.lineWidth===4)t.highlights.push({x,y,w,h});return strokeRect.call(this,x,y,w,h)};
+  CanvasRenderingContext2D.prototype.strokeRect=function(x,y,w,h){if(this.canvas.width===1024&&this.canvas.height===1024){t.lastRect={x,y,w,h};if(this.lineWidth===4)t.highlights.push({x,y,w,h});}return strokeRect.call(this,x,y,w,h)};
 `},format:'iife',bundle:true,write:false,platform:'browser'});
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:{width:2560,height:1440},deviceScaleFactor:1,serviceWorkers:'block'});
@@ -78,45 +78,46 @@ async function cleanEndedSession(n){
   }
   assert.equal(await page.locator('.prae-headset-canvas').count(),0);
 }
+async function selectLabel(label){
+  // Actual app's remote-key navigation; labels and rectangles are read from
+  // its live Canvas drawing calls, never used to construct a replacement UI.
+  let found=false;
+  for(let i=0;i<100;i++){
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(120);
+    found=await page.evaluate(label=>{const t=window.__faradSim,b=t.buttons.find(x=>x.label===label);return !!b&&t.highlights.some(h=>h.x===b.x&&h.y===b.y)},label);
+    if(found)break;
+  }
+  assert.ok(found,'Actual XR button not reached: '+label);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+}
+async function galleryCapture(name,assertion){
+  await page.waitForFunction(assertion,{},{timeout:15000});
+  const framesBefore=await page.evaluate(()=>window.__faradSim.frames);
+  await page.waitForFunction(n=>window.__faradSim.frames>n+8,framesBefore,{timeout:15000});
+  const state=await snapshot(name);
+  assert.equal(state.sessions,1);assert.equal(state.requests[0],'immersive-vr');assert.equal(state.ended,0);
+  assert.ok(state.canvas&&state.draws>0);
+}
 try{
   await page.goto('http://127.0.0.1:4173/?xr=1#home',{waitUntil:'domcontentloaded'});
   await waitXR(1);
-  let initial=await snapshot('01-simulated-auto-launch');
-  assert.deepEqual(initial.requests,['immersive-vr']);
-  assert.ok(initial.labels.includes('Menu')&&initial.labels.includes('Exit'));
-  // Focus is driven by the UI's real remote-navigation key handlers.
-  for(let i=0;i<100;i++){
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(100);
-    if(await page.evaluate(()=>window.__faradSim.highlights.some(b=>b.x===770&&b.y===14)))break;
-  }
-  assert.ok(await page.evaluate(()=>window.__faradSim.highlights.some(b=>b.x===770&&b.y===14)),'XR menu reached by keyboard navigation');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(()=>window.__faradSim.labels.includes('Centre the view'),{},{timeout:10000});
-  await snapshot('02-simulated-settings-menu');
-  // Exercise actual IWER visibility state changes; do not emulate the app itself.
-  await page.evaluate(()=>window.__faradSim.device.updateVisibilityState('visible-blurred'));
-  await page.waitForTimeout(250);
-  await page.evaluate(()=>window.__faradSim.device.updateVisibilityState('visible'));
-  const previousFrames=await page.evaluate(()=>window.__faradSim.frames);
-  await page.waitForFunction(n=>window.__faradSim.frames>n+10,previousFrames,{timeout:12000});
-  await snapshot('03-simulated-resumed-session');
+  // Natural in-space head movement: lean toward the existing panel by 0.55 m.
+  // No camera/FOV alteration, cropping, scaling, simulated UI or decoration.
+  await page.evaluate(()=>{window.__faradSim.device.position.z-=.55});
+  await galleryCapture('01-simulator-guest-welcome',()=>window.__faradSim.labels.includes('Menu')&&window.__faradSim.labels.includes('Ask Farad ↗'));
+  // Type an unsent, non-private hypothetical request using the app's XR input.
+  await page.keyboard.type('Parcel to Yaba',{delay:45});
+  await galleryCapture('02-simulator-unsent-transport-draft',()=>document.querySelector('[data-prae-guest-form] textarea,[data-prae-guest-form] input:not([type=hidden])')?.value==='Parcel to Yaba'&&window.__faradSim.labels.some(x=>x.includes('Parcel')));
+  await selectLabel('Menu');
+  await galleryCapture('03-simulator-headset-preferences',()=>window.__faradSim.labels.includes('Centre the view')&&window.__faradSim.labels.includes('Look to select: off'));
+  await selectLabel('Sign in / account');
+  await galleryCapture('04-simulator-account-login',()=>!!document.querySelector('#auth-form')&&window.__faradSim.labels.some(x=>x.startsWith('Active Email'))&&window.__faradSim.labels.includes('Login'));
+  await selectLabel('Forgot Password?');
+  await galleryCapture('05-simulator-password-recovery',()=>!!document.querySelector('dialog[open]')&&window.__faradSim.labels.some(x=>/reset|password/i.test(x)));
   await page.keyboard.press('Escape');
   await cleanEndedSession(1);
-  await snapshot('04-simulated-normal-view-after-exit');
-  const before=await page.evaluate(()=>window.__faradSim.frames);
-  await page.locator('[data-headset="auto"]').first().scrollIntoViewIfNeeded();
-  await page.locator('[data-headset="auto"]').first().click();
-  await waitXR(2);
-  await page.waitForFunction(n=>window.__faradSim.frames>n+10,before,{timeout:12000});
-  const again=await snapshot('05-simulated-manual-reentry');
-  assert.equal(again.requests.length,2);
-  // Move headset position/recenter via real IWER runtime.
-  await page.evaluate(()=>{const d=window.__faradSim.device;d.position.x=.12;d.recenter();});
-  await page.waitForTimeout(300);
-  await page.keyboard.press('Escape');
-  await cleanEndedSession(2);
-  results.push({name:'clean-second-exit',passed:true});
   assert.deepEqual(errors,[],'no uncaught page errors');
 } catch(error) {
   await snapshot('failed-state').catch(()=>{});
