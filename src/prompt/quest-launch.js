@@ -1,9 +1,17 @@
 // Meta's WebXR PWA launch activation is only available inside an installed PWA.
 // Ordinary browsers and ordinary page loads retain their explicit Enter VR control.
 export function isQuestPwaLaunch(location, host, navigator) {
-  return new URLSearchParams(location?.search || '').get('xr') === '1' &&
-    typeof host?.getDigitalGoodsService !== 'undefined' &&
-    typeof navigator?.xr?.requestSession === 'function';
+  // Restrict launch activation to callable platform APIs. A shim or partially
+  // initialized browser can expose null/boolean values or throw from getters.
+  // Those cases stay in the standard view rather than starting a broken session.
+  try {
+    return new URLSearchParams(location?.search || '').get('xr') === '1' &&
+      typeof host?.getDigitalGoodsService === 'function' &&
+      typeof navigator?.xr?.isSessionSupported === 'function' &&
+      typeof navigator?.xr?.requestSession === 'function';
+  } catch {
+    return false;
+  }
 }
 
 export async function withDeadline(value, milliseconds, message, onLateValue) {
