@@ -55,11 +55,24 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$image"
           "$ANDROID_HOME/emulator/emulator" -accel-check
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n farad-stock-android --package "$image" --device pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd farad-stock-android -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 180 adb wait-for-device
+          # Both avdmanager and emulator use the same explicit, isolated home.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/farad-android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          name=farad_stock_android
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$name" --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/$name.avd"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee "$GITHUB_WORKSPACE/quest-android-smoke/avds.txt"
+          test -f "$ANDROID_AVD_HOME/$name.ini" || { echo 'AVD manager did not create the expected named .ini; no emulator launch attempted.'; exit 1; }
+          test -f "$ANDROID_AVD_HOME/$name.avd/config.ini" || { echo 'Expected AVD config.ini missing; no emulator launch attempted.'; exit 1; }
+          grep -Fx "$name" "$GITHUB_WORKSPACE/quest-android-smoke/avds.txt" || { echo 'Emulator still cannot discover the AVD; launch not attempted.'; exit 1; }
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd "$name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu_pid=$!
           for i in {1..90}; do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = '1' ]; then break; fi
+            if ! kill -0 "$emu_pid" 2>/dev/null; then echo 'Emulator process exited before Android boot'; tail -n 50 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = '1' ]; then break; fi
             sleep 2
           done
           test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = '1'
