@@ -305,9 +305,17 @@ jobs:
           "$FARAD_APKSIGNER" sign --ks "$store" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$out" "$in"
           test "$(stat -c %s "$out")" -lt 4194304
           "$FARAD_APKSIGNER" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/xiaomi-verify.txt"
-          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/xiaomi-verify.txt" >/dev/null
-          grep -Fi "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/xiaomi-verify.txt" >/dev/null
-          printf 'Official Xiaomi proof APK signed; original Farad certificate and v2 signature verified.\n'
+          # Xiaomi accepts either v2 or v3. Print only public scheme results and certificate digest.
+          grep -E 'Verified using v[23] scheme|certificate SHA-256 digest' "$RUNNER_TEMP/xiaomi-verify.txt" || true
+          if ! grep -Eq 'Verified using v[23] scheme .*: true' "$RUNNER_TEMP/xiaomi-verify.txt"; then
+            echo 'Required v2/v3 signature not verified.' >&2
+            exit 1
+          fi
+          if ! grep -Eiq "certificate SHA-256 digest: $expected([[:space:]]|$)" "$RUNNER_TEMP/xiaomi-verify.txt"; then
+            echo 'Signed proof certificate does not match original Farad certificate.' >&2
+            exit 1
+          fi
+          printf 'Official Xiaomi proof APK signed; original Farad certificate and v2/v3 signature verified.\n'
       - name: Retain only the proof in a private draft release, never publish
         shell: bash
         env: {GH_TOKEN: '${{ github.token }}'}
