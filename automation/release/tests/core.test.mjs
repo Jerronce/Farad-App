@@ -39,3 +39,22 @@ test('desktop tampering or unknown signing root rejected',()=>{const e=signFeed(
 test('desktop rollback/replay and expired metadata rejected',()=>{assert.throws(()=>verifyFeed(signFeed(feed,privateKey),publicKey,{id:'farad',platform:'windows-msix',installedSequence:10002,now}));assert.throws(()=>verifyFeed(signFeed(feed,privateKey),publicKey,{id:'farad',platform:'windows-msix',now:now+2*86400000}));});
 test('unsigned native ZIPs and foreign download hosts rejected',()=>{assert.throws(()=>verifyFeed(signFeed({...feed,codeSigned:false},privateKey),publicKey,{id:'farad',platform:'windows-msix',now}));assert.throws(()=>verifyFeed(signFeed({...feed,url:'https://attacker.example/farad.msix'},privateKey),publicKey,{id:'farad',platform:'windows-msix',now}));});
 test('PWA worker waits and never intercepts/caches private requests',()=>{const code=fs.readFileSync(ROOT+'/browser/prae-sw.js','utf8'),handlers={};const context={self:{addEventListener:(name,fn)=>{handlers[name]=fn;},location:{origin:'https://test.example'},skipWaiting:()=>{context.skipped=true;},clients:{claim:async()=>{}}},caches:{keys:async()=>[]},URL};vm.runInNewContext(code,context);assert.equal(handlers.fetch,undefined);assert.equal(handlers.install,undefined);assert.equal(context.skipped,undefined);handlers.message({data:{type:'PRAE_APPLY_UPDATE'},source:{url:'https://attacker.example/'}});assert.equal(context.skipped,undefined);});
+
+test('exact Farad Quest-only native changes select just Quest, including dedicated intent metadata',()=>{
+ const scoped=['scripts/mobile/generate-quest.cjs','scripts/mobile/quest-manifest-privacy.cjs','automation/quest-review-recipe.json'];
+ for(const file of scoped){const p=plan('farad','Jerronce/Farad-App',[file],9);assert.equal(p.native,true);assert.equal(p.nativeChanged,true);assert.deepEqual(p.nativePlatforms,['quest']);assert.equal(p.web,false);}
+ const p=plan('farad','Jerronce/Farad-App',[...scoped,'tests/quest-manifest-privacy.test.cjs'],9);
+ assert.deepEqual(p.nativePlatforms,['quest']);assert.equal(p.version,'2.2.11');assert.equal(p.build,10009);
+ const withWeb=plan('farad','Jerronce/Farad-App',[...scoped,'src/main.js'],9);
+ assert.equal(withWeb.web,true);assert.deepEqual(withWeb.nativePlatforms,['quest']);
+});
+test('mixed, shared, unknown and prefix-lookalike native changes retain the full Farad build matrix',()=>{
+ const scoped='scripts/mobile/generate-quest.cjs';
+ const all=product('farad').nativePlatforms;
+ for(const file of ['lib/mobile/main.dart','assets/farad.png','pubspec.yaml','android/app/build.gradle','ios/Runner/Info.plist','macos/Runner/Info.plist','windows/CMakeLists.txt','automation/native-recipe.json','scripts/mobile/other.cjs','scripts/mobile/generate-quest.cjs.bak','automation/quest-review-recipe.json.bak']){
+  assert.deepEqual(plan('farad','Jerronce/Farad-App',[scoped,file],9).nativePlatforms,all,file);
+  assert.deepEqual(plan('farad','Jerronce/Farad-App',[file],9).nativePlatforms,all,file);
+ }
+ assert.deepEqual(plan('farad','Jerronce/Farad-App',['README.md','tests/quest-manifest-privacy.test.cjs'],9).nativePlatforms,[]);
+ assert.equal(plan('prachat','Jerronce/Prachat',['automation/quest-review-recipe.json'],9).native,false);
+});
