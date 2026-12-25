@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {disableBackup,assertPackagedBackupDisabled,hardenQuestProject}=require('../scripts/mobile/quest-manifest-privacy.cjs');
+const {disableBackup,assertPackagedBackupDisabled,assertPackagedPermissions,hardenQuestProject}=require('../scripts/mobile/quest-manifest-privacy.cjs');
 const manifest=attribute=>'<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n <uses-permission android:name="android.permission.INTERNET"/>\n <application android:label="Farad" '+attribute+' >\n  <meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>\n </application>\n</manifest>';
 test('Quest generator explicitly denies backup without changing other manifest entries',()=>{
  for(const input of ['', 'android:allowBackup="true"', "android:allowBackup='false'", 'android:allowBackup="@bool/backup_enabled"']){
@@ -33,4 +33,15 @@ test('generated project attaches binary verification to the actual release task'
   const task=fs.readFileSync(path.join(target,'app','build.gradle'),'utf8');
   assert.match(task,/it.name == "assembleRelease"/);assert.match(task,/--audit-apk/);assert.match(task,/audit.waitFor\(\) != 0/);
  }finally{fs.rmSync(target,{recursive:true,force:true});}
+});
+
+test('compiled Quest privacy rejects scene access and requires a real microphone permission',()=>{
+ const apply=(node,name)=>'  E: '+node+' (line=3)\n    A: android:name(0x01010003)="'+name+'" (Raw: "'+name+'")\n';
+ const microphone=apply('uses-permission','android.permission.RECORD_AUDIO');
+ const scene=apply('uses-permission','com.oculus.permission.USE_SCENE');
+ const base=tree('(type 0x12)0x0');
+ assert.doesNotThrow(()=>assertPackagedPermissions(base+microphone));
+ assert.throws(()=>assertPackagedPermissions(base+microphone+scene),/scene access/);
+ assert.throws(()=>assertPackagedPermissions(base+apply('meta-data','android.permission.RECORD_AUDIO')),/microphone/);
+ assert.throws(()=>assertPackagedPermissions(base),/microphone/);
 });
