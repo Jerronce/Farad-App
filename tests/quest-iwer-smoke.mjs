@@ -13,7 +13,7 @@ await fs.mkdir(output,{recursive:true});
 const entry=await build({stdin:{resolveDir:tools,contents:`
   import {XRDevice,metaQuest3} from 'iwer';
   const device=new XRDevice(metaQuest3);
-  device.installRuntime();
+  device.installRuntime({forceInstall:true});
   device.stereoEnabled=false;
   window.__faradSim={device,requests:[],sessions:[],ended:0,frames:0,draws:0,labels:[],highlights:[],selects:0};
   // Only emulate installed-PWA capability detection, never digital goods/payment.
