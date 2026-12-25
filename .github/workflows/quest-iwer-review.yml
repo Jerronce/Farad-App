@@ -1,0 +1,47 @@
+name: Farad isolated Quest IWER simulation
+on:
+  push:
+    branches: [codex/quest-iwer-review-20261225]
+permissions:
+  contents: read
+concurrency:
+  group: farad-quest-iwer-review
+  cancel-in-progress: true
+jobs:
+  local-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the exact hosted app source is unchanged
+        run: |
+          git diff --exit-code 47cef58454baffde9f4d6ec4e046d213887e3b9f HEAD -- src public index.html package.json package-lock.json vite.config.js prae-technologies-website
+      - name: Build genuine local Farad app and install isolated public test dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/farad-xr-tools" --ignore-scripts --no-audit --no-fund iwer@2.11.0 playwright@1.51.1
+          node "$RUNNER_TEMP/farad-xr-tools/node_modules/playwright/cli.js" install chromium
+      - name: Desktop simulation only, no production interactions
+        env:
+          FARAD_SOURCE_SHA: 47cef58454baffde9f4d6ec4e046d213887e3b9f
+          XR_TOOLS: ${{ runner.temp }}/farad-xr-tools
+        run: |
+          npm run preview > "$RUNNER_TEMP/farad-preview.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/quest-iwer-smoke.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: farad-quest-DESKTOP-IWER-SIMULATION-NOT-HARDWARE
+          path: quest-iwer-evidence/
+          retention-days: 3
+          if-no-files-found: ignore
