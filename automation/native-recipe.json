@@ -1,5 +1,12 @@
 {
   "recipeSha256": "f5163988b780d1ed3e83ff09402b6a2d38dc39cbeb08730ae906a2925271eeb6",
   "existingCertificateRequired": true,
-  "generateReplacementCertificate": false
+  "generateReplacementCertificate": false,
+  "questReviewRebuild": {
+    "rejectedVersionCode": 24,
+    "review": "VRC.Quest.Functional.1",
+    "sourceCommit": "08438735b98fe73d3f8d61008ec30cc0b1bf8a5c",
+    "requestedArtifact": "quest",
+    "purpose": "Generate a new internal review APK after verified hosted XR launch remediation. Existing CI may build other internal artifacts; no store upload or publication is authorized by this metadata."
+  }
 }
