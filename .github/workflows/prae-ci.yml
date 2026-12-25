@@ -11,12 +11,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    uses: Jerronce/Farad-App/.github/workflows/prae-ci-core.yml@2b253420b29b5605afd4af53187848adc7aaa10c
+    uses: Jerronce/Farad-App/.github/workflows/prae-ci-core.yml@60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
     with:
       product: farad
-      control_ref: 2b253420b29b5605afd4af53187848adc7aaa10c
+      control_ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
       source_head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       source_base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+    # Only the trusted branch may bind the named signing contract; PR calls remain empty.
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ github.event_name == 'push' && github.ref_name == 'codex/farad-app-20261222' && secrets.ANDROID_KEYSTORE_B64 || '' }}
+      ANDROID_STORE_PASSWORD: ${{ github.event_name == 'push' && github.ref_name == 'codex/farad-app-20261222' && secrets.ANDROID_STORE_PASSWORD || '' }}
+      ANDROID_KEY_ALIAS: ${{ github.event_name == 'push' && github.ref_name == 'codex/farad-app-20261222' && secrets.ANDROID_KEY_ALIAS || '' }}
+      ANDROID_KEY_PASSWORD: ${{ github.event_name == 'push' && github.ref_name == 'codex/farad-app-20261222' && secrets.ANDROID_KEY_PASSWORD || '' }}
   hosting-identity-check:
     needs: checks
     if: github.event_name == 'push' && vars.PRAE_HOSTING_PROBE_ENABLED == 'true'
@@ -24,10 +30,10 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: Jerronce/Farad-App/.github/workflows/prae-hosting-core.yml@2b253420b29b5605afd4af53187848adc7aaa10c
+    uses: Jerronce/Farad-App/.github/workflows/prae-hosting-core.yml@60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
     with:
       product: farad
-      control_ref: 2b253420b29b5605afd4af53187848adc7aaa10c
+      control_ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
       action: inspect
       source_run: '0'
   failure-notification:
@@ -42,7 +48,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Jerronce/Farad-App
-          ref: 2b253420b29b5605afd4af53187848adc7aaa10c
+          ref: 60ae9466bf8dd7c949fdd3f3cb9143b2d8b90881
           path: control
           persist-credentials: false
       - name: Send metadata-only GitHub issue alert
