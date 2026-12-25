@@ -13,6 +13,11 @@ on:
       ANDROID_STORE_PASSWORD: {required: false}
       ANDROID_KEY_ALIAS: {required: false}
       ANDROID_KEY_PASSWORD: {required: false}
+      # Keep existing optional Apple step references valid under strict schema.
+      # This does not add caller bindings or activate Apple signing.
+      APPLE_DISTRIBUTION_P12_B64: {required: false}
+      APPLE_DISTRIBUTION_P12_PASSWORD: {required: false}
+      APPLE_PROVISIONING_PROFILE_B64: {required: false}
 permissions:
   contents: read
   actions: read
