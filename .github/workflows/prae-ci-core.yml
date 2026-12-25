@@ -6,6 +6,13 @@ on:
       control_ref: {required: true, type: string}
       source_head: {required: true, type: string}
       source_base: {required: true, type: string}
+    # Explicit named slots let the protected signing environment supply its
+    # own values. Web and PR jobs do not receive them as step environment data.
+    secrets:
+      ANDROID_KEYSTORE_B64: {required: false}
+      ANDROID_STORE_PASSWORD: {required: false}
+      ANDROID_KEY_ALIAS: {required: false}
+      ANDROID_KEY_PASSWORD: {required: false}
 permissions:
   contents: read
   actions: read
