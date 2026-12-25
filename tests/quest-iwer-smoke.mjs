@@ -65,9 +65,10 @@ async function cleanEndedSession(n){
   await page.waitForFunction(n=>window.__faradSim.ended===n,n,{timeout:12000});
   if(await page.locator('.prae-headset-canvas').count()){
     const trace=await page.evaluate(()=>window.__faradSim.canvasEvents);
-    const removeIndex=trace.findLastIndex(e=>e.op==='remove'&&e.connected&&e.emulatorParent);
+    const attachedIndex=trace.findIndex(e=>e.op==='append'&&e.emulatorParent);
+    const removeIndex=trace.findLastIndex(e=>e.op==='remove'&&(e.connected||e.parent==='DIALOG'));
     const last=trace.at(-1);
-    assert.ok(removeIndex>=0&&trace.length-1>removeIndex&&last.op==='append'&&last.from===null&&last.to==='BODY'&&!last.emulatorParent,
+    assert.ok(attachedIndex>=0&&removeIndex>attachedIndex&&trace.length-1>removeIndex&&last.op==='append'&&last.from===null&&last.to==='BODY'&&!last.emulatorParent,
       'A stale canvas is acceptable only if the app removed it and IWER explicitly restored its prior parent: '+JSON.stringify(trace));
     await snapshot('emulator-only-canvas-reattach-'+n);
     // The application already removed this element; IWER restore is specific
@@ -108,14 +109,19 @@ try{
   await page.evaluate(()=>{window.__faradSim.device.position.z-=.55});
   await galleryCapture('01-simulator-guest-welcome',()=>window.__faradSim.labels.includes('Menu')&&window.__faradSim.labels.includes('Ask Farad ↗'));
   // Type an unsent, non-private hypothetical request using the app's XR input.
-  await page.keyboard.type('Parcel to Yaba',{delay:45});
-  await galleryCapture('02-simulator-unsent-transport-draft',()=>document.querySelector('[data-prae-guest-form] textarea,[data-prae-guest-form] input:not([type=hidden])')?.value==='Parcel to Yaba'&&window.__faradSim.labels.some(x=>x.includes('Parcel')));
+  await page.keyboard.type('To Yaba',{delay:45});
+  await selectLabel('123 / @');
+  await galleryCapture('02-simulator-unsent-transport-draft',()=>document.querySelector('[data-prae-guest-form] textarea,[data-prae-guest-form] input:not([type=hidden])')?.value==='To Yaba'&&window.__faradSim.labels.some(x=>x.includes('To Yaba'))&&window.__faradSim.labels.includes('More signs'));
+  await selectLabel('More signs');
+  await selectLabel('Letters');
   await selectLabel('Menu');
   await galleryCapture('03-simulator-headset-preferences',()=>window.__faradSim.labels.includes('Centre the view')&&window.__faradSim.labels.includes('Look to select: off'));
   await selectLabel('Sign in / account');
   await galleryCapture('04-simulator-account-login',()=>!!document.querySelector('#auth-form')&&window.__faradSim.labels.some(x=>x.startsWith('Active Email'))&&window.__faradSim.labels.includes('Login'));
   await selectLabel('Forgot Password?');
   await galleryCapture('05-simulator-password-recovery',()=>!!document.querySelector('dialog[open]')&&window.__faradSim.labels.some(x=>/reset|password/i.test(x)));
+  await selectLabel('Back to login');
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&window.__faradSim.labels.includes('Login'),{},{timeout:10000});
   await page.keyboard.press('Escape');
   await cleanEndedSession(1);
   assert.deepEqual(errors,[],'no uncaught page errors');
