@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, snap-test, android, desktops, windows, ios, apple-companions]
+        options: [all, quality, repair, apple-repair, pack-existing, snap, snap-arm64, snap-test, xiaomi-proof, android, desktops, windows, ios, apple-companions]
         default: all
         required: true
       snap_arch:
@@ -115,7 +115,7 @@ jobs:
           echo 'Runtime validation is incomplete or failed. Retained files are review candidates, not verified production releases.'
           exit 1
   quality:
-    if: inputs.scope != 'pack-existing' && !startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    if: inputs.scope != 'pack-existing' && inputs.scope != 'xiaomi-proof' && !startsWith(inputs.scope, 'snap') && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -259,3 +259,60 @@ jobs:
         if: always() && !cancelled()
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh release upload "$REMEDIATION_TAG" remediation-output/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  xiaomi-proof:
+    if: inputs.scope == 'xiaomi-proof' && github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce' && github.ref_name == 'codex/farad-uptodown-20261223' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    environment: farad-signing
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - name: Fetch the designated Xiaomi proof APK and pin its bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/xiaomi-in" "$RUNNER_TEMP/xiaomi-out"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --output "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" 'https://ias-developer-web.alsgp0.mi-fds.com/ias-developer-web/original/com.xiaomi.getapps.signature.verification.apk'
+          printf '%s  %s\n' '8867621a29282ab34fe57fbf464134d50e5d93d990e27f2fe50b31b2eee47d61' "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" | sha256sum --check --status
+          tool="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
+          test -x "$tool"
+          test -x "$(dirname "$tool")/aapt"
+          "$(dirname "$tool")/aapt" dump badging "$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk" | grep -F "package: name='com.xiaomi.getapps.signature.verification'" >/dev/null
+          printf 'FARAD_APKSIGNER=%s\n' "$tool" >> "$GITHUB_ENV"
+      - name: Sign only the designated verification APK using the protected original Farad key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$(mktemp "$RUNNER_TEMP/farad-xiaomi-key.XXXXXX")"
+          trap 'rm -f "$store"' EXIT
+          test -n "$ANDROID_KEYSTORE_B64"
+          test -n "$ANDROID_STORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_STORE_PASSWORD}"
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$store"
+          expected='9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac'
+          actual="$(keytool -exportcert -keystore "$store" -storetype PKCS12 -storepass:env ANDROID_STORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          in="$RUNNER_TEMP/xiaomi-in/com.xiaomi.getapps.signature.verification.apk"
+          out="$RUNNER_TEMP/xiaomi-out/com.xiaomi.getapps.signature.verification.apk"
+          "$FARAD_APKSIGNER" sign --ks "$store" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$out" "$in"
+          test "$(stat -c %s "$out")" -lt 4194304
+          "$FARAD_APKSIGNER" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/xiaomi-verify.txt"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/xiaomi-verify.txt" >/dev/null
+          grep -Fi "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/xiaomi-verify.txt" >/dev/null
+          printf 'Official Xiaomi proof APK signed; original Farad certificate and v2 signature verified.\n'
+      - name: Retain only the proof in a private draft release, never publish
+        shell: bash
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/xiaomi-out/com.xiaomi.getapps.signature.verification.apk"
+          test -f "$proof"
+          gh release create "$REMEDIATION_TAG" "$proof" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title 'Farad Xiaomi ownership proof - private draft' --notes 'Signed only the official fixed-hash Xiaomi verification APK with the original protected release key. For private upload to the GetApps ownership verification form only. No public release or app publication.'
