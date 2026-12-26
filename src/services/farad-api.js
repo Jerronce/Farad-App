@@ -45,3 +45,10 @@ export async function faradRequest(route, body) {
 export function requestKey() {
   return crypto.randomUUID();
 }
+
+// Separate development-only entry point; never substitutes for faradRequest.
+export async function createFaradManagedStagingClient({fixtureOwner,getAccessToken}={}) {
+  if(!import.meta.env.DEV||import.meta.env.MODE!=='managed-staging'||window.location.origin!=='http://127.0.0.1:4173')throw new Error('Managed staging is disabled.');
+  const {createManagedStagingClient}=await import('./managed-staging.js');
+  return createManagedStagingClient({dev:import.meta.env.DEV,mode:import.meta.env.MODE,origin:window.location.origin,fixtureOwner,getAccessToken});
+}
