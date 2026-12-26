@@ -23,6 +23,7 @@ jobs:
       - run: node automation/release/install-flutter.mjs
       - name: Build the existing offline Flutter planner
         run: |
+          bash -n scripts/remediation/check-appimage.sh
           flutter pub get
           flutter create --platforms=linux --project-name farad_app .
           sed -i -E 's/set\(BINARY_NAME "[^"]+"\)/set(BINARY_NAME "farad")/; s/set\(APPLICATION_ID "[^"]+"\)/set(APPLICATION_ID "com.example.farad")/' linux/CMakeLists.txt
