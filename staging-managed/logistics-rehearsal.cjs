@@ -34,11 +34,13 @@ const PERSONAS=Object.freeze({
  outsider:'33333333-3333-4333-8333-333333333333'
 });
 const ROUTE=/^\/(?:intent|quotes|bookings(?:\/[\w-]+(?:\/(?:accept|reject|cancel|en_route|arrived|in_transit|completed|tracking))?)?|subscription)$/;
-function createLogisticsRehearsal({mode}={}){
+function createLogisticsRehearsal({mode,providedStore=null}={}){
  if(mode!=='synthetic-transaction-rehearsal'||process.env.NODE_ENV==='production')throw Error('Logistics rehearsal disabled.');
- const store=new SyntheticSqlStore();
- for(const [role,uid] of Object.entries(PERSONAS))store.seed('users',uid,{uid,email:role+'@example.invalid',phone:'SYNTHETIC',fullName:role});
- store.seed('drivers',PERSONAS.driver,{status:'verified',verification:{approved:true,method:'volunteer-simulation-v1',serviceAreas:[{country:'NG',city:'Fixture City',lat:6.5,lon:3.3,radiusKm:50}]},available:true,contact:{country:'NG',phone:'SYNTHETIC'},fullName:'Fixture driver',vehicle:{type:'truck',brandModel:'Fixture truck'},verifiedCapacityKg:1000,pricing:{baseFeeUsd:10,perKmUsd:0.2,currency:'USD'},pricingVersion:'fixture-only'});
+ if(providedStore&&providedStore.stageOnly!==true)throw Error('Unapproved fixture store.');
+ const store=providedStore||new SyntheticSqlStore(),seedResults=[];
+ for(const [role,uid] of Object.entries(PERSONAS))seedResults.push(store.seed('users',uid,{uid,email:role+'@example.invalid',phone:'SYNTHETIC',fullName:role}));
+ seedResults.push(store.seed('drivers',PERSONAS.driver,{status:'verified',verification:{approved:true,method:'volunteer-simulation-v1',serviceAreas:[{country:'NG',city:'Fixture City',lat:6.5,lon:3.3,radiusKm:50}]},available:true,contact:{country:'NG',phone:'SYNTHETIC'},fullName:'Fixture driver',vehicle:{type:'truck',brandModel:'Fixture truck'},verifiedCapacityKg:1000,pricing:{baseFeeUsd:10,perKmUsd:0.2,currency:'USD'},pricingVersion:'fixture-only'}));
+ const seeded=Promise.all(seedResults);
  const deny=()=>{throw new Fault(403,'SYNTHETIC_ONLY','Provider operations disabled.');};
  const service=createService({store,simulationOnly:true,geocoder:{requiresPublicLandmarks:true,resolve:async(label,country)=>{if(country!=='NG'||!['Fixture Pickup A','Fixture Destination B'].includes(label))throw new Fault(422,'FIXTURE_LOCATION_REQUIRED','Use only rehearsal landmarks.');return {lat:6.5+(label.endsWith('B')?.01:0),lon:3.3,country,label,precise:true};}},payments:{create:deny,verify:deny,refund:deny,isConfigured:()=>false},creditPurchasesEnabled:false,ecosystemProvisioner:null});
  // Bridge only a synthetic immutable v3 identity shape; not production authentication.
@@ -50,11 +52,12 @@ function createLogisticsRehearsal({mode}={}){
   return {uid:me.owner,email:role+'@example.invalid',email_verified:true,name:role,admin:false};
  }});
  async function request({method='GET',path,token,body,origin='http://127.0.0.1:4173'}={}){
+  await seeded;
   if(!['GET','POST'].includes(method)||typeof path!=='string'||!ROUTE.test(path))return {status:403,headers:{'content-type':'application/json'},data:{ok:false,error:{code:'SYNTHETIC_ONLY',message:'Endpoint unavailable in rehearsal.'}}};
   let status=500,data;const headers={};const res={setHeader:(k,v)=>{headers[k.toLowerCase()]=v;},status(s){status=s;return this;},json(value){headers['content-type']='application/json';data=value;return this;},end(){return this;}};
   await handler({path:'/api/farad'+path,method,headers:{origin,authorization:typeof token==='string'?'Bearer '+token:'','content-type':'application/json'},body},res);
   return {status,headers,data};
  }
- return Object.freeze({request,store,token:persona=>context.has('local-fixture-'+persona)?'local-fixture-'+persona:null,close:()=>store.close()});
+ return Object.freeze({request,store,token:persona=>context.has('local-fixture-'+persona)?'local-fixture-'+persona:null,close:async()=>{try{await seeded;}finally{await store.close();}}});
 }
 module.exports={createLogisticsRehearsal,SyntheticSqlStore,PERSONAS};
