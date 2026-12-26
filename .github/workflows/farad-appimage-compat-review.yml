@@ -1,0 +1,56 @@
+name: Farad AppImage Ubuntu 22.04 compatibility review
+on:
+  push:
+    branches: ['review/farad-appimage-jammy-20261226']
+    paths: ['.github/workflows/farad-appimage-compat-review.yml', 'scripts/remediation/package-linux.py', 'scripts/remediation/check-appimage.sh']
+permissions:
+  contents: read
+jobs:
+  appimage:
+    if: github.repository == 'Jerronce/Farad-App'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Install build and software-rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libfuse2 xvfb xauth x11-utils xdotool iproute2 imagemagick libgl1-mesa-dri libegl1 dbus-x11
+          pkg-config --modversion glib-2.0
+      - run: node automation/release/install-flutter.mjs
+      - name: Build the existing offline Flutter planner
+        run: |
+          flutter pub get
+          flutter create --platforms=linux --project-name farad_app .
+          sed -i -E 's/set\(BINARY_NAME "[^"]+"\)/set(BINARY_NAME "farad")/; s/set\(APPLICATION_ID "[^"]+"\)/set(APPLICATION_ID "com.example.farad")/' linux/CMakeLists.txt
+          flutter build linux --release --target lib/journey/main.dart --build-name 2.2.3 --build-number 25
+          python3 scripts/remediation/package-linux.py
+      - name: Verify exact AppImage binary dependencies and offline visible native window
+        run: |
+          export APPIMAGE_FILE="$PWD/remediation-output/Farad-2.2.3-x86_64.AppImage"
+          test -s "$APPIMAGE_FILE"
+          chmod +x "$APPIMAGE_FILE"
+          mkdir -p "$RUNNER_TEMP/appimage-inspect"
+          (cd "$RUNNER_TEMP/appimage-inspect" && "$APPIMAGE_FILE" --appimage-extract >/dev/null)
+          binary="$RUNNER_TEMP/appimage-inspect/squashfs-root/app/farad"
+          ldd "$binary" | tee remediation-output/ldd-appimage.txt
+          if grep -F 'not found' remediation-output/ldd-appimage.txt; then exit 1; fi
+          if objdump -T "$binary" | grep -F 'g_once_init_enter_pointer'; then
+            echo 'Invalid dependency: GLib symbol too new for Ubuntu 22.04'
+            exit 1
+          fi
+          # Start the exact packaged AppImage, not the unpackaged executable.
+          # unshare creates an isolated network namespace; retain normal user and X11.
+          sudo unshare --net -- runuser -u "$(id -un)" -- env HOME="$HOME" LIBGL_ALWAYS_SOFTWARE=1 APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a bash scripts/remediation/check-appimage.sh "$APPIMAGE_FILE" "$PWD/remediation-output"
+      - name: Verify native journey planner interaction
+        run: xvfb-run -a flutter test integration_test/planner_test.dart -d linux --timeout 2m
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: farad-appimage-jammy-review
+          path: remediation-output/
+          if-no-files-found: warn
+          retention-days: 3

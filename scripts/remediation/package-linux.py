@@ -17,6 +17,6 @@ url='https://github.com/AppImage/appimagetool/releases/download/continuous/appim
 tool=Path(os.environ['RUNNER_TEMP'])/'appimagetool.AppImage';urllib.request.urlretrieve(url,tool)
 if hashlib.sha256(tool.read_bytes()).hexdigest()!=digest:raise SystemExit('Official AppImage tool changed; re-review required')
 tool.chmod(0o755);tools=Path(os.environ['RUNNER_TEMP'])/'appimage-tools';tools.mkdir();subprocess.check_call([str(tool),'--appimage-extract'],cwd=tools,stdout=subprocess.DEVNULL)
-env={**os.environ,'ARCH':'x86_64'};subprocess.check_call([str(tools/'squashfs-root/AppRun'),str(appdir),str(out/'Farad-2.2.3-Linux-x86_64.AppImage')],env=env)
+env={**os.environ,'ARCH':'x86_64'};subprocess.check_call([str(tools/'squashfs-root/AppRun'),str(appdir),str(out/'Farad-2.2.3-x86_64.AppImage')],env=env)
 files=[{'file':f.name,'bytes':f.stat().st_size,'sha256':hashlib.sha256(f.read_bytes()).hexdigest()} for f in out.iterdir() if f.suffix in ['.deb','.AppImage']]
-(out/'linux-receipt.json').write_text(json.dumps({'source':os.environ['GITHUB_SHA'],'files':files,'scope':'Local public-place planning; account functions use the existing website','builtFor':'Ubuntu 24.04 x86_64','otherDistributionsTested':False,'storeReady':False},indent=2))
+(out/'linux-receipt.json').write_text(json.dumps({'source':os.environ['GITHUB_SHA'],'files':files,'scope':'Local public-place planning; account functions use the existing website','builtFor':Path('/etc/os-release').read_text().split('PRETTY_NAME=')[1].splitlines()[0].strip('\"')+' x86_64','otherDistributionsTested':False,'storeReady':False},indent=2))
