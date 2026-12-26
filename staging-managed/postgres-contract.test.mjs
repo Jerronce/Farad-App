@@ -9,7 +9,7 @@ const {createLogisticsRehearsal,PERSONAS}=rehearsal;
 test('real disposable PostgreSQL: HTTP logistics, conflict retry, rollback, participant RLS and protected finance',async t=>{
  // Fixed local GitHub service credentials are synthetic, never deployment config.
  assert.equal(process.env.FARAD_TEST_DB,'disposable-local-only');
- const admin=postgres({host:'127.0.0.1',port:5432,database:'farad_stage_test',username:'postgres',password:'fixture-local-only',max:2,ssl:false,onnotice:()=>{}});
+ const admin=postgres({host:'127.0.0.1',port:5432,database:'farad_stage_test',username:'postgres',password:'fixture-local-only',max:1,ssl:false,onnotice:()=>{}});
  t.after(()=>admin.end({timeout:5}));
  // The disposable DB mimics only Supabase's auth helper functions; provider/Auth integration is tested separately.
  await admin.unsafe(`CREATE ROLE authenticated NOLOGIN;
