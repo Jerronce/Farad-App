@@ -1,2 +1,2 @@
 import { defineConfig } from 'vite';
-export default defineConfig({build:{outDir:'dist',emptyOutDir:true,rollupOptions:{input:{main:'index.html',beta:'beta.html'}}},server:{host:'127.0.0.1',port:4173}});
+export default defineConfig(({command,mode})=>({build:{outDir:'dist',emptyOutDir:true,rollupOptions:{input:{main:'index.html',beta:'beta.html'}}},server:{host:'127.0.0.1',port:4173,strictPort:mode==='managed-staging',...(command==='serve'&&mode==='managed-staging'?{proxy:{'^/prae-managed-staging/v3/farad/(me|documents)$':{target:'http://127.0.0.1:8080',changeOrigin:false,rewrite:path=>path.replace(/^\/prae-managed-staging/,'')}}}:{})}}));
