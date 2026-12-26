@@ -1,0 +1,37 @@
+name: Farad disposable Postgres transaction rehearsal
+on:
+  pull_request:
+    paths:
+      - 'staging-managed/**'
+      - '.github/workflows/farad-postgres-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: farad_stage_test
+          POSTGRES_PASSWORD: fixture-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d farad_stage_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix staging-managed --no-audit --no-fund
+      - name: Credential-free local Postgres RLS and logistics transaction test
+        env:
+          FARAD_TEST_DB: disposable-local-only
+        run: node --test staging-managed/postgres-contract.test.mjs
