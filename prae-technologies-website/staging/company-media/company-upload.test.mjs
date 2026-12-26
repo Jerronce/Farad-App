@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {rehearsal} from "./company-upload.mjs";
 import {randomUUID} from "node:crypto";
-const valid={id:"synthetic-company-owner",aal:"aal2",membership:"company",provisionedBy:"synthetic-operator",role:"owner"};
+const valid={id:"synthetic-company-owner",aal:"aal2",operatorScope:"company-assets",provisionedBy:"synthetic-operator",role:"owner"};
 function setup(overrides={}){
  const files=new Map(), calls=[];
  const request=async(url,options)=>{
@@ -10,7 +10,7 @@ function setup(overrides={}){
   assert.equal(new URL(url).origin,"http://127.0.0.1:8765");
   assert.equal(options.headers.Authorization,"Bearer synthetic-owner-fixture");
   assert.equal(options.redirect,"error");
-  const [,category,id]=new URL(url).pathname.match(/^\/v4\/company\/media\/(image|document)(?:\/([^/]+))?$/);
+  const [,category,id]=new URL(url).pathname.match(/^\/v5\/company\/assets\/(image|document)(?:\/([^/]+))?$/);
   if(options.method==="POST"){
     const type=options.headers["Content-Type"], bytes=options.body;
     const newId=randomUUID()+(category==="image"?".png":".txt");
@@ -37,7 +37,7 @@ test("three synthetic company upload categories round-trip and delete privately"
  assert.equal(calls.length,9);
 });
 test("public, wrong product, AAL1, self-appointed and non-owner sessions denied before transport",async()=>{
- for(const session of [null,{...valid,aal:"aal1"},{...valid,membership:"farad"},{...valid,role:"member"},{...valid,provisionedBy:"self"},{...valid,id:"another-user"}]){
+ for(const session of [null,{...valid,aal:"aal1"},{...valid,operatorScope:"farad"},{...valid,role:"member"},{...valid,provisionedBy:"self"},{...valid,id:"another-user"}]){
   const {app,calls}=setup({session});
   await assert.rejects(app.upload("brand-asset"),/owner required/);
   await assert.rejects(app.download(randomUUID()+".png"),/owner required/);
@@ -54,7 +54,7 @@ test("no production, public hosts, URLs or arbitrary inputs",async()=>{
  await assert.rejects(app.download(randomUUID()+".png"));
  assert.equal(calls.length,0);
 });
-test("current backend company scope unsupported: rejection and no local metadata",async()=>{
+test("missing dedicated operator route/authorization: rejection and no local metadata",async()=>{
  const {app}=setup({request:async()=>new Response(null,{status:403})});
  await assert.rejects(app.upload("brand-asset"),/rejected/);
  assert.deepEqual(app.list(),[]);

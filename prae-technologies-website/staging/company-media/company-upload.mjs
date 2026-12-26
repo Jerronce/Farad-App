@@ -1,6 +1,6 @@
 // Isolated synthetic rehearsal. Do not import from the public Vite entry point.
 const OWNER = "synthetic-company-owner";
-const PREFIX = "/v4/company/media/";
+const PREFIX = "/v5/company/assets/";
 const PNG = Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,0,0,0,0]);
 const TEXT = new TextEncoder().encode("Synthetic press document; not for publication.");
 const FIXTURES = Object.freeze({
@@ -19,7 +19,7 @@ export function rehearsal({mode, environment, origin, session, request}) {
   if(typeof request!=="function") throw new Error("Inject synthetic transport only");
   const registry = new Map();
   function owner() {
-    if(session?.id!==OWNER || session?.aal!=="aal2" || session?.membership!=="company" ||
+    if(session?.id!==OWNER || session?.aal!=="aal2" || session?.operatorScope!=="company-assets" ||
        session?.provisionedBy!=="synthetic-operator" || session?.role!=="owner")
       throw DENIED();
   }
