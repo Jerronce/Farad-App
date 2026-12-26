@@ -1,0 +1,78 @@
+name: Publish approved Farad Linux AppImage preview.2
+on:
+  push:
+    branches: ['review/farad-appimage-jammy-20261226']
+    paths: ['.github/workflows/farad-appimage-approved-publication.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: farad-approved-linux-preview-2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Jerronce/Farad-App' && github.ref_name == 'review/farad-appimage-jammy-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '51953850631'
+      SOURCE_ARTIFACT: '17913963581'
+      SOURCE_COMMIT: bddc3bb5bc555fc07293bd6b166623017a99b8be
+      ARCHIVE_SHA: 3f3060e2b941930c8d6f0c5289b47604e679b57c433dc304976da0528b91fc1e
+      TARGET_TAG: v2.2.3-linux-preview.2
+      ASSET: Farad-2.2.3-x86_64.AppImage
+    steps:
+      - name: Validate immutable tested source and exact original artifact
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > run.json
+          jq -e --arg sha "$SOURCE_COMMIT" --argjson run "$SOURCE_RUN" '.id == $run and .conclusion == "success" and .head_sha == $sha' run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts" > artifacts.json
+          jq -e --arg sha "$SOURCE_COMMIT" --argjson id "$SOURCE_ARTIFACT" --arg digest "sha256:$ARCHIVE_SHA" '.artifacts[] | select(.id == $id and .expired == false and .digest == $digest and .workflow_run.head_sha == $sha)' artifacts.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT/zip" > candidate.zip
+          echo "$ARCHIVE_SHA  candidate.zip" | sha256sum --check
+          python3 - <<'PY'
+          import os, json, zipfile, hashlib, pathlib
+          asset = os.environ["ASSET"]
+          with zipfile.ZipFile("candidate.zip") as archive:
+              assert archive.namelist().count(asset) == 1
+              assert archive.namelist().count("linux-receipt.json") == 1
+              receipt = json.loads(archive.read("linux-receipt.json"))
+              assert receipt["source"] == os.environ["SOURCE_COMMIT"]
+              files = [file for file in receipt["files"] if file["file"] == asset]
+              assert len(files) == 1
+              data = archive.read(asset)
+              digest = hashlib.sha256(data).hexdigest()
+              assert len(data) == files[0]["bytes"] and digest == files[0]["sha256"]
+              assert len(data) > 1_000_000 and data.startswith(b'\x7fELF')
+              pathlib.Path(asset).write_bytes(data)
+              pathlib.Path("verified.sha256").write_text(digest + "  " + asset + "\n")
+              print("Verified tested AppImage:", digest, len(data))
+          PY
+      - name: Create new free prerelease draft, publish only after digest verification
+        run: |
+          set -euo pipefail
+          if gh release view "$TARGET_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Refusing to change an existing release."
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TARGET_TAG" >/dev/null 2>&1; then
+            echo "Refusing to overwrite an existing tag."
+            exit 1
+          fi
+          hash="$(cut -d' ' -f1 verified.sha256)"
+          bytes="$(stat -c%s "$ASSET")"
+          printf '%s\n' 'Farad AI Linux preview, rebuilt on Ubuntu 22.04 to address GLib compatibility. Free x86_64 AppImage only. This preview is an offline public-place journey planner; no transport bookings, driver dispatch, native account sign-in, or payments. The exact AppImage passed the offline visible-window test and native planner integration test in GitHub Actions run 51953850631; other distributions and physical computers have not been verified. Existing Linux and Snap releases are unchanged.' '' "SHA-256: $hash" '' 'CI: https://github.com/Jerronce/Farad-App/actions/runs/51953850631' > notes.txt
+          gh release create "$TARGET_TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --draft --prerelease --title 'Farad AI 2.2.3 Linux preview 2' --notes-file notes.txt
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name==\"$TARGET_TAG\") | .id")"
+          test -n "$id"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > draft.json
+          jq -e --arg sha "$SOURCE_COMMIT" --arg tag "$TARGET_TAG" --arg asset "$ASSET" --arg hash "sha256:$hash" --argjson bytes "$bytes" '.draft == true and .prerelease == true and .tag_name == $tag and .target_commitish == $sha and (.assets | length)==1 and .assets[0].name == $asset and .assets[0].size == $bytes and .assets[0].digest == $hash' draft.json
+          gh release edit "$TARGET_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TARGET_TAG" > public.json
+          jq -e --arg tag "$TARGET_TAG" --arg asset "$ASSET" --arg hash "sha256:$hash" --argjson bytes "$bytes" '.draft == false and .prerelease == true and .tag_name == $tag and (.assets | length)==1 and .assets[0].name == $asset and .assets[0].size == $bytes and .assets[0].digest == $hash' public.json
+          url="$(jq -r '.assets[0].browser_download_url' public.json)"
+          curl --proto '=https' --location --retry 2 --fail --silent --show-error "$url" -o public.AppImage
+          echo "$hash  public.AppImage" | sha256sum --check
+          echo "Verified anonymous public download: $url"
