@@ -62,9 +62,10 @@ function sdkFixture(verifiedProviders=[]){
  const sdk=createFaradReviewedLinkSdk({...config,createClient:(url,key,options)=>{assert.equal(url,FARAD_LINK_AUTH);assert.equal(options.auth.flowType,'pkce');assert.equal(options.auth.autoRefreshToken,false);assert.equal(options.auth.detectSessionInUrl,false);sdkStorage=options.auth.storage;return {auth};},publishableKey:'sb_publishable_fixture_only_1234567890',verifiedProviders,sessionStore:store(),authFetch:async()=>{throw Error('No network');},legacyAuth:{currentUser:{uid:'legacy',getIdToken:async()=> 'legacy.jwt.fixture'}},fetchImpl:async()=>response(503,{})});
  return {sdk,events,state};
 }
-test('no provider enabled by default; only explicit verified GitHub may start PKCE',async()=>{
- const a=sdkFixture();assert.deepEqual(a.sdk.providers,[]);for(const provider of ['github','google','yahoo'])await reject(()=>a.sdk.startOAuth(provider),'PROVIDER_NOT_VERIFIED');assert.equal(a.events.length,0);assert.throws(()=>sdkFixture(['google']));
+test('no provider enabled by default; only explicit verified GitHub and custom Yahoo may start PKCE',async()=>{
+ const a=sdkFixture();assert.deepEqual(a.sdk.providers,[]);for(const provider of ['github','custom:yahoo','google','yahoo','custom:other'])await reject(()=>a.sdk.startOAuth(provider),'PROVIDER_NOT_VERIFIED');assert.equal(a.events.length,0);for(const unverified of ['google','yahoo','custom:Yahoo','custom:other'])assert.throws(()=>sdkFixture([unverified]));
  const b=sdkFixture(['github']);const result=await b.sdk.startOAuth('github');assert.match(result.authorizationUrl,/\/auth\/v1\/authorize/);assert.equal(b.events[0].options.skipBrowserRedirect,true);assert.equal((await b.sdk.completeOAuth('fixture-code')).status,'mfa-required');
+ const c=sdkFixture(['custom:yahoo']);await reject(()=>c.sdk.startOAuth('github'),'PROVIDER_NOT_VERIFIED');const custom=await c.sdk.startOAuth('custom:yahoo');assert.match(custom.authorizationUrl,/provider=custom:yahoo/);assert.equal(c.events[0].provider,'custom:yahoo');assert.equal(c.events[0].options.scopes,undefined);assert.equal(c.events[0].options.queryParams,undefined);assert.equal((await c.sdk.completeOAuth('fixture-code')).status,'mfa-required');
 });
 test('fresh AAL2 gate and TOTP enrollment/verification are target-session scoped',async()=>{
  const {sdk,state}=sdkFixture(['github']);await reject(()=>sdk.link.begin({consent:true}),'TARGET_MFA_REQUIRED');await reject(()=>sdk.verifyTotp(FACTOR,'123456'),'TARGET_MFA_REQUIRED');await reject(()=>sdk.beginTotpEnrollment(),'CONSENT_REQUIRED');

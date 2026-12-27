@@ -105,10 +105,10 @@ export function createFaradDualAuthClient({enabled=false,mode='',origin='',actua
  });
 }
 // SDK extension is separate from local fixture mode and uses the exact staging project.
-// No provider is enabled by default; even GitHub is admitted only after verified config.
+// No provider is enabled by default; GitHub and exact custom:yahoo are admitted only after verified config.
 export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',origin='',actualOrigin=globalThis.location?.origin,publishableKey,verifiedProviders=[],sessionStore=globalThis.sessionStorage,legacyAuth,fetchImpl=globalThis.fetch,authFetch=globalThis.fetch}={}){
  approved({enabled,mode,origin,actualOrigin});
- if(typeof createClient!=='function'||typeof authFetch!=='function'||!/^sb_publishable_[A-Za-z0-9_-]{15,200}$/.test(publishableKey||'')||!Array.isArray(verifiedProviders)||verifiedProviders.some(p=>p!=='github')||new Set(verifiedProviders).size!==verifiedProviders.length)throw fail('PILOT_CONFIGURATION');
+ if(typeof createClient!=='function'||typeof authFetch!=='function'||!/^sb_publishable_[A-Za-z0-9_-]{15,200}$/.test(publishableKey||'')||!Array.isArray(verifiedProviders)||verifiedProviders.some(p=>!['github','custom:yahoo'].includes(p))||new Set(verifiedProviders).size!==verifiedProviders.length)throw fail('PILOT_CONFIGURATION');
  const providers=Object.freeze([...verifiedProviders]);
  const storage=createPkceMemoryStorage(sessionStore);
  const sdk=createClient(FARAD_LINK_AUTH,publishableKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storageKey:KEY,storage},global:{fetch:authFetch}});
