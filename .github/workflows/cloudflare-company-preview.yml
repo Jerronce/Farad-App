@@ -23,6 +23,9 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm ci --ignore-scripts --prefix staging/cloudflare-preview/auth-sdk
+      - name: Test isolated OAuth, exact PKCE redirect and memory-only token storage
+        working-directory: prae-technologies-website
+        run: node --test staging/cloudflare-preview/preview-auth-policy.test.mjs
       - name: Build existing app with isolated migration preview overlay
         working-directory: prae-technologies-website
         run: npx --no-install vite build --config staging/cloudflare-preview/vite.config.mjs --mode migration-preview
