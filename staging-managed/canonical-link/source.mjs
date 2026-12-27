@@ -6,7 +6,7 @@ import {ORIGIN,sourceConfiguration,confirmFreshGoogleSource,parseCallback} from 
 import {PUBLIC_AUTH_KEY} from '../../cloudflare-preview/config.mjs';
 const el=id=>document.getElementById(id);
 const status=el('status'),legacyStatus=el('legacy-status'),google=el('google'),logout=el('logout'),mfa=el('mfa'),factor=el('factor'),code=el('code'),consent=el('consent'),proof=el('proof');
-let auth,sdk,sourceUid=null,targetMfa=false,busy=false,pending=false,revision=0;
+let auth,sdk,sourceUid=null,targetMfa=false,busy=false,pending=false,revision=0,phase='idle';
 function controls(){
  google.disabled=!sdk||busy||pending;logout.disabled=!sdk||busy;
  consent.disabled=!targetMfa||!sourceUid||busy||pending;
@@ -20,7 +20,13 @@ function sourceChanged(user){
  legacyStatus.textContent=next?'Existing verified Google-linked Farad account detected. It will be freshly reauthenticated before proof.':'No eligible existing Google-linked Farad account. Use the existing Farad website to sign in first.';
  controls();
 }
-async function action(fn){if(busy||!sdk)return;busy=true;controls();try{await fn();}catch{status.textContent='Verification did not finish. No automatic transfer occurred. Check the source account, target MFA and consent.';}finally{code.value='';busy=false;controls();}}
+function safeFailure(error){
+ const codes=new Set(['auth/popup-blocked','auth/popup-closed-by-user','auth/cancelled-popup-request','auth/user-mismatch','auth/network-request-failed','auth/unauthorized-domain','auth/internal-error','auth/requires-recent-login','auth/operation-not-allowed','auth/invalid-credential','TARGET_MFA_REQUIRED','LEGACY_AUTH_REQUIRED','LEGACY_REAUTH_REQUIRED','LEGACY_SESSION_CHANGED','LINK_REJECTED','LINK_UNAVAILABLE','LINK_RESPONSE','LINK_CANCELLED','TARGET_SESSION_CHANGED','LINK_EXPIRED_OR_CHANGED','LINK_ALREADY_ACTIVE']);
+ const detail=codes.has(error?.code)?error.code:'UNSPECIFIED';
+ // Report only a phase and an allowlisted provider error code, never a stack, message, token, email, UID or credential.
+ return 'Verification stopped at '+phase+' ('+detail+'). No automatic transfer occurred.';
+}
+async function action(fn){if(busy||!sdk)return;busy=true;phase='target authentication';controls();try{await fn();}catch(error){status.textContent=safeFailure(error);sdk?.link.cancel();}finally{code.value='';busy=false;controls();}}
 async function begin(){
  const cfg=sourceConfiguration(window.env,location);
  auth=getAuth(initializeApp(cfg));
@@ -40,10 +46,14 @@ proof.addEventListener('click',()=>void action(async()=>{
  const bound=sourceUid,rev=revision;
  // OAuth popup is triggered by the explicit user click. Existing Firebase user only;
  // no signup, social linking or email-based identity assignment.
+ phase='original Google reauthentication';status.textContent='Waiting for your original Google account confirmation…';
  const result=await confirmFreshGoogleSource({auth,reauthenticate:u=>reauthenticateWithPopup(u,new GoogleAuthProvider())});
+ phase='checking original account and consent';
  if(result.uid!==bound||sourceUid!==bound||rev!==revision||!consent.checked)throw Error('Source changed');
+ phase='starting protected migration request';status.textContent='Original account confirmed. Starting protected migration request…';
  await sdk.link.begin({consent:true});
  if(sourceUid!==bound||rev!==revision||!consent.checked){sdk.link.cancel();throw Error('Source changed');}
+ phase='submitting protected proof';status.textContent='Submitting independently verified source and target proof…';
  const receipt=await sdk.link.submit({consent:true});
  if(receipt.status!=='pending-operator-review')throw Error('Proof unavailable');
  pending=true;consent.checked=false;status.textContent='Identity proof submitted for operator review. No account or data has been transferred.';
