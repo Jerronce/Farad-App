@@ -1,0 +1,2 @@
+import {defineConfig} from 'vite';import {resolve} from 'node:path';
+export default defineConfig(({mode})=>{if(!['praehire','prachat'].includes(mode))throw Error('EXACT_PRODUCT_REQUIRED');const root=resolve('staging-managed/shared-canonical-link/'+mode);return {root,publicDir:false,base:'/migration/',resolve:{alias:{'@supabase/supabase-js':resolve('staging-managed/node_modules/@supabase/supabase-js')}},build:{outDir:resolve('dist-'+mode+'-canonical-link'),emptyOutDir:true,sourcemap:false,rollupOptions:{input:resolve(root,'identity.html')}}};});
