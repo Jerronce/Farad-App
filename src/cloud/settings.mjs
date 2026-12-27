@@ -4,14 +4,14 @@ export function cloudSettingsIntent(message){const text=String(message??'').trim
 const element=(tag,text,attrs={})=>{const node=document.createElement(tag);if(text!==null)node.textContent=text;for(const[k,v]of Object.entries(attrs))node.setAttribute(k,String(v));return node;};
 export function mountFaradCloudSettings({root,client,confirmImpl=message=>window.confirm(message),onSaved=()=>{}}){
  if(!root||typeof client?.profile!=='function')throw Error('Farad Settings is not available.');
- let alive=true,busy=false,profile=null,driver={exists:false},vehicles=[],focus='profile',urls=[];
+ let alive=true,busy=false,profile=null,driver={exists:false},vehicles=[],savedPhotos=[],focus='profile',urls=[];
  const release=()=>{for(const url of urls)client.releasePhoto(url);urls=[];};
  const status=element('p','Loading your saved details…',{role:'status','aria-live':'polite'}),content=element('div',null);
  root.replaceChildren(element('h2','Your Farad details'),element('p','Your saved details and photos stay in your private Farad account. They are not stored on this device.'),status,content);
  const say=text=>{if(alive)status.textContent=text;};
  function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));for(const button of content.querySelectorAll('button,input,select'))button.disabled=value;}
  async function action(fn){if(busy||!alive)return;setBusy(true);try{await fn();}catch(error){say(error.message||'Your changes could not be saved. Please try again.');}finally{if(alive)setBusy(false);}}
- async function reload(){const[p,v]=await Promise.all([client.profile(),client.vehicles()]);if(!alive)return;if(!p.driverAccount||!Array.isArray(v.vehicles)||v.vehicles.length>3)throw Error('Your saved details could not be loaded.');profile=p.profile;driver=p.driverAccount;vehicles=v.vehicles;render();}
+ async function reload(){const[p,v,photos]=await Promise.all([client.profile(),client.vehicles(),client.photos()]);if(!alive)return;if(!p.driverAccount||!Array.isArray(v.vehicles)||v.vehicles.length>3||!Array.isArray(photos.images))throw Error('Your saved details could not be loaded.');profile=p.profile;driver=p.driverAccount;vehicles=v.vehicles;savedPhotos=photos.images;render();}
  const countryNames=new Intl.DisplayNames(['en'],{type:'region'}),countryOptions=[['','Choose a country'],...countries.codes.map(code=>[code,countryNames.of(code)]).sort((a,b)=>a[1].localeCompare(b[1]))];
  const values=()=>({displayName:profile?.displayName||'',phone:profile?.phone||'',country:profile?.country||'',avatarId:profile?.avatarId||null,expectedRevision:profile?.revision||0});
  function field(form,label,{value='',type='text',required=false,max=100,options,autocomplete}={}){const wrap=element('label',label),input=element(options?'select':'input',null);if(options)for(const[v,t]of options){const option=element('option',t,{value:v});input.append(option);}else input.type=type;input.value=String(value);input.required=required;input.maxLength=max;if(autocomplete)input.autocomplete=autocomplete;wrap.append(input);form.append(wrap);return input;}
@@ -32,7 +32,10 @@ export function mountFaradCloudSettings({root,client,confirmImpl=message=>window
    for(const car of vehicles)renderVehicle(cars,car);
    if(vehicles.length<3)renderVehicle(cars,null);
   }
-  content.append(cars);if(focus==='vehicle')cars.scrollIntoView?.({block:'nearest'});
+  content.append(cars);
+  const used=new Set([profile?.avatarId,...vehicles.flatMap(v=>v.imageIds)]),unused=savedPhotos.filter(p=>!used.has(p.id));
+  if(unused.length){const gallery=element('section',null);gallery.append(element('h3','Unused photos'),element('p','These photos are not attached to your profile or a vehicle. You can remove the ones you no longer need.'));for(const photo of unused){const item=element('div',null,{class:'farad-cloud-photos'});if(photo.state==='ready')void showPhoto(item,photo.id,photo.purpose==='avatar'?'Unused profile photo':'Unused vehicle photo');else item.append(element('p','This upload did not finish. You can remove it before trying again.'));button(item,'Delete unused photo',async()=>{if(!confirmImpl('Permanently delete this unused photo from your Farad account?'))return;await client.deletePhoto(photo.id,{confirmed:true});await reload();say('The unused photo was deleted.');});gallery.append(item);}content.append(gallery);}
+  button(content,'Reload saved details',async()=>{await reload();say('Your saved details are ready.');});if(focus==='vehicle')cars.scrollIntoView?.({block:'nearest'});
  }
  function renderVehicle(parent,car){
   const box=element('article',null,{class:'farad-cloud-vehicle'});box.append(element('h4',car?car.model+' · '+car.modelYear:'Add a vehicle'));const form=element('form',null,{'aria-label':car?'Edit vehicle':'Add a vehicle'});

@@ -10,7 +10,7 @@ export function createFaradTransport(fetchImpl=globalThis.fetch){return Object.f
  if(!origins.has(url.origin)||url.search||url.hash||!route.test(url.pathname))return fail(403);
  const origin=request.headers.get('origin');if(origin&&origin!==url.origin||request.headers.has('cookie')||request.headers.has('content-encoding'))return fail(403);
  const resource=route.exec(url.pathname)[1],method=request.method;
- if(!(resource==='profile'&&['GET','PUT'].includes(method)||resource==='vehicles'&&['GET','PUT'].includes(method)||resource==='driver-application'&&method==='POST'||resource==='images'&&method==='POST'||resource.startsWith('images/')&&['GET','DELETE'].includes(method)))return fail(405);
+ if(!(resource==='profile'&&['GET','PUT'].includes(method)||resource==='vehicles'&&['GET','PUT'].includes(method)||resource==='driver-application'&&method==='POST'||resource==='images'&&['GET','POST'].includes(method)||resource.startsWith('images/')&&['GET','DELETE'].includes(method)))return fail(405);
  const auth=request.headers.get('authorization');if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth||'')||auth.length>4103)return fail(401);
  const isUpload=resource==='images',max=isUpload?2097152:8192,length=request.headers.get('content-length');if(length!==null&&(!/^\d+$/.test(length)||Number(length)>max))return fail(413);
  const outgoing=new Headers({origin:url.origin,authorization:auth});for(const name of ['content-type','x-farad-image-purpose','x-farad-vehicle-id','x-farad-confirm'])if(request.headers.has(name))outgoing.set(name,request.headers.get(name));

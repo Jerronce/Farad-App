@@ -33,6 +33,7 @@ export function createFaradCloudClient({origin=globalThis.location?.origin,verif
   clear,
   profile:()=>call('profile'),
   vehicles:()=>call('vehicles'),
+  async photos(){const result=await call('images');if(!Array.isArray(result.images)||result.images.length>12||result.images.some(p=>!UUID.test(p.id??'')||!['avatar','vehicle'].includes(p.purpose)||!['pending','ready','deleting'].includes(p.state)))throw failure('UNAVAILABLE');return result;},
   async saveProfile(value){const saved=await call('profile','PUT',value);if(!Number.isSafeInteger(saved.revision)||saved.revision<=value.expectedRevision||saved.displayName!==value.displayName.trim())throw failure('UNAVAILABLE');return saved;},
   async applyDriver({consent=false}={}){if(consent!==true)throw failure('INVALID_REQUEST');const saved=await call('driver-application','POST',{consent:true,policyVersion:'driver-review-2026-12'});if(saved.exists!==true||!['pending','approved','rejected','suspended'].includes(saved.status))throw failure('UNAVAILABLE');return saved;},
   async saveVehicle(value){validId(value.id);const saved=await call('vehicles','PUT',value);if(saved.id!==value.id||!Number.isSafeInteger(saved.revision)||saved.revision<=value.expectedRevision||saved.reviewStatus!=='pending')throw failure('UNAVAILABLE');return saved;},
