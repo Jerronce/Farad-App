@@ -43,3 +43,7 @@ export function createFaradSyntheticSdk({dev=false,mode='',origin='',fixtureOwne
     data
   });
 }
+
+// Review-only extension; never imported or mounted by the production web app.
+import {createFaradReviewedLinkSdk} from './identity-link-client.mjs';
+export function createFaradIdentityLinkPilot(options={}){return createFaradReviewedLinkSdk({...options,createClient});}
