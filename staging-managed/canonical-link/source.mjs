@@ -2,7 +2,7 @@
 import {initializeApp} from 'firebase/app';
 import {getAuth, onAuthStateChanged, GoogleAuthProvider, reauthenticateWithPopup} from 'firebase/auth';
 import {createFaradIdentityLinkPilot} from '../index.js';
-import {ORIGIN,sourceConfiguration,confirmFreshGoogleSource,parseCallback} from './source-policy.mjs';
+import {ORIGIN,sourceConfiguration,confirmFreshGoogleSource,parseCallback,fetchThroughGateway} from './source-policy.mjs';
 import {PUBLIC_AUTH_KEY} from '../../cloudflare-preview/config.mjs';
 const el=id=>document.getElementById(id);
 const status=el('status'),legacyStatus=el('legacy-status'),google=el('google'),logout=el('logout'),mfa=el('mfa'),factor=el('factor'),code=el('code'),consent=el('consent'),proof=el('proof');
@@ -30,7 +30,7 @@ async function action(fn){if(busy||!sdk)return;busy=true;phase='target authentic
 async function begin(){
  const cfg=sourceConfiguration(window.env,location);
  auth=getAuth(initializeApp(cfg));
- sdk=createFaradIdentityLinkPilot({enabled:true,mode:'reviewed-dual-auth-pilot',origin:ORIGIN,actualOrigin:location.origin,publishableKey:PUBLIC_AUTH_KEY,verifiedProviders:['google'],legacyAuth:auth});
+ sdk=createFaradIdentityLinkPilot({enabled:true,mode:'reviewed-dual-auth-pilot',origin:ORIGIN,actualOrigin:location.origin,publishableKey:PUBLIC_AUTH_KEY,verifiedProviders:['google'],legacyAuth:auth,fetchImpl:fetchThroughGateway});
  onAuthStateChanged(auth,sourceChanged,()=>sourceChanged(null));
  let callback;
  try{callback=parseCallback(location.href);}finally{if(location.search||location.hash)history.replaceState(null,'','/migration/identity');}

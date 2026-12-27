@@ -26,3 +26,11 @@ export function parseCallback(url){
  if(u.hash||u.searchParams.getAll('code').length!==1||[...u.searchParams.keys()].some(k=>k!=='code')||!/^[A-Za-z0-9_-]{8,200}$/.test(code??''))throw fail();
  return code;
 }
+
+// Canonical-only network workaround for user networks unable to reach onrender.com.
+// The gateway forwards only these two paths, never an arbitrary URL. Both source and target credentials are still verified by the existing backend.
+export async function fetchThroughGateway(input,options,fetchImpl=fetch){
+ const u=new URL(input);
+ if(u.origin!=='https://prae-backend-staging.onrender.com'||u.search||u.hash||!['/v7/identity/farad/begin','/v7/identity/farad/proof'].includes(u.pathname)||options?.method!=='POST')throw fail();
+ return fetchImpl('https://prae-identity-gateway.jerronce101.workers.dev'+u.pathname,{...options,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
+}
