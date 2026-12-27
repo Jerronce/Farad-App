@@ -39,7 +39,7 @@ begin
  from public.prae_api_records a left join public.prae_api_records u
  on u.namespace='api_stage_v2' and u.table_name='usage' and u.record_id=b.legacy_uid||'_'||period
  where a.namespace='api_stage_v2' and a.table_name='accounts' and a.record_id=b.legacy_uid;
- if pg_catalog.jsonb_typeof(account_row)<>'object' or account_row->>'ownerUid' is distinct from b.legacy_uid then raise exception 'API account unavailable'; end if;
+ if pg_catalog.jsonb_typeof(account_row)<>'object' or pg_catalog.jsonb_typeof(account_row->'ownerUid') is distinct from 'string' or account_row->>'ownerUid' is distinct from b.legacy_uid then raise exception 'API account unavailable'; end if;
  plan_id:=account_row->>'planId';
  case plan_id
  when 'free' then allowance:=2000; rate_limit:=15;

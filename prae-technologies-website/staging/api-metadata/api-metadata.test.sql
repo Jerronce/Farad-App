@@ -41,6 +41,17 @@ begin
 end $$;
 reset role;
 update public.prae_api_records set payload=jsonb_set(payload,'{ownerUid}','"fixture-a"'::jsonb) where namespace='api_stage_v2' and table_name='accounts' and record_id='fixture-a';
+-- A numeric owner value must not match the textual UID even if ->> would coerce it.
+update prae_company_api_read.bindings set legacy_uid='123' where owner_id='11111111-1111-4111-8111-111111111111';
+insert into public.prae_api_records(namespace,table_name,record_id,payload)
+ values('api_stage_v2','accounts','123',jsonb_build_object('ownerUid',123,'planId','free','keyStatus','active'));
+set local role prae_company_api_read_runtime;
+do $
+begin
+ begin perform prae_company_api_read.metadata('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333');raise exception 'unexpected success'; exception when others then if sqlerrm='unexpected success' then raise; end if; end;
+end $;
+reset role;
+update prae_company_api_read.bindings set legacy_uid='fixture-a' where owner_id='11111111-1111-4111-8111-111111111111';
 delete from auth.sessions where id='33333333-3333-4333-8333-333333333333';
 set local role prae_company_api_read_runtime;
 do $$
