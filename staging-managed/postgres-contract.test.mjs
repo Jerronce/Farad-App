@@ -22,6 +22,7 @@ test('real disposable PostgreSQL: HTTP logistics, conflict retry, rollback, part
  GRANT USAGE ON SCHEMA auth TO authenticated; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth TO authenticated;
  CREATE ROLE farad_stage_test_login LOGIN NOINHERIT PASSWORD 'fixture-local-only';`).simple();
  await admin.unsafe(await fs.readFile(new URL('./postgres-migration.sql',import.meta.url),'utf8')).simple();
+ await admin.unsafe(await fs.readFile(new URL('./postgres-typed-logistics.sql',import.meta.url),'utf8')).simple();
  await admin`GRANT farad_stage_writer TO farad_stage_test_login`;
  const store=connectLocalStageStore({mode:'synthetic-postgres-staging',database:'farad_stage_test',password:'fixture-local-only'});
  const h=createLogisticsRehearsal({mode:'synthetic-transaction-rehearsal',providedStore:store});t.after(()=>h.close());
@@ -40,15 +41,32 @@ test('real disposable PostgreSQL: HTTP logistics, conflict retry, rollback, part
  const stranger=await call('outsider','/bookings/'+trip.id);assert.equal(stranger.data.error.code,'BOOKING_NOT_FOUND');
  const wrongDriver=await call('rider','/bookings/'+trip.id+'/accept',{});assert.equal(wrongDriver.data.error.code,'DRIVER_REQUIRED');
  const confirmed=await ok('driver','/bookings/'+trip.id+'/accept',{});assert.match(confirmed.receipt.provider,/simulation/i);
+ async function serviceWrite(fn){return admin.begin(async tx=>{await tx`SET LOCAL ROLE farad_stage_writer`;return fn(tx);});}
+ // Typed relations, source invariants and direct-service guardrails are checked independently of the core HTTP route.
+ const joined=await serviceWrite(tx=>tx`SELECT t.rider_uid::text AS rider,t.driver_uid::text AS driver,t.status,q.amount_cents::text AS amount,q.used_by,r.owner_uid::text AS request_owner FROM farad_stage_typed.trips t JOIN farad_stage_typed.quotes q ON q.namespace=t.namespace AND q.used_by=t.record_id JOIN farad_stage_typed.booking_requests r ON r.namespace=t.namespace AND r.booking_id=t.record_id WHERE t.record_id=${trip.id}`);
+ assert.equal(joined.length,1);assert.equal(joined[0].rider,PERSONAS.rider);assert.equal(joined[0].driver,PERSONAS.driver);assert.equal(joined[0].request_owner,PERSONAS.rider);assert.equal(joined[0].status,'confirmed');assert.equal(joined[0].used_by,trip.id);
+ await assert.rejects(serviceWrite(tx=>tx`UPDATE farad_stage_typed.trips SET payload=jsonb_set(payload,'{riderUid}',to_jsonb(${PERSONAS.outsider}::text)) WHERE record_id=${trip.id}`),e=>e.code==='23514');
+ await assert.rejects(serviceWrite(tx=>tx`UPDATE farad_stage_typed.trips SET payload=jsonb_set(payload,'{status}','\"completed\"') WHERE record_id=${trip.id}`),e=>e.code==='23514');
+ await assert.rejects(serviceWrite(tx=>tx`UPDATE farad_stage_typed.quotes SET payload=payload-'usedBy' WHERE used_by=${trip.id}`),e=>e.code==='23514');
+ await assert.rejects(serviceWrite(tx=>tx`UPDATE farad_stage_typed.booking_requests SET payload=jsonb_set(payload,'{ownerUid}',to_jsonb(${PERSONAS.outsider}::text)) WHERE booking_id=${trip.id}`),e=>e.code==='23514');
+ await assert.rejects(serviceWrite(tx=>tx`UPDATE farad_stage_typed.usage_counters SET payload=jsonb_set(payload,'{dispatches}','0') WHERE owner_uid=${PERSONAS.rider}::uuid AND kind='farad_lifetime_usage'`),e=>e.code==='23514');
+ const orphan='55555555-5555-4555-8555-555555555555';
+ await assert.rejects(serviceWrite(tx=>tx`INSERT INTO farad_stage_typed.trips(namespace,kind,record_id,payload) VALUES('synthetic-farad-v1','trips',${orphan},${tx.json({...trip,id:orphan})})`),e=>e.code==='23514');
+ await assert.rejects(serviceWrite(tx=>tx`INSERT INTO farad_stage.records(namespace,kind,record_id,payload) VALUES('synthetic-farad-v1','trips',${orphan},${tx.json({...trip,id:orphan})})`),e=>e.code==='42501');
+ assert.equal((await call('rider','/bookings/'+trip.id+'/tracking',{lat:6.5,lon:3.3,accuracy:15})).data.error.code,'BOOKING_NOT_FOUND');
+ const tracked=await call('driver','/bookings/'+trip.id+'/tracking',{lat:6.5,lon:3.3,accuracy:15});assert.equal(tracked.status,200);assert.equal(tracked.data.tracking.source,'assigned_driver_browser');
  for(const step of ['en_route','arrived','in_transit','completed'])await ok('driver','/bookings/'+trip.id+'/'+step,{});
- assert.equal((await ok('rider','/bookings/'+trip.id)).status,'completed');assert.equal((await store.get('drivers',PERSONAS.driver)).activeTripId,null);
+ assert.equal((await ok('rider','/bookings/'+trip.id)).status,'completed');assert.equal((await ok('rider','/bookings')).bookings.length,1);assert.equal((await ok('driver','/bookings')).bookings.length,1);assert.equal((await ok('outsider','/bookings')).bookings.length,0);assert.equal((await store.get('drivers',PERSONAS.driver)).activeTripId,null);
  async function roleRead(persona,aal,fn){
   return admin.begin(async tx=>{await tx`SET LOCAL ROLE authenticated`;await tx`SELECT set_config('request.jwt.claims',${JSON.stringify({sub:PERSONAS[persona],aal})},true)`;return fn(tx);});
  }
- for(const who of ['driver','rider']){const rows=await roleRead(who,'aal2',tx=>tx`SELECT record_id FROM farad_stage.records WHERE kind='trips'`);assert.equal(rows.length,1);assert.equal(rows[0].record_id,trip.id);}
- for(const [who,aal] of [['outsider','aal2'],['rider','aal1']]){const rows=await roleRead(who,aal,tx=>tx`SELECT record_id FROM farad_stage.records WHERE kind='trips'`);assert.equal(rows.length,0);}
- await assert.rejects(roleRead('rider','aal2',tx=>tx`SELECT payload FROM farad_stage.records WHERE kind='trips'`),e=>e.code==='42501');
- await assert.rejects(roleRead('rider','aal2',tx=>tx`UPDATE farad_stage.records SET record_id='mutated' WHERE kind='trips'`),e=>e.code==='42501');
+ for(const who of ['driver','rider']){const rows=await roleRead(who,'aal2',tx=>tx`SELECT record_id FROM farad_stage_typed.trips WHERE kind='trips'`);assert.equal(rows.length,1);assert.equal(rows[0].record_id,trip.id);}
+ for(const [who,aal] of [['outsider','aal2'],['rider','aal1']]){const rows=await roleRead(who,aal,tx=>tx`SELECT record_id FROM farad_stage_typed.trips WHERE kind='trips'`);assert.equal(rows.length,0);}
+ await assert.rejects(roleRead('rider','aal2',tx=>tx`SELECT payload FROM farad_stage_typed.trips WHERE kind='trips'`),e=>e.code==='42501');
+ await assert.rejects(roleRead('rider','aal2',tx=>tx`UPDATE farad_stage_typed.trips SET record_id='mutated' WHERE kind='trips'`),e=>e.code==='42501');
  await assert.rejects(admin.begin(async tx=>{await tx`SET LOCAL ROLE farad_stage_writer`;return tx`INSERT INTO farad_stage.records(namespace,kind,record_id,payload) VALUES('synthetic-farad-v1','subscriptions','x','{"id":"x"}')`;}),e=>e.code==='42501');
+ await assert.rejects(roleRead('rider','aal2',tx=>tx`SELECT record_id FROM farad_stage_typed.quotes`),e=>e.code==='42501');
+ await assert.rejects(roleRead('rider','aal2',tx=>tx`SELECT record_id FROM farad_stage_typed.usage_counters`),e=>e.code==='42501');
+ const counters=await serviceWrite(tx=>tx`SELECT kind,dispatches::text AS dispatches FROM farad_stage_typed.usage_counters WHERE owner_uid=${PERSONAS.rider}::uuid ORDER BY kind`);assert.deepEqual(counters.map(x=>[x.kind,x.dispatches]),[['farad_lifetime_usage','1'],['farad_monthly_usage','1']]);
  assert.equal((await call('rider','/payments/intents',{})).data.error.code,'SYNTHETIC_ONLY');
 });
