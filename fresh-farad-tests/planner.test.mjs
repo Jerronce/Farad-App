@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {blank,normalize,outlineFromPrompt,missingFields,confirmOutline} from '../fresh-farad/planner.mjs';
+const now=new Date(2026,11,27,12);
+const ready={kind:'ride',pickup:'Ikeja',destination:'Victoria Island',date:'2026-12-28',time:'morning',vehicle:'car'};
+test('blank route requires explicit details',()=>assert.deepEqual(missingFields(blank(),now),['service','pickup','destination','date','time window']));
+test('example ride gets reviewable route and correct local-day tomorrow',()=>{const {plan,missing}=outlineFromPrompt('I need a ride from Ikeja to Victoria Island tomorrow morning.',{},now);assert.deepEqual(plan,{...ready,vehicle:''});assert.deepEqual(missing,[]);});
+test('parcel and cargo are distinct and vehicle preference is not an assignment',()=>{let r=outlineFromPrompt('Deliver a parcel from Yaba to Surulere tomorrow afternoon.',{},now);assert.equal(r.plan.kind,'parcel');assert.equal(r.plan.destination,'Surulere');r=outlineFromPrompt('Move cargo from Apapa to Lekki with a truck in the evening.',{},now);assert.equal(r.plan.kind,'cargo');assert.equal(r.plan.destination,'Lekki');assert.equal(r.plan.vehicle,'truck');assert.deepEqual(r.missing,['date']);});
+test('manual edits are retained when the next prompt supplies only a time',()=>assert.equal(outlineFromPrompt('Evening',ready,now).plan.pickup,'Ikeja'));
+test('impossible or past date does not become confirmable',()=>{for(const date of ['2026-02-31','2026-12-26','2026-12-29garbage','2027-13-01'])assert.equal(normalize({...ready,date},now).date,'')});
+test('same pickup and destination cannot be confirmed',()=>assert.equal(confirmOutline({...ready,destination:' ikeja '},now).ok,false));
+test('uncertain or conflicting signals are left for the user',()=>{const r=outlineFromPrompt('Ride or parcel from A to B today or tomorrow morning or evening.',ready,now);assert.equal(r.plan.kind,'');assert.equal(r.plan.date,'');assert.equal(r.plan.time,'');assert.equal(confirmOutline(r.plan,now).ok,false);});
+test('confirmation is only in-memory outline, no save, quote or booking',()=>assert.deepEqual(confirmOutline(ready,now),{ok:true,plan:ready,missing:[],scope:'in-memory-review-only',bookingCreated:false,quoteRequested:false,saved:false}));
+test('local input is bounded and unsupported selector values are removed',()=>{const r=normalize({...ready,pickup:'X'.repeat(500),vehicle:'__proto__'},now);assert.equal(r.pickup.length,120);assert.equal(r.vehicle,'');});
+test('prices and made-up provider claims never appear in the returned plan',()=>{const r=outlineFromPrompt('Ride from A to B tomorrow morning pay $500 booked',{},now);assert.equal(Object.hasOwn(r.plan,'fare'),false);assert.equal(Object.hasOwn(r.plan,'driver'),false);assert.match(r.reply,/No driver, fare or booking has been requested/);});

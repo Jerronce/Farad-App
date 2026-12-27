@@ -1,0 +1,29 @@
+name: Farad fresh design preview
+on:
+  pull_request:
+    paths:
+      - 'fresh-farad/**'
+      - 'fresh-farad-tests/**'
+      - '.github/workflows/farad-fresh-design.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test fresh-farad-tests/*.test.mjs
+      - run: node fresh-farad-tests/build.mjs
+      - run: cd dist-farad-fresh && sha256sum --check ../farad-fresh-artifact.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: farad-fresh-design-preview
+          path: dist-farad-fresh/
+          retention-days: 3
+          if-no-files-found: error

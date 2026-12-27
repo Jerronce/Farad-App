@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Farad — A simpler way to move</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./" aria-label="Farad home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M8 30 22 7h10L18 30z" fill="currentColor"/><path d="m23 20 10-7-4 12h-9z" fill="currentColor"/></svg></span><strong>farad<span>.</span></strong></a>
+    <nav aria-label="Primary navigation"><a href="#planner">Plan a move</a><a href="#driver">For drivers</a><a href="#account">Your account</a></nav>
+    <a class="contact" href="https://migration-preview.prae-farad-ai.pages.dev/migration-preview">Staging sign-in <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="preview-banner"><span class="dot" aria-hidden="true"></span> <strong>Independent design preview.</strong> Plans are reviewed here, not booked. No live AI, drivers, prices, payments or account storage connected.</div>
+  <noscript><p class="preview-banner">JavaScript is needed to prepare an outline. No requests can be submitted without it.</p></noscript><main id="planner">
+    <section class="hero">
+      <div class="intro">
+        <p class="eyebrow"><span></span> THE NEXT WAY TO MOVE</p>
+        <h1>Go anywhere.<br><em>Just ask.</em></h1>
+        <p class="lede">Tell Farad where you're going or what needs to be delivered. Start with your words, then review the details before making a request.</p>
+        <div class="features"><span>01 Talk naturally</span><span>02 Review route</span><span>03 Confirm when available</span></div>
+      </div>
+      <aside class="route-preview" aria-label="Illustrative journey visualization">
+        <div class="map-top"><span>JOURNEY OUTLINE</span><span class="pill">Illustration</span></div>
+        <svg class="map" viewBox="0 0 480 290" role="img" aria-label="Abstract route connecting two points, not a live map">
+          <defs><pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M 48 0 L 0 0 0 48" fill="none" stroke="#d6e5e0" stroke-width="1"/></pattern></defs>
+          <rect width="480" height="290" fill="url(#grid)"/><path d="M0 240 110 161 170 183 300 126 342 34 480 75M0 91 70 106 126 57 225 83 300 26M87 290 148 231 207 249 275 215 349 254 480 206M401 0 384 101 421 142 404 290" fill="none" stroke="#c0d5ce" stroke-width="9" stroke-linecap="round"/>
+          <path d="M70 236 Q110 196 157 198 T244 147 Q294 104 321 126 T412 57" stroke="#fff" stroke-width="17" fill="none" stroke-linecap="round"/>
+          <path d="M70 236 Q110 196 157 198 T244 147 Q294 104 321 126 T412 57" stroke="#0c735f" stroke-width="7" stroke-dasharray="11 7" fill="none" stroke-linecap="round"/>
+          <circle cx="70" cy="236" r="15" fill="#fff" stroke="#0c735f" stroke-width="6"/><path d="M412 30a22 22 0 0 0-22 22c0 18 22 41 22 41s22-23 22-41a22 22 0 0 0-22-22" fill="#12463a"/><circle cx="412" cy="53" r="7" fill="#f6d884"/>
+        </svg>
+        <div class="map-caption"><div class="point"><i></i><div><small>FROM</small><strong id="map-from">Pickup point</strong></div></div><span aria-hidden="true">→</span><div class="point"><i></i><div><small>TO</small><strong id="map-to">Destination</strong></div></div></div>
+      </aside>
+    </section>
+    <section class="workbench" aria-label="Journey planner">
+      <article class="composer panel">
+        <div class="panel-heading"><span class="step">01</span><div><h2>What should we move?</h2><p>People, parcels, or cargo.</p></div></div>
+        <form id="prompt-form">
+          <label for="prompt">Describe your journey</label>
+          <textarea id="prompt" name="prompt" rows="4" maxlength="700" required placeholder="I need to deliver a package from Yaba to Surulere tomorrow afternoon."></textarea>
+          <div class="compose-actions"><span>Try a sample or type your own.</span><button type="submit" class="primary">Create an outline <span aria-hidden="true">→</span></button></div>
+        </form>
+        <div class="examples" aria-label="Example prompts">
+          <button type="button" data-example="I need a ride from Ikeja to Victoria Island tomorrow morning.">✦ A ride across town</button>
+          <button type="button" data-example="Deliver a parcel from Yaba to Surulere tomorrow afternoon.">✦ Package delivery</button>
+          <button type="button" data-example="Move cargo from Apapa to Lekki with a truck in the evening.">✦ Move goods</button>
+        </div>
+        <div class="response" role="status" aria-live="polite" id="reply">Your outline will appear on the right. This preview interprets simple wording without contacting a model.</div>
+        <p class="privacy-note">Don't enter addresses tied to a person, payment details, or personal information in this review preview. Nothing here is written to browser or account storage.</p>
+      </article>
+      <article class="review panel">
+        <div class="panel-heading"><span class="step">02</span><div><h2>Review your outline</h2><p>Check and edit anything before you confirm.</p></div><span class="review-badge" id="outline-state">New draft</span></div>
+        <form id="review-form" autocomplete="off">
+          <div class="field"><label for="kind">Service</label><select id="kind" name="kind"><option value="">Choose a service</option><option value="ride">Passenger ride</option><option value="parcel">Parcel delivery</option><option value="cargo">Goods &amp; cargo</option></select></div>
+          <div class="field"><label for="pickup">Pickup</label><input id="pickup" name="pickup" maxlength="120" placeholder="Where from?"></div>
+          <div class="field"><label for="destination">Destination</label><input id="destination" name="destination" maxlength="120" placeholder="Where to?"></div>
+          <div class="split"><div class="field"><label for="date">Date</label><input type="date" id="date" name="date"></div><div class="field"><label for="time">Time or window</label><select id="time" name="time"><option value="">Choose</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option><option value="night">Night</option><option value="flexible">Flexible</option></select></div></div>
+          <div class="field"><label for="vehicle">Vehicle preference (optional)</label><select id="vehicle" name="vehicle"><option value="">No preference</option><option value="car">Car</option><option value="suv">SUV</option><option value="truck">Truck</option></select></div>
+          <p id="missing" class="missing" aria-live="polite">Provide the service, pickup, destination, date and time window.</p>
+          <div class="review-actions"><button class="primary" id="confirm" type="submit" disabled>Confirm outline</button><button class="quiet" id="reset" type="button">Start over</button></div>
+          <div id="confirmation" class="confirmation" hidden role="status"><strong>Outline confirmed for review.</strong><p>No quote or booking was requested. It is not saved; closing or refreshing this preview clears it.</p></div>
+        </form>
+        <div class="fare"><span>FARE / AVAILABILITY</span><strong>Not connected</strong><small>Real prices and driver availability must come from the verified logistics service.</small></div>
+      </article>
+    </section>
+    <section class="more" aria-label="Farad accounts">
+      <article class="feature-card" id="driver"><p class="eyebrow"><span></span> FOR DRIVERS</p><h2>Move with Farad.</h2><p>Keep your driver profile, vehicle details and private evidence tied to your verified account. Import, new uploads and driver approval are not available in this preview.</p><ul><li>Verify your account ownership first.</li><li>Review the vehicle record with private storage.</li><li>Do not confuse profile creation with driver approval.</li></ul><a href="https://farad.praetechnologies.online/" rel="noreferrer">Existing Farad service ↗</a></article>
+      <article class="feature-card dark" id="account"><p class="eyebrow"><span></span> YOUR ACCOUNT</p><h2>New experience. Same identity.</h2><p>Existing customers retain their original account and records until a verified migration is ready. Only the authorized staging sign-in can test the new provider.</p><ul><li>Separate staging sign-in and authenticator.</li><li>Verified account ownership and operator review.</li><li>Private save only after confirmed backend readback.</li></ul><a href="https://migration-preview.prae-farad-ai.pages.dev/migration-preview" rel="noreferrer">Open separate staging sign-in ↗</a></article>
+    </section>
+  </main>
+  <footer><span>Farad by Prae Autonomous Systems</span><a href="https://praetechnologies.online/" rel="noreferrer">Company website ↗</a><span>Design preview • no live transactions</span></footer>
+</body>
+</html>
