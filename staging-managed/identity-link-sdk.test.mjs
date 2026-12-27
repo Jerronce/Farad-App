@@ -9,5 +9,5 @@ test('pinned actual Supabase SDK produces PKCE GitHub URL without network or sto
  assert.equal(url.origin,FARAD_LINK_AUTH);assert.equal(url.pathname,'/auth/v1/authorize');
  assert.equal(url.searchParams.get('provider'),'github');assert.equal(url.searchParams.get('redirect_to'),FARAD_LINK_ORIGIN+'/migration/identity');
  assert.equal(url.searchParams.get('code_challenge_method')?.toLowerCase(),'s256');assert.ok(url.searchParams.get('code_challenge')?.length>=43);
- assert.equal(requests.length,0);assert.deepEqual([...map.keys()],['prae-farad-link-pilot-code-verifier']);
+ assert.equal(requests.length,0);assert.equal(map.size,3);assert.ok(map.has('prae-farad-link-pilot-code-verifier'));assert.ok(map.has('prae-farad-link-pilot-flows-code-verifier'));const [flow]=JSON.parse(map.get('prae-farad-link-pilot-flows-code-verifier'));assert.match(flow,/^[a-f0-9]{32}$/);assert.ok(map.has('prae-farad-link-pilot-flow-'+flow+'-code-verifier'));assert.ok([...map.keys()].every(k=>k.endsWith('-code-verifier')));
 });

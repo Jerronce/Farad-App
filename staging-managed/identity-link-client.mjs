@@ -18,13 +18,24 @@ function approved({enabled,mode,origin,actualOrigin}){
 // Supabase SDK owns PKCE. Persist only SDK's temporary verifier across an OAuth
 // redirect; access/refresh tokens and user details remain in an isolated memory map.
 export function createPkceMemoryStorage(sessionStore){
- const memory=new Map(),verifier=KEY+'-code-verifier';
+ const memory=new Map(),verifier=KEY+'-code-verifier',index=KEY+'-flows-code-verifier',flowPattern=/^[a-f0-9]{32}$/;
+ const slot=id=>KEY+'-flow-'+id+'-code-verifier',slotPattern=/^prae-farad-link-pilot-flow-[a-f0-9]{32}-code-verifier$/;
  if(!sessionStore||typeof sessionStore.getItem!=='function'||typeof sessionStore.setItem!=='function'||typeof sessionStore.removeItem!=='function')throw fail('PKCE_STORAGE_REQUIRED');
- const ok=k=>k===KEY||k===KEY+'-user'||k===verifier;
+ const isVerifier=k=>k===verifier||k===index||slotPattern.test(k);
+ const ok=k=>k===KEY||k===KEY+'-user'||isVerifier(k);
+ const ids=()=>{try{const parsed=JSON.parse(sessionStore.getItem(index)||'[]');return Array.isArray(parsed)&&parsed.length<=5&&parsed.every(x=>flowPattern.test(x))?[...new Set(parsed)]:[];}catch{return [];}};
+ function validVerifier(k,v){
+  if(typeof v!=='string'||v.length>512)return false;
+  try{const parsed=JSON.parse(v);if(k===index)return Array.isArray(parsed)&&parsed.length<=5&&parsed.every(x=>typeof x==='string'&&flowPattern.test(x));
+   return typeof parsed==='string'&&/^[A-Za-z0-9._~-]{43,128}$/.test(parsed);
+  }catch{return false;}
+ }
  return Object.freeze({
-  getItem(k){if(!ok(k))return null;return k===verifier?sessionStore.getItem(k):memory.get(k)??null;},
-  setItem(k,v){if(!ok(k))throw fail('STORAGE_SCOPE');if(k===verifier){if(typeof v!=='string'||v.length>512)throw fail('PKCE_STORAGE');sessionStore.setItem(k,v);}else memory.set(k,v);},
-  removeItem(k){if(!ok(k))return;if(k===verifier)sessionStore.removeItem(k);else memory.delete(k);}
+  getItem(k){if(!ok(k))return null;if(!isVerifier(k))return memory.get(k)??null;const v=sessionStore.getItem(k);return validVerifier(k,v)?v:null;},
+  setItem(k,v){if(!ok(k))throw fail('STORAGE_SCOPE');if(isVerifier(k)){if(!validVerifier(k,v))throw fail('PKCE_STORAGE');sessionStore.setItem(k,v);}else memory.set(k,v);},
+  removeItem(k){if(!ok(k))return;if(isVerifier(k))sessionStore.removeItem(k);else memory.delete(k);},
+  pendingFlow(){const all=ids();return all.length===1&&validVerifier(slot(all[0]),sessionStore.getItem(slot(all[0])))?all[0]:null;},
+  clearPkce(){for(const id of ids())sessionStore.removeItem(slot(id));sessionStore.removeItem(index);sessionStore.removeItem(verifier);}
  });
 }
 // Existing Firebase session only: login/reauthentication remains in the existing UI.
@@ -108,20 +119,21 @@ export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',o
   return {owner:user.id,token:session.access_token};
  }
  const target={async verifiedAal2Session(){const first=await current();const a=await check(sdk.auth.mfa.getAuthenticatorAssuranceLevel());const next=await current();if(a?.currentLevel!=='aal2'||first.owner!==next.owner||first.token!==next.token)throw fail('TARGET_MFA_REQUIRED');return next;}};
- let enrollment=null;
+ let enrollment=null,oauthStarting=false;
  const link=createFaradDualAuthClient({enabled,mode,origin,actualOrigin,legacy:bindFaradLegacySession(legacyAuth),target,fetchImpl});
  return Object.freeze({
   providers,link,
   async startOAuth(provider){
-   if(!providers.includes(provider))throw fail('PROVIDER_NOT_VERIFIED');link.cancel();enrollment=null;
-   const {url}=await check(sdk.auth.signInWithOAuth({provider,options:{redirectTo:CALLBACK,skipBrowserRedirect:true}}));
+   if(!providers.includes(provider))throw fail('PROVIDER_NOT_VERIFIED');if(oauthStarting)throw fail('AUTH_ALREADY_ACTIVE');link.cancel();enrollment=null;oauthStarting=true;storage.clearPkce();
+   let result;try{result=await check(sdk.auth.signInWithOAuth({provider,options:{redirectTo:CALLBACK,skipBrowserRedirect:true}}));}catch(e){storage.clearPkce();throw e;}finally{oauthStarting=false;}
+   const {url,flowId}=result;if(!/^[a-f0-9]{32}$/.test(flowId||'')||storage.pendingFlow()!==flowId){storage.clearPkce();throw fail('AUTH_CALLBACK');}
    let parsed;try{parsed=new URL(url);}catch{throw fail('AUTH_REDIRECT');}
    if(parsed.origin!==FARAD_LINK_AUTH||parsed.pathname!=='/auth/v1/authorize'||parsed.username||parsed.password||parsed.hash||parsed.searchParams.get('provider')!==provider||parsed.searchParams.get('redirect_to')!==CALLBACK||parsed.searchParams.get('code_challenge_method')?.toLowerCase()!=='s256'||!parsed.searchParams.get('code_challenge'))throw fail('AUTH_REDIRECT');
    return {authorizationUrl:parsed.href}; // caller must explicitly navigate; no popup or redirect initiated here
   },
   async completeOAuth(code){
    if(!providers.length||typeof code!=='string'||!/^[A-Za-z0-9_-]{8,200}$/.test(code))throw fail('AUTH_CALLBACK');link.cancel();enrollment=null;
-   await check(sdk.auth.exchangeCodeForSession(code));await current();return {status:'mfa-required'};
+   const flowId=storage.pendingFlow();if(!flowId||oauthStarting)throw fail('AUTH_CALLBACK');oauthStarting=true;try{await check(sdk.auth.exchangeCodeForSession(code,{flowId}));await current();return {status:'mfa-required'};}finally{storage.clearPkce();oauthStarting=false;}
   },
   async listVerifiedTotp(){await current();const factors=await check(sdk.auth.mfa.listFactors());return (factors?.totp||[]).filter(f=>UUID.test(f.id||'')&&f.status==='verified').map(f=>({id:f.id}));},
   async verifyTotp(factorId,code){
@@ -142,6 +154,6 @@ export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',o
    if(!enrollment||factorId!==enrollment.factorId||!/^\d{6}$/.test(code||''))throw fail('MFA_ENROLLMENT');const before=await current();if(before.owner!==enrollment.owner)throw fail('TARGET_SESSION_CHANGED');
    await check(sdk.auth.mfa.challengeAndVerify({factorId,code}));const after=await target.verifiedAal2Session();if(after.owner!==before.owner)throw fail('TARGET_SESSION_CHANGED');enrollment=null;return {assurance:'aal2'};
   },
-  async signOut(){link.cancel();enrollment=null;await check(sdk.auth.signOut({scope:'local'}));storage.removeItem(KEY);storage.removeItem(KEY+'-code-verifier');}
+  async signOut(){link.cancel();enrollment=null;await check(sdk.auth.signOut({scope:'local'}));storage.removeItem(KEY);storage.clearPkce();}
  });
 }
