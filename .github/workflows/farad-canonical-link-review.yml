@@ -4,6 +4,8 @@ on:
     branches: ['codex/farad-cloudflare-migration-preview-20261227']
     paths:
       - 'staging-managed/canonical-link/**'
+      - 'staging-managed/identity-link-client*'
+      - 'staging-managed/identity-link-sdk.test.mjs'
       - '.github/workflows/farad-canonical-link-review.yml'
 permissions:
   contents: read
