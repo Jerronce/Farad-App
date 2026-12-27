@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">Mexty</title>
+  <defs>
+    <linearGradient id="mg" x1="20" y1="18" x2="108" y2="110">
+      <stop stop-color="#ff76c8"/><stop offset="1" stop-color="#8d7bff"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="#140a12"/>
+  <circle cx="64" cy="64" r="30" fill="none" stroke="url(#mg)" stroke-width="7"/>
+  <circle cx="64" cy="64" r="14" fill="none" stroke="#ff76c8" stroke-width="5"/>
+  <path d="M64 28v12M64 88v12M28 64h12M88 64h12" stroke="#ffb0e0" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="5" fill="#ff76c8"/>
+</svg>

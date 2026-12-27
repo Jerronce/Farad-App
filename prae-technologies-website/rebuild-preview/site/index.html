@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f5f7f5">
+<meta name="description" content="Review of the new Prae Autonomous Systems corporate hub and developer portal.">
+<title>Prae Autonomous Systems — Design preview</title>
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./main.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><div class="wrap header-inner">
+<a class="brand" href="#home"><img src="./assets/icon.svg" alt="" width="44" height="44"><span><b>PRAE</b><span>Autonomous Systems</span></span></a>
+<nav aria-label="Primary"><a href="#products">Products</a><a href="#developers">Developers</a><a href="#company">Company</a></nav>
+<a class="button outline compact" href="#api-dashboard">Account <span aria-hidden="true">↗</span></a>
+</div></header>
+<div class="preview-bar"><div class="wrap"><span class="preview-dot" aria-hidden="true"></span><strong>Design preview</strong><span>New experience for review. Existing domains, logins and services are unchanged.</span></div></div>
+<main id="main">
+<section id="home" class="hero wrap">
+<div class="hero-copy"><p class="kicker"><span class="rule"></span> INTELLIGENT SOFTWARE · BUILT IN NIGERIA</p>
+<h1>Technology that<br>moves <em>life</em> forward.</h1>
+<p>We build software that helps people get where they're going, pursue opportunity, find support and explore ideas, in their own words.</p>
+<div class="actions"><a class="button primary" href="#products">Explore our products <span aria-hidden="true">↗</span></a><a class="button outline" href="#developers">Build with Prae</a></div></div>
+<div class="hero-visual" aria-label="Illustration of the Prae product ecosystem"><div class="grid-lines"></div><div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div><div class="orbit-caption"><span>THE PRAE ECOSYSTEM</span><b>One idea.<br>Many possibilities.</b></div><div class="core"><img src="./assets/icon.svg" alt="" width="72" height="72"><span>People first.</span></div>
+<div class="float f1"><img src="./assets/products/farad.svg" alt="" width="34" height="34">Move</div>
+<div class="float f2"><img src="./assets/products/praehire.svg" alt="" width="34" height="34">Work</div>
+<div class="float f3"><img src="./assets/products/prachat.svg" alt="" width="34" height="34">Support</div>
+<div class="float f4"><img src="./assets/products/mexty.svg" alt="" width="34" height="34">Explore</div>
+</div>
+</section>
+<section id="products" class="products wrap" aria-labelledby="product-heading">
+<div class="section-heading"><div><p class="kicker"><span class="rule"></span> 01 / OUR PRODUCTS</p><h2 id="product-heading">Start with what you need.</h2></div><p>A collection of focused products. Each serves a distinct purpose and retains its own account permissions and existing service.</p></div>
+<div id="talk" class="finder"><label for="goal">What would you like to do?</label><div class="finder-controls"><input id="goal" name="goal" type="search" placeholder="e.g. plan a trip or prepare for an interview" maxlength="180" autocomplete="off"><button class="button primary" type="button" id="search">Find a product</button></div>
+<p class="hint">Local product finder only. Your search isn't sent to an AI provider.</p>
+<div class="chips" aria-label="Product filters"><button data-filter="all" aria-pressed="true" type="button">All</button><button data-filter="farad" aria-pressed="false" type="button">Move</button><button data-filter="praehire" aria-pressed="false" type="button">Work</button><button data-filter="prachat" aria-pressed="false" type="button">Support</button><button data-filter="mexty" aria-pressed="false" type="button">Explore</button></div>
+<p class="result" id="result" role="status" aria-live="polite">Four products to explore.</p></div>
+<div class="product-grid">
+<article class="product farad" data-product="farad"><div class="card-top"><img src="./assets/products/farad.svg" alt="" width="52" height="52"><span>MOVE / 01</span></div><h3>Farad AI</h3><p class="tagline">A better start to every journey.</p><p>Describe a trip, delivery or transport request conversationally. Real service depends on verified drivers, coverage and operational readiness.</p><span class="label">Volunteer beta / simulated workflows</span><a href="https://farad.praetechnologies.online/" class="card-link">Visit Farad AI <span aria-hidden="true">↗</span></a></article>
+<article class="product hire" data-product="praehire"><div class="card-top"><img src="./assets/products/praehire.svg" alt="" width="52" height="52"><span>WORK / 02</span></div><h3>PraeHire AI</h3><p class="tagline">Find your next opportunity.</p><p>Prepare for interviews, improve application materials and explore career-support and recruiting tools.</p><span class="label">Career and recruiting support</span><a href="https://praehire.com/" class="card-link">Visit PraeHire <span aria-hidden="true">↗</span></a></article>
+<article class="product chat" data-product="prachat"><div class="card-top"><img src="./assets/products/prachat.svg" alt="" width="52" height="52"><span>SUPPORT / 03</span></div><h3>PraChat AI</h3><p class="tagline">One conversation at a time.</p><p>Guided everyday recovery support for stroke survivors and caregivers. Not diagnosis, treatment or emergency care.</p><span class="label">Support and independence</span><a href="https://prachat.praetechnologies.online/" class="card-link">Visit PraChat <span aria-hidden="true">↗</span></a></article>
+<article class="product mexty" data-product="mexty"><div class="card-top"><img src="./assets/products/mexty.svg" alt="" width="52" height="52"><span>EXPLORE / 04</span></div><h3>Mexty</h3><p class="tagline">A new way to explore ideas.</p><p>Discover Jerry's public projects, biography and creative work through a personal chatbot experience.</p><span class="label">Public knowledge and conversation</span><a href="https://mexty.praetechnologies.online/" class="card-link">Visit Mexty <span aria-hidden="true">↗</span></a></article>
+</div>
+</section>
+<section id="developers" class="developer band">
+<div class="wrap"><div class="section-heading"><div><p class="kicker"><span class="rule"></span> 02 / DEVELOPER PLATFORM</p><h2>Make useful things.<br>Build with Prae.</h2></div><p>Explore the existing Prae API and integration guides. The new account portal will use verified Prae Backend identity rather than automatically granting access.</p></div>
+<div class="dev-layout"><aside class="dev-summary" id="platform"><span class="label dark-label">PRAE API REFERENCE</span><h3>One gateway.<br>Explicit limits.</h3><p>Documented routes use customer API keys. Text, time and currency use keyless upstream services; other providers have their own configuration, limits and terms. No request is executed by this preview.</p><div class="service-list"><span>Text</span><span>Time</span><span>Currency</span><span>AI: eligible paid accounts only, when available</span></div><p><a href="https://prae-api.vercel.app/docs" target="_blank" rel="noopener noreferrer">Open existing API documentation <span aria-hidden="true">↗</span></a></p></aside><div class="console">
+<div class="console-head"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>REFERENCE · NOT EXECUTED</span></div>
+<div class="console-body"><div class="console-tabs" aria-label="Example endpoint"><button type="button" data-example="health" aria-pressed="false">Health</button><button type="button" data-example="time" aria-pressed="true">Time</button><button type="button" data-example="mcp" aria-pressed="false">MCP</button></div><h3 id="example-title">Time service</h3><p id="example-desc">Request a time-zone result from your own server using a customer key.</p><pre><code id="example-code">curl 'https://ghilioncpsqcaixzppid.supabase.co/functions/v1/prae-api/api/v1/time?time_zone=Africa/Lagos' \
+  -H 'X-Prae-API-Key: YOUR_CUSTOMER_API_KEY'</code></pre><button class="button outline copy" type="button" id="copy">Copy example</button><span id="copy-result" role="status" aria-live="polite"></span><p class="hint">Keep real keys on your server. Never paste them into this preview.</p></div>
+</div></div>
+<div id="api-pricing" class="account-section"><div class="account-header"><div><p class="kicker">DEVELOPER WORKSPACE</p><h3 id="api-dashboard">Your account</h3><p>Existing API keys, subscriptions and usage stay with their verified owner. This review cannot sign in or retrieve, issue, rotate or revoke keys, change plans, or take payments.</p></div><span class="account-status"><span aria-hidden="true">●</span> Not connected</span></div>
+<div class="account-grid"><article><span>Identity</span><strong>Verification required</strong></article><article><span>API access</span><strong>Not loaded</strong></article><article><span>Usage</span><strong>Not loaded</strong></article><article><span>Subscription</span><strong>Not loaded</strong></article></div>
+<div class="actions"><button type="button" class="button primary" disabled>New portal sign-in unavailable</button><a class="button outline" href="https://praetechnologies.online/#api-dashboard">Open existing portal <span aria-hidden="true">↗</span></a></div><p class="hint">Current account and purchase support remains on the existing service until the verified migration is complete.</p></div>
+<div class="integrations"><div><strong>Bring Prae into your own AI tools.</strong><p>MCP installation guides, public connection metadata, permissions and limitations.</p></div><a class="button outline" href="https://praetechnologies.online/ai-integrations/">AI integrations <span aria-hidden="true">↗</span></a></div>
+</div></section>
+<section id="company" class="company wrap"><div class="section-heading"><div><p class="kicker"><span class="rule"></span> 03 / WHO WE ARE</p><h2>People first.<br>Progress always.</h2></div><p>Prae Autonomous Systems is a registered Nigerian technology business. Our mission is to make intelligent systems useful, private, reliable and understandable.</p></div><div class="company-layout"><article class="company-card"><span class="kicker">OUR PRINCIPLES</span><ul><li><b>Useful by design.</b><p>Start with real human needs and everyday workflows.</p></li><li><b>Privacy and control.</b><p>Protect personal information. Keep meaningful actions under human control.</p></li><li><b>Honest progress.</b><p>Separate working capabilities from previews and research.</p></li></ul></article><article id="founder" class="founder-card"><span class="kicker">FOUNDER</span><h3>Jeremiah<br>Adedurin.</h3><p>AI Engineer, Software Engineer and founder of Prae Autonomous Systems. B.Sc. Computer Science, Magna Cum Laude, University of the People.</p><a href="https://www.linkedin.com/in/jerronce" target="_blank" rel="noopener noreferrer">Connect on LinkedIn <span aria-hidden="true">↗</span></a></article></div><aside id="research" class="research"><span class="kicker">LOOKING AHEAD</span><h3>Research and future systems</h3><p>Applied AI assistants, privacy-aware memory, developer infrastructure and responsible automation are areas of ongoing and planned work, not promises of active services.</p></aside></section>
+<section id="contact" class="contact wrap"><div><p class="kicker">LET'S TALK</p><h2>What could we<br>build together?</h2><p>For questions about products, developers, accounts or partnerships, contact Prae Autonomous Systems.</p></div><a class="button primary" href="mailto:support@praetechnologies.online">Email support <span aria-hidden="true">↗</span></a></section>
+</main>
+<footer><div class="wrap footer-inner"><div><a href="#home" class="brand"><img src="./assets/icon.svg" alt="" width="38" height="38"><span><b>PRAE</b><span>Autonomous Systems</span></span></a><p>Technology for humanity.</p></div><nav aria-label="Footer"><a href="https://praetechnologies.online/mcp/privacy/">Privacy</a><a href="https://praetechnologies.online/mcp/terms/">Terms</a><a href="https://praetechnologies.online/mcp/support/">Support</a><a href="https://praetechnologies.online/">Existing website</a></nav><span>Design preview · No production changes</span></div></footer>
+</body></html>
