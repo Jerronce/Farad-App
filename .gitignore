@@ -24,3 +24,5 @@ netlify-dist/
 netlify-staging-dist/
 staging-dist/
 supabase-dist/
+dist-cloudflare-farad/
+browser-test-artifacts/
