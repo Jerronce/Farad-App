@@ -5,6 +5,8 @@ on:
       - 'cloudflare-preview/**'
       - 'scripts/build-cloudflare-preview.mjs'
       - 'tests/cloudflare-preview.test.mjs'
+      - 'src/cloud/**'
+      - 'tests/farad-cloud-*'
       - 'staging-managed/identity-link*'
       - '.github/workflows/farad-cloudflare-preview.yml'
 permissions:
@@ -19,11 +21,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm ci --prefix staging-managed --no-audit --no-fund
       - run: node scripts/build-cloudflare-preview.mjs
-      - run: node --test tests/cloudflare-preview.test.mjs staging-managed/identity-link-preview.test.mjs
+      - run: node --test tests/cloudflare-preview.test.mjs tests/farad-cloud-client.test.mjs tests/farad-cloud-transport.test.mjs staging-managed/identity-link-client.test.mjs staging-managed/identity-link-sdk.test.mjs staging-managed/identity-link-preview.test.mjs
+      - name: Install pinned browser test driver without downloading a browser
+        run: npm install --prefix /tmp/farad-browser --save-exact --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+      - name: Check cloud settings in a clean browser with fictional data
+        run: node tests/farad-cloud-browser.mjs
+        env:
+          PLAYWRIGHT_CORE_MODULE: file:///tmp/farad-browser/node_modules/playwright-core/index.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: farad-cloudflare-migration-preview

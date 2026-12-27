@@ -1,5 +1,6 @@
 // Unmounted Farad identity-link pilot. The deployed Firebase account path is unchanged.
 // No database write, provider credentials, private service key or implicit UI navigation.
+import {createFaradCloudClient} from '../src/cloud/client.mjs';
 export const FARAD_LINK_ORIGIN='https://farad.praetechnologies.online';
 export const FARAD_LINK_API='https://prae-backend-staging.onrender.com';
 export const FARAD_LINK_AUTH='https://ghilioncpsqcaixzppid.supabase.co';
@@ -124,12 +125,13 @@ export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',o
   return {owner:user.id,token:session.access_token};
  }
  const target={async verifiedAal2Session(){const first=await current();const a=await check(sdk.auth.mfa.getAuthenticatorAssuranceLevel());const next=await current();if(a?.currentLevel!=='aal2'||first.owner!==next.owner||first.token!==next.token)throw fail('TARGET_MFA_REQUIRED');return next;}};
+ const cloud=createFaradCloudClient({origin,verifiedSession:()=>target.verifiedAal2Session(),fetchImpl});
  let enrollment=null,oauthStarting=false;
  const link=createFaradDualAuthClient({enabled,mode,origin,actualOrigin,legacy:bindFaradLegacySession(legacyAuth),target,fetchImpl});
  return Object.freeze({
-  providers,link,
+  providers,link,cloud,
   async startOAuth(provider){
-   if(!providers.includes(provider))throw fail('PROVIDER_NOT_VERIFIED');if(oauthStarting)throw fail('AUTH_ALREADY_ACTIVE');link.cancel();enrollment=null;oauthStarting=true;storage.clearPkce();
+   if(!providers.includes(provider))throw fail('PROVIDER_NOT_VERIFIED');if(oauthStarting)throw fail('AUTH_ALREADY_ACTIVE');cloud.clear();link.cancel();enrollment=null;oauthStarting=true;storage.clearPkce();
    let result;try{result=await check(sdk.auth.signInWithOAuth({provider,options:{redirectTo:callback,skipBrowserRedirect:true}}));}catch(e){storage.clearPkce();throw e;}finally{oauthStarting=false;}
    const {url,flowId}=result;if(!/^[a-f0-9]{32}$/.test(flowId||'')||storage.pendingFlow()!==flowId){storage.clearPkce();throw fail('AUTH_CALLBACK');}
    let parsed;try{parsed=new URL(url);}catch{throw fail('AUTH_REDIRECT');}
@@ -159,6 +161,6 @@ export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',o
    if(!enrollment||factorId!==enrollment.factorId||!/^\d{6}$/.test(code||''))throw fail('MFA_ENROLLMENT');const before=await current();if(before.owner!==enrollment.owner)throw fail('TARGET_SESSION_CHANGED');
    await check(sdk.auth.mfa.challengeAndVerify({factorId,code}));const after=await target.verifiedAal2Session();if(after.owner!==before.owner)throw fail('TARGET_SESSION_CHANGED');enrollment=null;return {assurance:'aal2'};
   },
-  async signOut(){link.cancel();enrollment=null;await check(sdk.auth.signOut({scope:'local'}));storage.removeItem(KEY);storage.clearPkce();}
+  async signOut(){cloud.clear();link.cancel();enrollment=null;await check(sdk.auth.signOut({scope:'local'}));storage.removeItem(KEY);storage.clearPkce();}
  });
 }

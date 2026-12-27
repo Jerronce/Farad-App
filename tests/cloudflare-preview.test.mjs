@@ -13,10 +13,11 @@ test('only exact Pages branch alias and callback paths enable staging auth',()=>
 });
 test('build contains actual Farad views, private preview routes, CSP and no production assets',async()=>{
  const names=await readdir(out),js=await readdir(resolve(out,'assets'));for(const file of ['index.html','migration-preview.html','404.html','_headers','_redirects','BUILD-PREVIEW.txt','manifest.json','theme.js','logo.png','transport-journey.svg','robots.txt'])assert.ok(names.includes(file));
- for(const file of ['env.js','sw.js','firebase.json','service-worker.js','_worker.js','.well-known'])assert.ok(!names.includes(file));
+ for(const file of ['env.js','sw.js','firebase.json','service-worker.js','.well-known'])assert.ok(!names.includes(file));
+ assert.ok(names.includes('_worker.js'));assert.deepEqual(JSON.parse(await readFile(resolve(out,'_routes.json'),'utf8')),{version:1,include:['/api/farad/v1/*'],exclude:[]});
  const main=await readFile(resolve(out,'index.html'),'utf8'),auth=await readFile(resolve(out,'migration-preview.html'),'utf8'),headers=await readFile(resolve(out,'_headers'),'utf8'),redirects=await readFile(resolve(out,'_redirects'),'utf8'),manifest=JSON.parse(await readFile(resolve(out,'manifest.json'),'utf8'));
  assert.match(main,/Farad AI · migration preview/);assert.match(auth,/Continue with Google/);assert.match(auth,/Continue with GitHub/);assert.match(auth,/Continue with Yahoo/);assert.match(auth,/Proof unavailable until legacy account verification/);assert.ok(!auth.includes('textarea'));
- assert.match(headers,/connect-src https:\/\/ghilioncpsqcaixzppid.supabase.co\/auth\/v1\/ https:\/\/prae-backend-staging.onrender.com\/v7\/identity\/farad\//);assert.match(headers,/worker-src 'none'/);assert.match(headers,/Cache-Control: no-store/);assert.ok(!redirects.includes('/*'));assert.equal(manifest.id,'/farad-migration-preview');assert.equal(manifest.display,'browser');
+ assert.match(headers,/connect-src 'self' https:\/\/ghilioncpsqcaixzppid.supabase.co\/auth\/v1\/ https:\/\/prae-backend-staging.onrender.com\/v7\/identity\/farad\//);assert.match(headers,/worker-src 'none'/);assert.match(headers,/Cache-Control: no-store/);assert.ok(!redirects.includes('/*'));assert.equal(manifest.id,'/farad-migration-preview');assert.equal(manifest.display,'browser');
  const bundle=(await Promise.all(js.filter(f=>f.endsWith('.js')).map(f=>readFile(resolve(out,'assets',f),'utf8')))).join('\n');
  assert.match(bundle,/A journey in mind/);assert.match(bundle,/Your driver assistant/);assert.match(bundle,/What’s the plan/);assert.match(bundle,/No live AI/);assert.match(bundle,/local journey outline/);
  assert.ok(!/farad-production\/api\/farad|prae-web-trial|vercel-ai-proxy|firebaseapp\.com/.test(bundle));
