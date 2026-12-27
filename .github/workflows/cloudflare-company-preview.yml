@@ -1,0 +1,34 @@
+name: Cloudflare company migration preview artifact
+on:
+  push:
+    branches: ['dot/company-private-media-rehearsal-20261226']
+    paths:
+      - 'prae-technologies-website/staging/cloudflare-preview/**'
+      - '.github/workflows/cloudflare-company-preview.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Locked dependency install
+        working-directory: prae-technologies-website
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix staging/cloudflare-preview/auth-sdk
+      - name: Build existing app with isolated migration preview overlay
+        working-directory: prae-technologies-website
+        run: npx --no-install vite build --config staging/cloudflare-preview/vite.config.mjs --mode migration-preview
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudflare-preview-company
+          path: prae-technologies-website/dist-cloudflare-preview/
+          if-no-files-found: error
+          retention-days: 3
