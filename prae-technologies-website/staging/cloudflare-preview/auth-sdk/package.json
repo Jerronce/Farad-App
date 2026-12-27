@@ -1,0 +1,13 @@
+{
+  "name": "mexty-hosted-stage-rehearsal",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "preview": "node preview.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.118.0"
+  }
+}
