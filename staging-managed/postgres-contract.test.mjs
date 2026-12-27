@@ -1,3 +1,5 @@
+import './identity-link-client.test.mjs';
+import './identity-link-sdk.test.mjs';
 import './source-mapping.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
