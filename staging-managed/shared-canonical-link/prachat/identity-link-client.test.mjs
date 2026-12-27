@@ -23,7 +23,7 @@ test('explicit separate consents, no Firebase token before proof, exact fixed ro
  await reject(()=>f.link.submit({consent:true}),'LINK_NOT_ACTIVE');
 });
 test('reject wrong-scope, expired, malformed and privileged-extra begin responses',async()=>{
- for(const reply of [{...begin,scope:'prachat'},{...begin,expiresAt:new Date(NOW-1).toISOString()},{...begin,nonce:'bad'},{...begin,owner:OTHER}]){
+ for(const reply of [{...begin,scope:'praehire'},{...begin,expiresAt:new Date(NOW-1).toISOString()},{...begin,nonce:'bad'},{...begin,owner:OTHER}]){
   const f=fixture({reply});await reject(()=>f.link.begin({consent:true}),'LINK_RESPONSE');assert.equal(f.state.count,0);
  }
 });
