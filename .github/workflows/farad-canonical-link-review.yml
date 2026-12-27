@@ -1,0 +1,32 @@
+name: Farad canonical source identity proof review
+on:
+  push:
+    branches: ['codex/farad-cloudflare-migration-preview-20261227']
+    paths:
+      - 'staging-managed/canonical-link/**'
+      - 'staging-managed/identity-link-client*'
+      - 'staging-managed/identity-link-sdk.test.mjs'
+      - '.github/workflows/farad-canonical-link-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix staging-managed --ignore-scripts --no-audit --no-fund
+      - run: node --test staging-managed/canonical-link/source-policy.test.mjs staging-managed/identity-link-client.test.mjs staging-managed/identity-link-sdk.test.mjs
+      - run: npx --no-install vite build --config staging-managed/canonical-link/vite.config.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-canonical-link-review
+          path: dist-farad-canonical-link/
+          if-no-files-found: error
+          retention-days: 3

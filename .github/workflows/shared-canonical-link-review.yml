@@ -1,0 +1,34 @@
+name: PraeHire and PraChat canonical proof review
+on:
+  push:
+    branches: ['codex/farad-cloudflare-migration-preview-20261227']
+    paths:
+      - 'staging-managed/shared-canonical-link/**'
+      - '.github/workflows/shared-canonical-link-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        product: [praehire, prachat]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix staging-managed --ignore-scripts --no-audit --no-fund
+      - name: Test exact isolated source, Google, MFA, PKCE and transport
+        run: node --test staging-managed/shared-canonical-link/${{ matrix.product }}/*.test.mjs
+      - run: npx --no-install vite build --config staging-managed/shared-canonical-link/vite.config.mjs --mode ${{ matrix.product }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.product }}-canonical-link-review
+          path: dist-${{ matrix.product }}-canonical-link/
+          if-no-files-found: error
+          retention-days: 3
