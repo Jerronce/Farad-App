@@ -1,0 +1,32 @@
+name: Farad Cloudflare static migration preview artifact
+on:
+  pull_request:
+    paths:
+      - 'cloudflare-preview/**'
+      - 'scripts/build-cloudflare-preview.mjs'
+      - 'tests/cloudflare-preview.test.mjs'
+      - 'staging-managed/identity-link*'
+      - '.github/workflows/farad-cloudflare-preview.yml'
+permissions:
+  contents: read
+jobs:
+  build-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix staging-managed --no-audit --no-fund
+      - run: node scripts/build-cloudflare-preview.mjs
+      - run: node --test tests/cloudflare-preview.test.mjs staging-managed/identity-link-preview.test.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: farad-cloudflare-migration-preview
+          path: dist-cloudflare-farad/
+          if-no-files-found: error
+          retention-days: 3

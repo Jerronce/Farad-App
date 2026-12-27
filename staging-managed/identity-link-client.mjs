@@ -3,7 +3,9 @@
 export const FARAD_LINK_ORIGIN='https://farad.praetechnologies.online';
 export const FARAD_LINK_API='https://prae-backend-staging.onrender.com';
 export const FARAD_LINK_AUTH='https://ghilioncpsqcaixzppid.supabase.co';
+export const FARAD_PREVIEW_ORIGIN='https://migration-preview.prae-farad-ai.pages.dev';
 const CALLBACK=FARAD_LINK_ORIGIN+'/migration/identity';
+const PREVIEW_CALLBACK=FARAD_PREVIEW_ORIGIN+'/migration-preview';
 const KEY='prae-farad-link-pilot';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -13,7 +15,10 @@ const fail=code=>Object.assign(Error('Farad account-link request could not be co
 const shape=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const tokenOk=(x,n)=>typeof x==='string'&&x.length<=n&&JWT.test(x);
 function approved({enabled,mode,origin,actualOrigin}){
- if(enabled!==true||mode!=='reviewed-dual-auth-pilot'||origin!==FARAD_LINK_ORIGIN||actualOrigin!==FARAD_LINK_ORIGIN)throw fail('PILOT_DISABLED');
+ if(enabled!==true||origin!==actualOrigin)throw fail('PILOT_DISABLED');
+ if(mode==='reviewed-dual-auth-pilot'&&origin===FARAD_LINK_ORIGIN)return CALLBACK;
+ if(mode==='cloudflare-migration-preview'&&origin===FARAD_PREVIEW_ORIGIN)return PREVIEW_CALLBACK;
+ throw fail('PILOT_DISABLED');
 }
 // Supabase SDK owns PKCE. Persist only SDK's temporary verifier across an OAuth
 // redirect; access/refresh tokens and user details remain in an isolated memory map.
@@ -107,7 +112,7 @@ export function createFaradDualAuthClient({enabled=false,mode='',origin='',actua
 // SDK extension is separate from local fixture mode and uses the exact staging project.
 // No provider is enabled by default; GitHub and exact custom:yahoo are admitted only after verified config.
 export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',origin='',actualOrigin=globalThis.location?.origin,publishableKey,verifiedProviders=[],sessionStore=globalThis.sessionStorage,legacyAuth,fetchImpl=globalThis.fetch,authFetch=globalThis.fetch}={}){
- approved({enabled,mode,origin,actualOrigin});
+ const callback=approved({enabled,mode,origin,actualOrigin});
  if(typeof createClient!=='function'||typeof authFetch!=='function'||!/^sb_publishable_[A-Za-z0-9_-]{15,200}$/.test(publishableKey||'')||!Array.isArray(verifiedProviders)||verifiedProviders.some(p=>!['github','custom:yahoo'].includes(p))||new Set(verifiedProviders).size!==verifiedProviders.length)throw fail('PILOT_CONFIGURATION');
  const providers=Object.freeze([...verifiedProviders]);
  const storage=createPkceMemoryStorage(sessionStore);
@@ -125,10 +130,10 @@ export function createFaradReviewedLinkSdk({createClient,enabled=false,mode='',o
   providers,link,
   async startOAuth(provider){
    if(!providers.includes(provider))throw fail('PROVIDER_NOT_VERIFIED');if(oauthStarting)throw fail('AUTH_ALREADY_ACTIVE');link.cancel();enrollment=null;oauthStarting=true;storage.clearPkce();
-   let result;try{result=await check(sdk.auth.signInWithOAuth({provider,options:{redirectTo:CALLBACK,skipBrowserRedirect:true}}));}catch(e){storage.clearPkce();throw e;}finally{oauthStarting=false;}
+   let result;try{result=await check(sdk.auth.signInWithOAuth({provider,options:{redirectTo:callback,skipBrowserRedirect:true}}));}catch(e){storage.clearPkce();throw e;}finally{oauthStarting=false;}
    const {url,flowId}=result;if(!/^[a-f0-9]{32}$/.test(flowId||'')||storage.pendingFlow()!==flowId){storage.clearPkce();throw fail('AUTH_CALLBACK');}
    let parsed;try{parsed=new URL(url);}catch{throw fail('AUTH_REDIRECT');}
-   if(parsed.origin!==FARAD_LINK_AUTH||parsed.pathname!=='/auth/v1/authorize'||parsed.username||parsed.password||parsed.hash||parsed.searchParams.get('provider')!==provider||parsed.searchParams.get('redirect_to')!==CALLBACK||parsed.searchParams.get('code_challenge_method')?.toLowerCase()!=='s256'||!parsed.searchParams.get('code_challenge'))throw fail('AUTH_REDIRECT');
+   if(parsed.origin!==FARAD_LINK_AUTH||parsed.pathname!=='/auth/v1/authorize'||parsed.username||parsed.password||parsed.hash||parsed.searchParams.get('provider')!==provider||parsed.searchParams.get('redirect_to')!==callback||parsed.searchParams.get('code_challenge_method')?.toLowerCase()!=='s256'||!parsed.searchParams.get('code_challenge'))throw fail('AUTH_REDIRECT');
    return {authorizationUrl:parsed.href}; // caller must explicitly navigate; no popup or redirect initiated here
   },
   async completeOAuth(code){
