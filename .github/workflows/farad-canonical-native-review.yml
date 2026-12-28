@@ -1,6 +1,12 @@
 name: Farad canonical native migration review
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [all, android]
+        default: all
+        required: true
 permissions:
   contents: write
 concurrency:
@@ -14,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ inputs.target == 'android' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -65,7 +71,7 @@ jobs:
           const fs=require('node:fs'),p=require('node:path'),d=JSON.parse(fs.readFileSync(p.join(process.env.RUNNER_TEMP,'farad-dependencies.json')));
           if(d.packages.some(x=>/^(firebase_|cloud_firestore|google_sign_in)/.test(x.name)))throw Error('FIREBASE_DEPENDENCY_REMAINS');
           fs.mkdirSync('review-packages',{recursive:true});fs.copyFileSync('pubspec.lock','review-packages/canonical-pubspec.lock');
-          fs.writeFileSync('review-packages/'+process.platform+'-BUILD_STATUS.json',JSON.stringify({source:'ecab73ea4be75175e79ccffdb7992845f2449491',nativePatchSha256:'3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d',version:'2.3.0+10085',firebaseDependencies:false,reviewOnly:true,physicalDeviceTested:false,storeApproved:false,fullNativeParity:false,livePayments:false,realDispatch:false},null,2));
+          fs.writeFileSync('review-packages/'+process.platform+'-BUILD_STATUS.json',JSON.stringify({source:'ecab73ea4be75175e79ccffdb7992845f2449491',nativePatchSha256:'3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d',version:process.platform==='linux'?'2.3.0+13085':'2.3.0+10085',firebaseDependencies:false,reviewOnly:true,physicalDeviceTested:false,storeApproved:false,fullNativeParity:false,livePayments:false,realDispatch:false},null,2));
           JS
       - name: Original Android release signing and packages
         if: runner.os == 'Linux'
@@ -81,11 +87,12 @@ jobs:
           node -e "require('fs').writeFileSync(process.env.FARAD_UPLOAD_STORE_FILE,Buffer.from(process.env.ORIGINAL_KEYSTORE,'base64'),{mode:0o600})"
           keytool -exportcert -keystore "$FARAD_UPLOAD_STORE_FILE" -alias "$FARAD_UPLOAD_KEY_ALIAS" -storepass:env FARAD_UPLOAD_STORE_PASSWORD -file "$RUNNER_TEMP/farad-original.cer"
           node -e "const fs=require('fs'),crypto=require('crypto'),p=require('path');const cert=new crypto.X509Certificate(fs.readFileSync(p.join(process.env.RUNNER_TEMP,'farad-original.cer')));if(cert.fingerprint256.replaceAll(':','')!=='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC')throw Error('ORIGINAL_SIGNER_MISMATCH')"
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
-          flutter build appbundle --release --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk review-packages/Farad-2.3.0-b10085-Android-arm64-REVIEW.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk review-packages/Farad-2.3.0-b10085-Android-armv7-REVIEW.apk
-          cp build/app/outputs/bundle/release/app-release.aab review-packages/Farad-2.3.0-b10085-Android-REVIEW.aab
+          flutter build apk --release --build-name 2.3.0 --build-number 13085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY" --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk review-packages/Farad-2.3.0-b13085-Android-arm64-REVIEW.apk
+          flutter build apk --release --build-name 2.3.0 --build-number 13085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY" --target-platform android-arm
+          cp build/app/outputs/flutter-apk/app-release.apk review-packages/Farad-2.3.0-b13085-Android-armv7-REVIEW.apk
+          flutter build appbundle --release --build-name 2.3.0 --build-number 13085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          cp build/app/outputs/bundle/release/app-release.aab review-packages/Farad-2.3.0-b13085-Android-REVIEW.aab
           SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           for APK in review-packages/*.apk; do "$SIGNER" verify --verbose --print-certs "$APK" | tee "$APK.signature.txt"; grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$APK.signature.txt"; done
           jarsigner -verify review-packages/*.aab | tee review-packages/AAB-verification.txt
