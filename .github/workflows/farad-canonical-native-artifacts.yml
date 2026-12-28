@@ -28,14 +28,14 @@ jobs:
           cd "$RUNNER_TEMP"
           mkdir farad-package-readback
           gh release view "$REVIEW_TAG" --json assets > farad-assets.json
-          gh release download "$REVIEW_TAG" --pattern '*.apk' --pattern '*.aab' --pattern '*.zip' --dir farad-package-readback
+          gh release download "$REVIEW_TAG" --pattern 'Farad-2.3.0-b13085-Android*.apk' --pattern 'Farad-2.3.0-b13085-Android*.aab' --pattern '*.zip' --dir farad-package-readback
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           for APK in farad-package-readback/*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$APK.signature.txt"
             grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$APK.signature.txt"
             "$BUILD_TOOLS/aapt" dump badging "$APK" > "$APK.manifest.txt"
             head -1 "$APK.manifest.txt"
-            grep -q "package: name='com.example.farad' versionCode='10085' versionName='2.3.0'" "$APK.manifest.txt"
+            grep -q "package: name='com.example.farad' versionCode='13085' versionName='2.3.0'" "$APK.manifest.txt"
           done
           jarsigner -verify farad-package-readback/*.aab > farad-aab-signature.txt
           grep -q 'jar verified' farad-aab-signature.txt
@@ -60,7 +60,7 @@ jobs:
                   assert info['CFBundleIdentifier'] in ids
                   assert str(info['CFBundleVersion'])=='10085' and info['CFBundleShortVersionString']=='2.3.0'
                   item.update(bundleId=info['CFBundleIdentifier'],version=info['CFBundleShortVersionString'],build=info['CFBundleVersion'],trustedAppleSigning=False)
-              if f.suffix=='.apk':item.update(packageId='com.example.farad',version='2.3.0',build=10085,originalSignerVerified=True)
+              if f.suffix=='.apk':item.update(packageId='com.example.farad',version='2.3.0',build=13085,originalSignerVerified=True)
               result.append(item)
           assert len(result)==6
           report={'packages':result,'allProviderDigestsMatched':True,'publiclyPublished':False,'physicalDeviceTests':False,'fullNativeParity':False}
@@ -68,4 +68,3 @@ jobs:
           print('All six draft packages match provider digests; Android signing and Android/Apple identities verified.')
           PY
           gh release upload "$REVIEW_TAG" FARAD_MIGRATION_PACKAGE_VERIFICATION.json --clobber
-
