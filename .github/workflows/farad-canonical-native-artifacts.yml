@@ -23,6 +23,7 @@ jobs:
           java-version: '17'
       - name: Check actual package bytes, Android identity and original signer
         run: |
+          set -x
           test "$(gh release view "$REVIEW_TAG" --json isDraft --jq .isDraft)" = true
           cd "$RUNNER_TEMP"
           mkdir farad-package-readback
@@ -33,6 +34,7 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$APK.signature.txt"
             grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$APK.signature.txt"
             "$BUILD_TOOLS/aapt" dump badging "$APK" > "$APK.manifest.txt"
+            head -1 "$APK.manifest.txt"
             grep -q "package: name='com.example.farad' versionCode='10085' versionName='2.3.0'" "$APK.manifest.txt"
           done
           jarsigner -verify farad-package-readback/*.aab > farad-aab-signature.txt
@@ -66,3 +68,4 @@ jobs:
           print('All six draft packages match provider digests; Android signing and Android/Apple identities verified.')
           PY
           gh release upload "$REVIEW_TAG" FARAD_MIGRATION_PACKAGE_VERIFICATION.json --clobber
+
