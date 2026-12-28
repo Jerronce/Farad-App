@@ -7,8 +7,11 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'plan.dart';
 
+const canonicalFaradWebsite = 'https://farad.praetechnologies.online';
+
 class JourneyPlanner extends StatefulWidget {
-  const JourneyPlanner({super.key});
+  const JourneyPlanner({super.key, this.openWebsite});
+  final Future<bool> Function(Uri uri)? openWebsite;
   @override
   State<JourneyPlanner> createState() => _JourneyPlannerState();
 }
@@ -54,7 +57,7 @@ class _JourneyPlannerState extends State<JourneyPlanner> {
       await speech.listen(onResult: (result) { if (mounted) setState(() => input.text = result.recognizedWords); });
     } catch (_) { if (mounted) setState(() { listening = false; reply = 'Voice could not start. You can still type.'; }); }
   }
-  Future<void> openSite() async { try { if (!await launchUrl(Uri.parse('https://farad.praetechnologies.online'), mode: LaunchMode.externalApplication)) throw StateError('No browser'); } catch (_) { if (mounted) setState(() => reply = 'Open farad.praetechnologies.online in your browser.'); } }
+  Future<void> openSite() async { try { final uri = Uri.parse(canonicalFaradWebsite); if (!await (widget.openWebsite?.call(uri) ?? launchUrl(uri, mode: LaunchMode.externalApplication))) throw StateError('No browser'); } catch (_) { if (mounted) setState(() => reply = 'Open farad.praetechnologies.online in your browser.'); } }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Your journey plan')),
@@ -70,6 +73,6 @@ class _JourneyPlannerState extends State<JourneyPlanner> {
       if (loading) const LinearProgressIndicator() else if (saved.isEmpty) const Text('No local plans saved.'),
       ...saved.asMap().entries.map((entry) => ListTile(contentPadding: EdgeInsets.zero, title: Text('${entry.value.pickup} to ${entry.value.destination}'), subtitle: Text('${entry.value.kind} · Planning only'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() { plan = entry.value; reply = 'Check this saved plan before using it.'; }))),
       if (saved.isNotEmpty) OutlinedButton(onPressed: clear, child: const Text('Clear local plans')),
-      const Divider(height: 32), const Text('Want to use an existing account? Your web account, plan and account features remain on the Farad website. This local planner does not sign you into the website or reset your allowance.'), TextButton(onPressed: openSite, child: const Text('Open the Farad website')), const SelectableText('Support: support@praetechnologies.online'), const SizedBox(height: 24),
+      const Divider(height: 32), const Text('Need your Farad account? Open the official website in your browser when you are online. Sign in and complete any verification there. Saved local plans stay on this device; this app does not sign you in, upload your plans or reset your account allowance.'), TextButton(onPressed: openSite, child: const Text('Open Farad online')), const SelectableText('Support: support@praetechnologies.online'), const SizedBox(height: 24),
     ]))))));
 }
