@@ -1,0 +1,68 @@
+name: Verify Farad migration draft packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: github.repository == 'Jerronce/Farad-App'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REVIEW_TAG: farad-canonical-2.3.0-b10085-review
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ecab73ea4be75175e79ccffdb7992845f2449491
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check actual package bytes, Android identity and original signer
+        run: |
+          test "$(gh release view "$REVIEW_TAG" --json isDraft --jq .isDraft)" = true
+          cd "$RUNNER_TEMP"
+          mkdir farad-package-readback
+          gh release view "$REVIEW_TAG" --json assets > farad-assets.json
+          gh release download "$REVIEW_TAG" --pattern '*.apk' --pattern '*.aab' --pattern '*.zip' --dir farad-package-readback
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for APK in farad-package-readback/*.apk; do
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$APK.signature.txt"
+            grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$APK.signature.txt"
+            "$BUILD_TOOLS/aapt" dump badging "$APK" > "$APK.manifest.txt"
+            grep -q "package: name='com.example.farad' versionCode='10085' versionName='2.3.0'" "$APK.manifest.txt"
+          done
+          jarsigner -verify farad-package-readback/*.aab > farad-aab-signature.txt
+          grep -q 'jar verified' farad-aab-signature.txt
+          keytool -printcert -jarfile farad-package-readback/*.aab > farad-aab-certificate.txt
+          grep -q '9A:EC:6A:D8:E1:61:A6:D9:6D:2B:95:10:8C:32:6A:25:8A:84:E9:49:1B:4B:77:18:1E:4D:AA:C0:56:2E:79:AC' farad-aab-certificate.txt
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,plistlib,re,zipfile
+          root=pathlib.Path('farad-package-readback');assets=json.loads(pathlib.Path('farad-assets.json').read_text())['assets'];result=[]
+          for f in sorted(root.iterdir()):
+              if f.suffix not in ('.apk','.aab','.zip'):continue
+              a=next(x for x in assets if x['name']==f.name)
+              digest=hashlib.sha256(f.read_bytes()).hexdigest()
+              assert a['digest']=='sha256:'+digest and a['size']==f.stat().st_size
+              item={'name':f.name,'sha256':digest,'bytes':f.stat().st_size}
+              if 'iOS' in f.name or 'macOS' in f.name:
+                  platform='ios' if 'iOS' in f.name else 'macos'
+                  project=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/platform/'Runner.xcodeproj/project.pbxproj'
+                  ids=set(re.findall(r'PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);',project.read_text()))
+                  with zipfile.ZipFile(f) as z:
+                      target=next(n for n in z.namelist() if n.endswith('Runner.app/Info.plist') or n.endswith('.app/Contents/Info.plist'))
+                      info=plistlib.loads(z.read(target))
+                  assert info['CFBundleIdentifier'] in ids
+                  assert str(info['CFBundleVersion'])=='10085' and info['CFBundleShortVersionString']=='2.3.0'
+                  item.update(bundleId=info['CFBundleIdentifier'],version=info['CFBundleShortVersionString'],build=info['CFBundleVersion'],trustedAppleSigning=False)
+              if f.suffix=='.apk':item.update(packageId='com.example.farad',version='2.3.0',build=10085,originalSignerVerified=True)
+              result.append(item)
+          assert len(result)==6
+          report={'packages':result,'allProviderDigestsMatched':True,'publiclyPublished':False,'physicalDeviceTests':False,'fullNativeParity':False}
+          pathlib.Path('FARAD_MIGRATION_PACKAGE_VERIFICATION.json').write_text(json.dumps(report,indent=2))
+          print('All six draft packages match provider digests; Android signing and Android/Apple identities verified.')
+          PY
+          gh release upload "$REVIEW_TAG" FARAD_MIGRATION_PACKAGE_VERIFICATION.json --clobber
+
