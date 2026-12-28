@@ -1,3 +1,8 @@
+import {driverHighlights} from './prompt/driver-highlights.js';
+import {confirmAction} from './prompt/confirm-dialog.js';
+import {openAccountSettings} from './auth/account-settings.js';
+import {configuredProviders,providerDetails,socialAuthMessage} from './auth/social-providers.js';
+import providerConfig from './auth/provider-config.json';
 import {trackingMap} from './prompt/tracking-map.js';
 import {tripStatusReply} from './prompt/replies.js';
 import {createLocationTools,trackingDescription} from './prompt/location.js';
@@ -10,7 +15,8 @@ import {readPreferences,voiceAvailable} from './prompt/preferences.js';
 import { faradRequest, requestKey } from './services/farad-api.js';
 import "./styles.css";
 import { captureAppError, initProductionMonitoring, setMonitoringUser } from "./services/monitoring.js";
-import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
+import { firebaseReady, ROOT_ADMIN_EMAILS, db, firebaseHelpers, signUpAccount, signInAccount, signInWithGoogleFlow, signInWithSocialFlow, ensureGoogleAccountRecord, readPreferredRole, rememberPreferredRole, resolveGoogleRedirectFlow, loadAccountRecord, loadAccessApprovalByEmail, requestPasswordReset, subscribeToAuth, logout, updateAccountRecord, ensureAuthPersistence, waitForCurrentAuthUser, requestEmailVerification } from "./config/firebase.js";
+import {mountImmersiveControls} from './prompt/immersive-assistant.js';
 import { geocodePlace, runFleetConversation } from "./services/gemini.js";
 import { fetchAvailableDrivers, saveDriverOnboarding, createMarketplaceTrip, getTripRecord, updateTripLifecycle, listTripRecords } from "./services/driver.js";
 import { planConfiguration, FARAD_USAGE_LIMITS, ECOSYSTEM_PLAN_USD, ECOSYSTEM_TIER, MONTHLY_PLAN_USD, PLAN_NAME, PRODUCT_TIER, buildSubscriptionRecord, hasActivePremium, openCreditCheckout, openSubscriptionCheckout, openTripSettlementCheckout, verifyPaymentReturn } from "./services/billing.js";
@@ -659,7 +665,7 @@ function friendlyAuthError(error) {
 function isAdminAccount() {
   return state.authClaims.admin === true;
 }
-function isDriver(){return assistantUI.portal==='driver'||(assistantUI.portal!=='user'&&state.account?.role==='driver');}
+function isDriver(){return state.account?.role==='driver'&&assistantUI.portal!=='user';}
 function isPremiumUnlocked() {
   return isAdminAccount() || hasActivePremium(state.subscription);
 }
@@ -1190,11 +1196,12 @@ function openAuthenticatedDashboard(user, account, runId, message = "") {
       action: "hydrate-or-create-fallback-account"
     });
     state.loading = false;
-    state.account = normalizeAccountRole(createFallbackAccount(user, readPreferredRole()));
+    state.account = null; // A failed lookup never creates customer or driver access.
     setAlert("error", friendlyAuthError(error));
   }
 }
 async function hydrateSession(user) {
+  window.dispatchEvent(new Event('farad-session-change'));
   if(locationTools.state.tripId)locationTools.stop();
   const changed = state.authUser?.uid !== user?.uid;
   state.authUser = user;
@@ -1234,6 +1241,7 @@ async function hydrateSession(user) {
   }
   try {
     state.authClaims = (await user.getIdTokenResult()).claims;
+    state.account = null;
     const account = await loadAccountRecord(user.uid);
     if (!account) throw new Error('Your account record is not available yet. Complete registration or sign in again.');
     state.account = account;
@@ -1330,8 +1338,8 @@ async function handleActivationSubmit(event) {
     if (data.password !== data.confirmPassword) {
       throw new Error("Your passwords do not match. Please make sure both password fields are the same.");
     }
-    if (!data.fullName.trim() || !data.email.trim() || !data.phone.trim() || !data.password.trim()) {
-      throw new Error("Complete your full name, email, phone number, and password before activating your account.");
+    if (!data.fullName.trim() || !data.email.trim() || !data.password.trim()) {
+      throw new Error("Complete your name, email and password. You can add a phone number in Settings later.");
     }
     const createdUser = await signUpAccount({role,...data});
     await hydrateSession(createdUser);
@@ -1438,6 +1446,7 @@ function updateActivationLookupField(key, value) {
   state.activationLookup[key] = value;
 }
 function renderLanding(){return promptViews.home({prompt:assistantUI.homePrompt,driver:landingPage()==='driver-portal'});}
+function extraSocialButtons(intent){return configuredProviders(providerConfig).filter(name=>name!=='google').map(name=>'<button class="button secondary" type="button" data-social-provider="'+name+'" data-social-intent="'+intent+'" '+(state.busy.auth?'disabled':'')+'>Continue with '+providerDetails(name).label+'</button>').join('')+(configuredProviders(providerConfig).includes('apple')?'':'<p class="muted">Apple sign-in is not available yet. Google and email are available.</p>');}
 function renderAuth() {
   const mode = state.roleView;
   const form = state.authForms[mode];
@@ -1448,7 +1457,7 @@ function renderAuth() {
     <section class="auth-grid" id="home">
       <article class="auth-panel">
         <div class="section-heading">
-          <h2>Access Farad AI</h2>
+          <h2>Access Farad</h2>
           <p>Choose the right portal. Customers start with a one-time free allowance and can upgrade when they choose. Drivers stay 100% free.</p>
         </div>
         ${renderAuthAlert()}
@@ -1473,7 +1482,7 @@ function renderAuth() {
           <div class="form-foot">
             <button class="button secondary" id="google-auth-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               Continue with Google for ${isDriverPortal ? "Driver Login" : "User Login"}
-            </button>
+            </button>${extraSocialButtons("login")}
           </div>
         </div>
         <form id="activation-form" class="stack-form compact">
@@ -1483,7 +1492,6 @@ function renderAuth() {
           </div>
           <label><span>Full Name</span><input data-activation-auth-key="fullName" value="${escapeHtml(activationForm.fullName || "")}" placeholder="Your full name" required></label>
           <label><span>Active Email</span><input type="email" data-activation-auth-key="email" value="${escapeHtml(activationForm.email || form.email || "")}" placeholder="name@example.com" required></label>
-          <label><span>Phone Number</span><input data-activation-auth-key="phone" value="${escapeHtml(activationForm.phone || "")}" placeholder="Active phone number" required></label>
           ${renderPasswordField({
     mode: activationMode,
     key: "password",
@@ -1500,7 +1508,7 @@ function renderAuth() {
             <button class="button primary" id="activate-account-submit" type="submit" ${state.busy.auth ? "disabled" : ""}>${state.busy.auth ? "Please wait..." : isDriverPortal ? "Create Free Driver Account" : "Create Free Account"}</button>
             <button class="button secondary" id="google-signup-button" type="button" ${state.busy.auth ? "disabled" : ""}>
               ${isDriverPortal ? "Continue with Google Free" : "Continue with Google Free"}
-            </button>
+            </button>${extraSocialButtons("signup")}
           </div>
         </form>
         <div class="detail-card success-soft">
@@ -1616,7 +1624,7 @@ function renderAccessSetup() {
         <div>
           <p class="eyebrow">${isDriverPortal ? "Driver Access Setup" : "Access Setup"}</p>
           <h2>Welcome, ${escapeHtml(state.account?.fullName || state.authUser?.displayName || state.authUser?.email || "Operator")}</h2>
-          <p class="lead small">Your account is ready. Complete activation to open the full Farad AI command workspace instantly.</p>
+          <p class="lead small">Your account is ready. Complete activation to open the full Farad command workspace instantly.</p>
         </div>
         <div class="top-actions">
           <button class="button secondary" id="logout-button" type="button">Sign Out</button>
@@ -1764,27 +1772,27 @@ function renderFounderAndPolicies() {
       <section class="page-shell" id="founder">
         <div class="founder-hero">
           <div class="founder-mark">
-            <img src="/logo.png" alt="Farad AI logo">
+            <img src="/logo.png" alt="Farad logo">
           </div>
-          <h1 class="founder-title">The Mind Behind Farad AI</h1>
+          <h1 class="founder-title">The Mind Behind Farad</h1>
         </div>
         <article class="panel-block page-panel narrative-card">
           <p class="policy-text">
-I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder of Prae Technologies, AI Engineer, Software Engineer, Product Builder, and the architect behind Farad AI. I hold a Bachelor of Science (B.Sc.) in Computer Science, Magna Cum Laude (High Honors), from University of the People and develop AI-powered software products for a global audience.
+I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder of Prae Autonomous Systems, AI Engineer, Software Engineer, Product Builder, and the architect behind Farad. I hold a Bachelor of Science (B.Sc.) in Computer Science, Magna Cum Laude (High Honors), from University of the People and develop AI-powered software products for a global audience.
 </p>
           <p class="policy-text">
             My journey into technology was built on persistence, reinvention, and an obsession with designing systems that solve real human problems at scale. I taught myself to master complex tools, sharpened my engineering mindset through years of deep practice, and kept building until difficult ideas became usable products.
           </p>
           <p class="policy-text">
-            Farad AI exists because movement, logistics, and delivery should feel smarter, calmer, and more coordinated. I built it to turn modern automation into something practical people can trust every day.
+            Farad exists because movement, logistics, and delivery should feel smarter, calmer, and more coordinated. I built it to turn modern automation into something practical people can trust every day.
           </p>
         </article>
         <article class="panel-block page-panel narrative-card">
           <div class="section-heading">
-            <h3>Why Farad AI?</h3>
+            <h3>Why Farad?</h3>
           </div>
           <p class="policy-text">
-            I built Farad AI because transportation and delivery should not feel chaotic, wasteful, or guess-heavy. Whether someone is moving across town, dispatching a driver, or managing premium logistics, the experience should be smooth, exact, and intelligent from start to finish.
+            I built Farad because transportation and delivery should not feel chaotic, wasteful, or guess-heavy. Whether someone is moving across town, dispatching a driver, or managing premium logistics, the experience should be smooth, exact, and intelligent from start to finish.
           </p>
         </article>
       <article class="panel-block page-panel narrative-card"><section class="founder-media" id="founder-media" aria-labelledby="founder-media-heading">
@@ -1793,7 +1801,7 @@ I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder o
     <article class="media-card">
       <p><strong>BusinessDay</strong> · <time datetime="2026-10-23">23 October 2026</time></p>
       <h3 data-historical-title>Stroke survivor resumes Computer Science degree through UoPeople</h3>
-      <p>A profile of Jeremiah Adedurin’s education and work building Prae Technologies products.</p>
+      <p>A profile of Jeremiah Adedurin’s education and work building Prae Autonomous Systems products.</p>
       <a href="https://businessday.ng/news/article/stroke-survivor-resumes-computer-science-degree-through-uopeople/" target="_blank" rel="noopener noreferrer">Read the BusinessDay feature</a>
     </article>
     <article class="media-card">
@@ -1803,7 +1811,7 @@ I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder o
       <a href="https://www.uopeople.edu/student-experience/student-life/student-stories/jeremiah-a-uopeople-student-stories/" target="_blank" rel="noopener noreferrer">Read the university story</a>
     </article>
   </div>
-  <p class="media-context">Original headlines describe the time of publication. Jeremiah is now a B.Sc. Computer Science graduate, Magna Cum Laude (High Honors), of University of the People. These features do not imply publisher endorsement of Prae Technologies or its products.</p>
+  <p class="media-context">Original headlines describe the time of publication. Jeremiah is now a B.Sc. Computer Science graduate, Magna Cum Laude (High Honors), of University of the People. These features do not imply publisher endorsement of Prae Autonomous Systems or its products.</p>
 </section></article>
 </section>
     `;
@@ -1817,12 +1825,12 @@ I am <strong>Jeremiah Adedurin</strong>, also known as Jerry Adedurin, Founder o
             <p>Last updated: 3 December 2026</p>
           </div>
 
-          <p class="policy-text"><strong>About Farad</strong></p><p class="policy-text">Farad AI helps people plan rides, transport and deliveries in their own words. It is built by Prae Technologies. Farad accepts accounts and domestic trip requests across countries. Rides and deliveries are available only where approved, available drivers have verified service areas covering both your pickup and destination. Local legal requirements and location-provider coverage also apply. Support for an international address does not promise an operating service in that country or city. No external logistics partner is connected in this release. Cross-border trips are not supported. Farad is not an emergency service or a self-driving taxi.</p>
+          <p class="policy-text"><strong>About Farad</strong></p><p class="policy-text">Farad helps people plan rides, transport and deliveries in their own words. It is built by Prae Autonomous Systems. Farad accepts accounts and domestic trip requests across countries. Rides and deliveries are available only where approved, available drivers have verified service areas covering both your pickup and destination. Local legal requirements and location-provider coverage also apply. Support for an international address does not promise an operating service in that country or city. No external logistics partner is connected in this release. Cross-border trips are not supported. Farad is not an emergency service or a self-driving taxi.</p>
           <p class="policy-text"><strong>Accounts and trip requests</strong></p><p class="policy-text">Create an account with email or Google. Drivers join free and need an authorized review before receiving requests. Check your pickup, destination, estimate and driver details. Sending a request does not confirm a trip. The assigned driver must accept first. Estimates may use straight-line distance; they are not traffic forecasts.</p>
           <p class="policy-text"><strong>Free and paid use</strong></p><p class="policy-text">Each account has a one-time free allowance of 10 messages to Farad, 6 driver searches and 2 trip requests. It does not renew. The existing USD 29 Farad plan and USD 39 Prae Ecosystem Pass are optional monthly plans with 300 messages, 150 searches and 60 requests per UTC calendar month. Paid access lasts 30 days per verified payment. Trip fares are separate. Existing subscription records and earlier usage are preserved. Optional one-time extra-use packs add the published allowances after backend payment verification, for customers and drivers on any plan. Credits are used after included allowances, do not expire or reset and do not change subscriptions. They are Farad service allowances, not Groq tokens, money or trip fares. Refund requests require support review.</p>
           <p class="policy-text"><strong>Privacy and location</strong></p><p class="policy-text">Farad uses account, trip, vehicle, payment-reference and preference records to run the service. Location and microphone access are optional. You can type a pickup instead and review a shared pickup point before using it. Driver location is shared only with trip participants while the driver chooses to share it. Sharing stops when this screen is hidden or closed. Connection or device limits can delay updates. Voice recognition may use your browser’s speech provider; you can keep typing. Firebase and Supabase process service records, and hosted checkout is provided by Flutterwave. When AI assistance is enabled, Groq may process your trip messages and proposed trip details to understand your request. Avoid sharing passwords, card details or identity documents in chat. These providers may process data outside your country. Using Farad does not mean every payment method or local transport service is available in your location.</p>
           <p class="policy-text"><strong>Maps, payments and your choices</strong></p><p class="policy-text">Optional maps use OpenStreetMap. Public landmark lookup uses Geoapify with app-wide rate limiting and caching after your confirmation. Do not submit private home addresses, personal details or exact GPS points for that lookup. Exact private pickup lookup needs a suitable separately configured provider. Hosted checkout uses Flutterwave. A browser payment message never grants access: the server must verify it. Farad does not ask you to enter card details into chat. Sounds, spoken replies, browser alerts and VR are optional and depend on your device. Standard text controls remain available.</p>
-          <p class="policy-text"><strong>Refunds, safety and support</strong></p><p class="policy-text">Refund requests go through Prae Technologies support review. A request does not issue an automatic refund. Driver payouts and emergency assistance are not connected through this release. For account, privacy, deletion, payment or trip questions, <a href="mailto:support@praetechnologies.online">contact support</a>. Contact local emergency services directly for urgent help.</p>
+          <p class="policy-text"><strong>Refunds, safety and support</strong></p><p class="policy-text">Refund requests go through Prae Autonomous Systems support review. A request does not issue an automatic refund. Driver payouts and emergency assistance are not connected through this release. For account, privacy, deletion, payment or trip questions, <a href="mailto:support@praetechnologies.online">contact support</a>. Contact local emergency services directly for urgent help.</p>
         </article>
       </section>
     `;
@@ -1835,14 +1843,21 @@ function renderUserDashboard(){return promptViews.customerFrame({name:(state.acc
 function renderDriverDashboard(){const profile=renderDriverOnboarding().replace(/(<input[^>]*id="driver-image"[^>]*)(>)/,'$1 disabled aria-label="Private uploads are not available yet"$2').replace(/(<input[^>]*id="driver-available"[^>]*)(>)/,'$1 disabled$2');return promptViews.driverFrame({name:(state.account?.fullName||state.authUser?.displayName||'driver').split(' ')[0],chat:promptViews.chat({messages:assistantUI.driverMessages,prompt:assistantUI.driverPrompt,busy:false,driver:true,pending:assistantUI.pendingAction?.driver?assistantUI.pendingAction:null,preferences:readPreferences(),voiceSupported:voiceAvailable(),voiceListening:assistantUI.voiceListening==='driver',missing:assistantUI.onboardingMissing||[]}),jobs:'<section class="support-note"><button type="button" class="text-button" data-trip-notifications>Allow trip notifications</button><p>Optional browser alerts while the app is connected. No background alerts are promised when it is closed.</p></section>'+(locationTools.state.tripId?'<section class="support-note"><p role="status">'+escapeHtml(locationTools.state.message)+'</p><button type="button" class="button secondary" data-location-stop>Stop sharing location</button></section>':'')+renderDriverTrips(),profile,extras:renderUsageSummary()+'<details class="extra-tools"><summary>Optional monthly plans</summary>'+promptViews.pricing()+'</details>',admin:renderAdminCard(),verified:state.account?.status==='verified'&&state.account?.verification?.approved===true,available:state.account?.available===true});}
 function renderApp(){
  const focused=document.activeElement,focusId=focused?.id,selection=typeof focused?.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd]:null;const page=landingPage();
- const nav='<a class="skip-link" data-skip-main href="#main-content">Skip to main content</a><header class="topbar"><a class="brand" href="#home"><img src="/logo.png" alt="Farad AI" width="42" height="42"><div><strong>Farad AI</strong><span>Travel and deliveries, made simpler.</span></div></a><button class="menu-button" id="menu-button" type="button" aria-expanded="'+Boolean(state.menuOpen)+'" aria-controls="site-nav">Menu</button><nav id="site-nav" class="'+(state.menuOpen?'open':'')+'" aria-label="Main navigation"><a href="#home">Ask Farad</a><a href="#pricing">Plans</a><a href="#driver-portal" data-portal="driver">For drivers</a><a href="#founder">About</a><a href="#policies">Policies</a>'+(state.authUser?'<button type="button" class="text-button" data-back-chat>My assistant</button>':'<button type="button" class="text-button" data-open-auth>Sign in</button>')+'</nav>'+(window.FaradTheme?.control()||'')+'</header>';
+ const nav='<a class="skip-link" data-skip-main href="#main-content">Skip to main content</a><header class="topbar"><a class="brand" href="#home"><img src="/logo.png" alt="Farad" width="42" height="42"><div><strong>Farad</strong><span>Travel and deliveries, made simpler.</span></div></a><button class="menu-button" id="menu-button" type="button" aria-expanded="'+Boolean(state.menuOpen)+'" aria-controls="site-nav">Menu</button><nav id="site-nav" class="'+(state.menuOpen?'open':'')+'" aria-label="Main navigation"><a href="#home">Ask Farad</a><a href="#pricing">Plans</a><a href="#driver-portal" data-portal="driver">For drivers</a><a href="#founder">About</a><a href="#policies">Policies</a><a href="#drivers">Meet drivers</a>'+(state.authUser?'<button type="button" class="text-button" data-back-chat>My assistant</button>':'<button type="button" class="text-button" data-open-auth>Sign in</button>')+'</nav>'+(window.FaradTheme?.control()||'')+'</header>';
  let content;if(page==='founder'||page==='policies')content=renderFounderAndPolicies();else if(page==='pricing')content=promptViews.pricing()+(state.authUser?'<button type="button" class="button secondary" data-back-chat>Back to my assistant</button>':assistantUI.showAuth?renderAuth():'');else if(state.authUser&&state.account)content=isDriver()?renderDriverDashboard():renderUserDashboard();else content=renderLanding()+(assistantUI.showAuth?renderAuth():'<section class="auth-welcome"><p>Start with a one-time free allowance. Your trips and payments always need your approval.</p><button class="button secondary" type="button" data-open-auth>Sign in or create an account</button></section>');
- app.innerHTML='<div class="shell">'+nav+(state.alert?renderAlert():'')+'<main id="main-content" tabindex="-1">'+content+'</main><footer class="footer"><span>&copy; 2026 Prae Technologies. All rights reserved.</span><span><a href="#founder">Founder and media</a> · <a href="#policies">Terms, privacy and refunds</a> · <a href="mailto:support@praetechnologies.online">Get support</a></span></footer></div>';
+ app.dataset.accountUid=state.authUser?.uid||'';app.innerHTML='<div class="shell">'+nav+(state.alert?renderAlert():'')+'<main id="main-content" tabindex="-1">'+content+'</main><footer class="footer"><span>&copy; 2026 Prae Autonomous Systems. All rights reserved.</span><span><a href="#founder">Founder and media</a> · <a href="#policies">Terms, privacy and refunds</a> · <a href="mailto:support@praetechnologies.online">Get support</a></span></footer></div>';
  if(window.env?.FARAD_STAGE_MODE===true){const notice=document.createElement('aside');notice.className='staging-notice';notice.setAttribute('role','note');notice.textContent='Private staging preview. Test customers, driver and estimates only. No real ride, delivery or payment. Use Maryland Mall, Lagos and Ikeja City Mall, Lagos for the test route.';if(state.authUser){const test=document.createElement('button');test.type='button';test.id='run-staging-checks';test.className='button secondary';test.textContent=assistantUI.stageChecking?'Checking sandbox…':'Run isolated sandbox checks';test.disabled=Boolean(assistantUI.stageChecking);notice.append(document.createElement('br'),test);const output=document.createElement('pre');output.id='staging-check-results';output.setAttribute('role','status');output.textContent=assistantUI.stageResults||'';notice.append(output);}app.prepend(notice);}
- wireEvents();if(focusId){const focus=document.getElementById(focusId);if(focus){focus.focus({preventScroll:true});if(selection)try{focus.setSelectionRange(...selection);}catch{}}}
+ if(page==='drivers'){document.querySelector('#main-content').replaceChildren(driverHighlights());}wireEvents();mountImmersiveControls(document.querySelector('#main-content'));if(focusId){const focus=document.getElementById(focusId);if(focus){focus.focus({preventScroll:true});if(selection)try{focus.setSelectionRange(...selection);}catch{}}}
 }
 function wireEvents() {
   promptController.wire();
+  document.querySelector('[data-account-settings]')?.addEventListener('click',()=>openAccountSettings().catch(()=>setAlert('error','Settings could not open. Please sign in again.')));
+  document.querySelectorAll('[data-social-provider]').forEach(button=>button.addEventListener('click',async()=>{
+   const name=button.dataset.socialProvider,intent=button.dataset.socialIntent;state.busy.auth=true;
+   const role=state.roleView.startsWith('driver')?'driver':'user';render();
+   try{const result=await signInWithSocialFlow(name,{role,intent});if(result?.user){await hydrateSession(result.user);setAlert('success','You’re signed in.');}}
+   catch(error){setAlert('error',socialAuthMessage(error));}finally{state.busy.auth=false;render();}
+  }));
   document.querySelector('#run-staging-checks')?.addEventListener('click',async()=>{if(assistantUI.stageChecking)return;assistantUI.stageChecking=true;assistantUI.stageResults='Checking the deployed isolated environment…';render();try{const {runStagingChecks}=await import('./prompt/staging-checks.js');const result=await runStagingChecks(faradRequest,text=>{assistantUI.stageResults=text;const output=document.querySelector('#staging-check-results');if(output)output.textContent=text;});assistantUI.stageResults+=(result.passed?'\nAll non-payment sandbox checks passed.':'');}catch(error){assistantUI.stageResults+='\nStopped: '+error.message;}finally{assistantUI.stageChecking=false;await hydrateSession(state.authUser);render();}});
   document.querySelector('[data-location-find]')?.addEventListener('click',()=>locationTools.locate());
   document.querySelector('[data-location-use]')?.addEventListener('click',()=>{
@@ -1861,7 +1876,7 @@ function wireEvents() {
     render();
   });
   document.querySelector('#cancel-current-trip')?.addEventListener('click', async () => {
-    if (!window.confirm('Cancel this booking request? Refunds, if applicable, require separate support review.')) return;
+    if (!await confirmAction('Cancel this booking request? Refunds, if applicable, require separate support review.')) return;
     try {
       await updateTripLifecycle(state.currentTrip.id, {
         status: 'cancelled'
@@ -1872,7 +1887,7 @@ function wireEvents() {
     }
   });
   document.querySelector('#request-refund')?.addEventListener('click', async () => {
-    if (!window.confirm('Send a refund-review request to support? This does not issue a refund.')) return;
+    if (!await confirmAction('Send a refund-review request to support? This does not issue a refund.')) return;
     try {
       const r = await faradRequest('/bookings/' + encodeURIComponent(state.currentTrip.id) + '/refund', {});
       await refreshCurrentTrip();
@@ -1903,7 +1918,7 @@ function wireEvents() {
   });
   document.querySelector('#driver-review-form')?.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!window.confirm('Save this independently verified driver review?')) return;
+    if (!await confirmAction('Save this independently verified driver review?')) return;
     const data = new FormData(event.currentTarget);
     try {
       await faradRequest('/drivers/review', {
@@ -2070,7 +2085,7 @@ function wireEvents() {
   document.querySelector("#revoke-api-token")?.addEventListener("click", revokeApiToken);
   document.querySelectorAll(".trip-status").forEach(button => {
     button.addEventListener("click", async () => {
-      if (!window.confirm('Confirm this booking status change?')) return;
+      if (!await confirmAction('Confirm this booking status change?')) return;
       try {
         await updateTripLifecycle(button.getAttribute('data-trip-id'), {
           status: button.getAttribute('data-status')
@@ -2185,13 +2200,13 @@ async function refreshCurrentTrip() {
 async function handleCreditCheckout(packId){
   const pack=state.subscription.creditPacks?.packs?.[packId];
   if(!state.authUser||!state.subscription.creditPacks?.enabled||!pack){setAlert('info','Extra-use checkout is not available yet. Your existing plan is unchanged.');return;}
-  if(!window.confirm('Buy one Farad extra-use pack for USD '+pack.priceUsd+'? It adds '+pack.credits.aiCommands+' messages, '+pack.credits.driverSearches+' searches and '+pack.credits.dispatches+' trip requests after server verification. No subscription is started or changed.'))return;
+  if(!await confirmAction('Buy one Farad extra-use pack for USD '+pack.priceUsd+'? It adds '+pack.credits.aiCommands+' messages, '+pack.credits.driverSearches+' searches and '+pack.credits.dispatches+' trip requests after server verification. No subscription is started or changed.'))return;
   state.busy.payment=true;render();try{await openCreditCheckout(packId);}catch(error){setAlert('error',error.message);}finally{state.busy.payment=false;render();}
 }
 async function handleSubscriptionCheckout(productTier = PRODUCT_TIER) {
   if(!state.authUser){assistantUI.showAuth=true;assistantUI.showPlans=true;state.roleView='user-login';window.location.hash='home';setAlert('info','Sign in to choose your monthly plan.');return;}
   const plan=planConfiguration[productTier];if(!plan?.purchasable){setAlert('error','Choose a current monthly plan.');return;}
-  if(!window.confirm('Subscribe to '+plan.name+' for USD '+plan.priceUsd+' for '+plan.accessDays+' days? Flutterwave will handle checkout, and the server must verify payment.'))return;
+  if(!await confirmAction('Subscribe to '+plan.name+' for USD '+plan.priceUsd+' for '+plan.accessDays+' days? Flutterwave will handle checkout, and the server must verify payment.'))return;
   state.busy.payment = true;
   render();
   try {
@@ -2367,7 +2382,7 @@ async function handleActivationDecision(requestId, decision) {
 async function handleTripPayment() {
   const t = state.currentTrip;
   if (!t || state.busy.payment) return;
-  if (!window.confirm('Approve payment of ' + formatCurrency(t.quote?.totalUsd || 0) + ' for this completed, driver-confirmed booking?')) return;
+  if (!await confirmAction('Approve payment of ' + formatCurrency(t.quote?.totalUsd || 0) + ' for this completed, driver-confirmed booking?')) return;
   state.busy.payment = true;
   render();
   try {
@@ -2389,7 +2404,9 @@ window.addEventListener('farad-usage',event=>{state.subscription={...state.subsc
 window.addEventListener("hashchange", () => {
   if (landingPage() === "driver-portal") {
     assistantUI.portal = "driver";
+    rememberPreferredRole('driver');
     if (!state.authUser) state.roleView = "driver-login";
+    else { assistantUI.showAuth=true; state.roleView='driver-login'; hydrateSession(state.authUser); return; }
   }
   render();
 });
@@ -2473,7 +2490,7 @@ function intentFromDraft() {
 async function shareTripLocation(tripId) {
  const trip=state.trips.find(t=>t.id===tripId);
  if(!trip||trip.driverUid!==(state.account?.uid||state.authUser?.uid)||!['confirmed','en_route','arrived','in_transit'].includes(trip.status)){setAlert('info','Location sharing is available only to the assigned driver on a confirmed active trip.');return;}
- if(!window.confirm('Share your live location with this trip’s participants while this screen stays open? You can stop at any time.'))return;
+ if(!await confirmAction('Share your live location with this trip’s participants while this screen stays open? You can stop at any time.'))return;
  locationTools.start(tripId);
 }
 window.addEventListener('pagehide',()=>{locationTools.stop();stopTripSubscription();});

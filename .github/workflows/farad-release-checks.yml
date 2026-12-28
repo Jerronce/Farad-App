@@ -7,6 +7,7 @@ on:
       - 'public/**'
       - 'functions/logistics/**'
       - 'workers/**'
+      - 'web-guest/**'
       - 'netlify/**'
       - 'scripts/**'
       - 'tests/**'
@@ -33,6 +34,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Credential-free business and interface contracts
         run: node --test tests/beta.test.cjs tests/beta-adapter.test.mjs tests/groq.test.cjs tests/api-response.test.mjs tests/payment-return.test.cjs tests/credits.test.cjs tests/logistics.test.cjs tests/theme.test.cjs tests/conversation.test.cjs tests/lifetime-usage.test.cjs tests/location.test.cjs tests/photon.test.cjs tests/geoapify.test.cjs tests/auth.test.cjs tests/staging.test.cjs tests/payment-staging.test.cjs tests/staging-checks.test.cjs
+      - name: Separate website introductions and phone-headset contracts
+        run: node --test web-guest/service.test.cjs web-guest/runtime.test.mjs web-guest/browser.test.mjs tests/phone-headset.test.mjs tests/headset-input.test.cjs
       - run: npm run build
       - run: npm run build:worker
       - run: npm run build:netlify

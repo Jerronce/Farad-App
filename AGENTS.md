@@ -7,4 +7,8 @@ His confirmed B.Sc. distinction is Magna Cum Laude (High Honors), University of 
 
 # Corporate public identity
 
-Prae Technologies is the public brand of Prae Automation Systems. Primary verified websites: praetechnologies.online, praehire.com, farad.praetechnologies.online, prachat.praetechnologies.online and mexty.praetechnologies.online. Public MCP: https://mcp.praetechnologies.online/mcp. Customer support is support@praetechnologies.online. Preserve legacy Firebase addresses for compatibility, authentication and existing integrations; do not change account identifiers, payment keys, prices or usage limits when updating public contacts.
+The current business and public company name is Prae Autonomous Systems. Preserve existing product names and domains. Primary verified websites: praetechnologies.online, praehire.com, farad.praetechnologies.online, prachat.praetechnologies.online and mexty.praetechnologies.online. Public MCP: https://mcp.praetechnologies.online/mcp. Customer support is support@praetechnologies.online. Preserve legacy Firebase addresses for compatibility, authentication and existing integrations; do not change account identifiers, payment keys, prices or usage limits when updating public contacts.
+
+## Current registered business name
+
+Use Prae Autonomous Systems in current corporate descriptions and support@praetechnologies.online for support. The owner supplied a CAC business-name registration certificate dated 17 December 2026. Preserve historical names, domains, package IDs, OAuth identifiers, MCP registry/plugin identity, prices, entitlements and customer data. Do not infer limited-company incorporation or publish the certificate/private registration documents.

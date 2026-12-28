@@ -57,7 +57,7 @@ export function makeRuntime(env,{store:providedStore,authorizationStore:provided
   const runtime={rate,answer,health,product,concierge};
   const oauth=createOAuth({store:authStore,verifyFirebase,lookupUser,issuer,resource,clock});
   const apiKeyHashes=String(env.MCP_API_KEY_SHA256||'').split(',').map(x=>x.trim()).filter(Boolean);
-  return {handler:createGateway({runtime,oauth,resource,issuer,consentPage,domainTransport:domain,apiKeyHashes,testOnly:stage}),runtime,oauth,store,resource,issuer};
+  return {handler:createGateway({runtime,oauth,resource,issuer,consentPage,domainTransport:domain,apiKeyHashes,testOnly:stage,verifyFirebase}),runtime,oauth,store,resource,issuer};
 }
 export async function verifiedProductToken(result,uid,verify){if(!result.idToken||result.isNewUser===true)fail(503,'ACCOUNT_UNAVAILABLE','The product identity could not be confirmed.');let verified;try{verified=await verify(result.idToken);}catch{fail(503,'ACCOUNT_UNAVAILABLE','The product identity signature could not be confirmed.');}if(verified.uid!==uid)fail(503,'ACCOUNT_UNAVAILABLE','The product identity did not match this account.');return result.idToken;}
 export function pickAccount(data){if(!data)return {};return {planId:data.planId,planName:data.planName,limit:data.limit,used:data.used,remaining:data.remaining,period:data.period,subscription:data.subscription?{status:data.subscription.status,expiresAt:data.subscription.expiresAt}:null};}

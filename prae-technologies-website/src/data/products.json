@@ -106,32 +106,5 @@
       "profile",
       "knowledge"
     ]
-  },
-  {
-    "id": "jerryai",
-    "name": "JerryAI",
-    "tagline": "Your private AI career assistant.",
-    "status": "Private",
-    "href": null,
-    "public": false,
-    "theme": "cyan",
-    "mark": "JA",
-    "logo": "/assets/products/jerryai.svg",
-    "hero": "/assets/products/heroes/jerryai.jpg",
-    "accentName": "Career intelligence",
-    "description": "JerryAI is a private career assistant for job discovery, resume tailoring, interview preparation, application tracking, and careful desktop automation with human approval. It is not publicly accessible.",
-    "features": [
-      "Intelligent job search",
-      "Resume tailoring",
-      "Desktop Agent",
-      "Career Coach",
-      "ATS automation",
-      "Interview preparation"
-    ],
-    "artwork": [
-      "career graph",
-      "approval gate",
-      "CV engine"
-    ]
   }
 ]

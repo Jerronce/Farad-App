@@ -12,6 +12,15 @@ allprojects {
     }
 }
 
+// Keep the existing Android project, but publish outputs where Flutter looks
+// for APK/AAB files. The old root used Android's default nested build folder.
+val sharedBuildDirectory = rootProject.layout.projectDirectory.dir("../build")
+rootProject.layout.buildDirectory.set(sharedBuildDirectory)
+subprojects {
+    layout.buildDirectory.set(sharedBuildDirectory.dir(name))
+    evaluationDependsOn(":app")
+}
+
 tasks.register("clean", Delete::class) {
-    delete(rootProject.buildDir)
+    delete(rootProject.layout.buildDirectory)
 }

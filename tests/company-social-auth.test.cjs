@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const load=()=>import('../prae-technologies-website/src/social-auth.js');
+test('the corporate hub shares Farad supported provider names and enables only audited methods',async()=>{const m=await load();assert.deepEqual(m.companyProviders({enabledProviders:['google.com']}).map(p=>p.label),['Google']);assert.deepEqual(m.companyProviders({enabledProviders:['facebook.com','github.com','twitter.com','microsoft.com']}).map(p=>p.label),['Microsoft','GitHub','Facebook','X']);});
+test('corporate Apple requests name/email while provider errors never echo raw secrets',async()=>{const m=await load();class Provider{constructor(id){this.id=id;this.scopes=[];}addScope(s){this.scopes.push(s);}}const p=m.appleProvider({OAuthProvider:Provider});assert.equal(p.id,'apple.com');assert.deepEqual(p.scopes,['email','name']);assert.doesNotMatch(m.providerError({message:'private-secret-value'}),/private-secret/);});

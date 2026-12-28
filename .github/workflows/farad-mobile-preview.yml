@@ -1,0 +1,111 @@
+name: Farad native preview
+on:
+  push:
+    branches: [codex/farad-mobile-auth-20261213]
+    paths: ['lib/main.dart', 'lib/mobile/**', 'test/mobile/**', 'pubspec.yaml', 'pubspec.lock', 'android/**', 'ios/**', 'assets/mobile/**', '.github/workflows/farad-mobile-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: farad-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    # Standard hosted runner on this PUBLIC repository. No paid/larger runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verified official Flutter SDK (cloud runner only)
+        run: |
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.7-stable.tar.xz -o "$RUNNER_TEMP/flutter.tar.xz"
+          printf '%s  %s\n' '2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93' "$RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+      - name: Resolve native dependencies on the runner, not the owner's data connection
+        run: flutter pub get
+      - name: Analyze native release entry point
+        run: flutter analyze lib/mobile test/mobile
+      - name: Native behavior and accessibility layout tests
+        run: flutter test test/mobile --reporter expanded --timeout 2m
+      - name: Preserve independently validated native screenshots and dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: farad-native-ui-evidence
+          path: |
+            mobile-screenshots/*.png
+            pubspec.lock
+          retention-days: 1
+          compression-level: 0
+      - name: Build review-only Android App Bundle (unsigned)
+        run: flutter build appbundle --release --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=play
+      - name: Build optimized preview APKs (debug certificate, not store releases)
+        env:
+          FARAD_PREVIEW_SIGNING: 'true'
+        run: flutter build apk --release --split-per-abi --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=preview
+      - name: Save bounded review artifacts
+        run: |
+          mkdir -p mobile-preview
+          cp build/app/outputs/bundle/release/*.aab mobile-preview/
+          cp build/app/outputs/flutter-apk/app-*-release.apk mobile-preview/
+          cp pubspec.lock mobile-preview/resolved-pubspec.lock
+          cp mobile-screenshots/*.png mobile-preview/
+          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -name apksigner | sort -V | tail -1)
+          test -n "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs mobile-preview/app-arm64-v8a-release.apk > mobile-preview/PREVIEW_CERTIFICATE.txt
+          sha256sum mobile-preview/*.apk mobile-preview/*.aab mobile-preview/*.png mobile-preview/resolved-pubspec.lock mobile-preview/PREVIEW_CERTIFICATE.txt > mobile-preview/SHA256SUMS.txt
+          du -b mobile-preview/*
+          test $(du -sb mobile-preview | cut -f1) -lt 200000000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-preview-arm64
+          path: mobile-preview/app-arm64-v8a-release.apk
+          retention-days: 1
+          compression-level: 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-preview-armv7
+          path: mobile-preview/app-armeabi-v7a-release.apk
+          retention-days: 1
+          compression-level: 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-review-unsigned-bundle
+          path: mobile-preview/*.aab
+          retention-days: 1
+          compression-level: 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farad-native-review-evidence
+          path: |
+            mobile-preview/*.png
+            mobile-preview/*.txt
+            mobile-preview/resolved-pubspec.lock
+          retention-days: 1
+          compression-level: 0
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verified official Flutter SDK (Mac cloud runner only)
+        run: |
+          test "$(uname -m)" = arm64
+          curl -fL --retry 2 https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.38.7-stable.zip -o "$RUNNER_TEMP/flutter.zip"
+          printf '%s  %s\n' '3190888b429cac26ba19b0e1d27db9ba42fb12e7eb2ee3c40bd70d976020126f' "$RUNNER_TEMP/flutter.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/flutter.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: Compile iOS without signing or submitting to Apple
+        run: flutter build ios --release --no-codesign --target lib/mobile/main.dart --dart-define=FARAD_STORE_CHANNEL=apple
+      # No IPA or store upload: owner signing, Apple provider and billing are pending.

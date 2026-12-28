@@ -51,6 +51,7 @@ function createHandler({
           externalSupplierConfigured: false
         });
       }
+      if(route==='/drivers/highlights'&&req.method==='GET'){status=200;return res.status(status).json({ok:true,...await service.highlights()});}
       if (req.method === 'POST' && (!String(req.headers['content-type'] || '').startsWith('application/json') || Buffer.byteLength(JSON.stringify(req.body || {})) > 16384)) throw new Fault(400, 'INVALID_BODY', 'Use a JSON request smaller than 16 KB.');
       const body = req.body || {};
       if (typeof body !== 'object' || Array.isArray(body)) throw new Fault(400, 'INVALID_BODY', 'Expected a JSON object.');
@@ -97,10 +98,12 @@ function createHandler({
         email: decoded.email || '',
         emailVerified: decoded.email_verified === true,
         name: decoded.name || '',
+        picture: decoded.picture || '',
         admin: decoded.admin === true
       });
       await service.rate(actor);
       let result;
+      if(route==='/drivers/public-profile'&&req.method==='POST'){result=await service.publicProfile(actor,body);status=200;return res.status(status).json({ok:true,...result});}
       if(route==='/staging/account'&&req.method==='POST'&&typeof service.stagingAccount==='function'){result={account:await service.stagingAccount(actor,body.role)};} else if (route === '/intent' && req.method === 'POST') {
         const local = extractIntent(body.message, body.previous, Date.now(), body.answerTo);
         result = local;
