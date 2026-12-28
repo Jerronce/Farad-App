@@ -1,0 +1,123 @@
+name: Farad canonical native migration review
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: farad-canonical-native-10085
+  cancel-in-progress: false
+env:
+  REVIEW_TAG: farad-canonical-2.3.0-b10085-review
+jobs:
+  build:
+    if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/release/farad-canonical-native-20261228'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ecab73ea4be75175e79ccffdb7992845f2449491
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: stable
+          cache: true
+      - name: Apply pinned private draft source and remove inactive Firebase plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = ecab73ea4be75175e79ccffdb7992845f2449491
+          test "$(gh release view "$REVIEW_TAG" --json isDraft --jq .isDraft)" = true
+          gh release download "$REVIEW_TAG" --pattern farad-native-planning-review.patch --dir "$RUNNER_TEMP/farad-review-input"
+          node - <<'JS'
+          const fs=require('node:fs'),p=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');
+          const patch=fs.readFileSync(p.join(process.env.RUNNER_TEMP,'farad-review-input/farad-native-planning-review.patch'));
+          if(crypto.createHash('sha256').update(patch).digest('hex')!=='3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d')throw Error('PINNED_PATCH_REQUIRED');
+          cp.execFileSync('git',['apply','--check','-'],{input:patch});cp.execFileSync('git',['apply','-'],{input:patch});
+          const pub=fs.readFileSync('pubspec.yaml','utf8');
+          fs.writeFileSync('pubspec.yaml',pub.replace(/^  (?:firebase_core|firebase_auth|cloud_firestore|firebase_storage|google_sign_in):.*\r?\n/gm,'').replace(/^    - lib\/mobile\/public-auth\.json\r?\n/gm,''));
+          for(const file of ['android/app/build.gradle.kts','android/settings.gradle.kts'])fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace(/^.*id\("com\.google\.gms\.google-services"\).*\r?\n/gm,''));
+          for(const file of ['ios/Runner.xcodeproj/project.pbxproj','macos/Runner.xcodeproj/project.pbxproj'])if(fs.existsSync(file))fs.writeFileSync(file,fs.readFileSync(file,'utf8').split(/\r?\n/).filter(x=>!x.includes('GoogleService-Info.plist')).join('\n'));
+          JS
+      - name: Analyze, test and verify Firebase-free dependency resolution
+        run: |
+          flutter pub get
+          flutter analyze lib/mobile/canonical_review_client.dart lib/mobile/canonical_review_main.dart test/canonical_review_client_test.dart test/canonical_review_widget_test.dart
+          flutter test test/canonical_review_client_test.dart test/canonical_review_widget_test.dart
+          flutter pub deps --json > "$RUNNER_TEMP/farad-dependencies.json"
+          node - <<'JS'
+          const fs=require('node:fs'),p=require('node:path'),d=JSON.parse(fs.readFileSync(p.join(process.env.RUNNER_TEMP,'farad-dependencies.json')));
+          if(d.packages.some(x=>/^(firebase_|cloud_firestore|google_sign_in)/.test(x.name)))throw Error('FIREBASE_DEPENDENCY_REMAINS');
+          fs.mkdirSync('review-packages',{recursive:true});fs.copyFileSync('pubspec.lock','review-packages/canonical-pubspec.lock');
+          fs.writeFileSync('review-packages/'+process.platform+'-BUILD_STATUS.json',JSON.stringify({source:'ecab73ea4be75175e79ccffdb7992845f2449491',nativePatchSha256:'3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d',version:'2.3.0+10085',firebaseDependencies:false,reviewOnly:true,physicalDeviceTested:false,storeApproved:false,fullNativeParity:false,livePayments:false,realDispatch:false},null,2));
+          JS
+      - name: Original Android release signing and packages
+        if: runner.os == 'Linux'
+        env:
+          ORIGINAL_KEYSTORE: ${{ secrets.PRAE_FARAD_ANDROID_KEYSTORE_B64 }}
+          FARAD_UPLOAD_STORE_PASSWORD: ${{ secrets.PRAE_FARAD_ANDROID_STORE_PASSWORD }}
+          FARAD_UPLOAD_KEY_PASSWORD: ${{ secrets.PRAE_FARAD_ANDROID_STORE_PASSWORD }}
+          FARAD_UPLOAD_KEY_ALIAS: ${{ secrets.PRAE_FARAD_ANDROID_KEY_ALIAS }}
+          FARAD_CANONICAL_PUBLIC_KEY: ${{ secrets.PRAE_FARAD_CANONICAL_PUBLIC_KEY }}
+        run: |
+          export FARAD_UPLOAD_STORE_FILE="$RUNNER_TEMP/farad-original-upload.p12"
+          trap 'rm -f "$FARAD_UPLOAD_STORE_FILE"' EXIT
+          node -e "require('fs').writeFileSync(process.env.FARAD_UPLOAD_STORE_FILE,Buffer.from(process.env.ORIGINAL_KEYSTORE,'base64'),{mode:0o600})"
+          keytool -exportcert -keystore "$FARAD_UPLOAD_STORE_FILE" -alias "$FARAD_UPLOAD_KEY_ALIAS" -storepass:env FARAD_UPLOAD_STORE_PASSWORD -file "$RUNNER_TEMP/farad-original.cer"
+          node -e "const fs=require('fs'),crypto=require('crypto'),p=require('path');const cert=new crypto.X509Certificate(fs.readFileSync(p.join(process.env.RUNNER_TEMP,'farad-original.cer')));if(cert.fingerprint256.replaceAll(':','')!=='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC')throw Error('ORIGINAL_SIGNER_MISMATCH')"
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          flutter build appbundle --release --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk review-packages/Farad-2.3.0-b10085-Android-arm64-REVIEW.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk review-packages/Farad-2.3.0-b10085-Android-armv7-REVIEW.apk
+          cp build/app/outputs/bundle/release/app-release.aab review-packages/Farad-2.3.0-b10085-Android-REVIEW.aab
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for APK in review-packages/*.apk; do "$SIGNER" verify --verbose --print-certs "$APK" | tee "$APK.signature.txt"; grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$APK.signature.txt"; done
+          jarsigner -verify review-packages/*.aab | tee review-packages/AAB-verification.txt
+          grep -q 'jar verified' review-packages/AAB-verification.txt
+      - name: Windows compilation; no public signing claim
+        if: runner.os == 'Windows'
+        env:
+          FARAD_CANONICAL_PUBLIC_KEY: ${{ secrets.PRAE_FARAD_CANONICAL_PUBLIC_KEY }}
+        run: |
+          flutter build windows --release --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          powershell -NoProfile -Command 'Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath review-packages/Farad-2.3.0-b10085-Windows-UNSIGNED-REVIEW.zip'
+      - name: Apple compilation; no paid identity or signing
+        if: runner.os == 'macOS'
+        env:
+          FARAD_CANONICAL_PUBLIC_KEY: ${{ secrets.PRAE_FARAD_CANONICAL_PUBLIC_KEY }}
+        run: |
+          flutter build ios --release --no-codesign --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app review-packages/Farad-2.3.0-b10085-iOS-UNSIGNED-REVIEW.zip
+          flutter build macos --release --config-only --build-name 2.3.0 --build-number 10085 --target lib/mobile/canonical_review_main.dart --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=true --dart-define=FARAD_CANONICAL_PUBLIC_KEY="$FARAD_CANONICAL_PUBLIC_KEY"
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos-canonical CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=$(find build/macos-canonical/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" review-packages/Farad-2.3.0-b10085-macOS-UNSIGNED-REVIEW.zip
+      - name: Save private draft assets, never publish or change download links
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$REVIEW_TAG" --json isDraft --jq .isDraft)" = true
+          node - <<'JS'
+          const fs=require('node:fs'),c=require('node:crypto');if(!fs.existsSync('review-packages'))process.exit(0);
+          const files=fs.readdirSync('review-packages').filter(x=>/\.(apk|aab|zip)$/.test(x)).map(name=>({name,bytes:fs.statSync('review-packages/'+name).size,sha256:c.createHash('sha256').update(fs.readFileSync('review-packages/'+name)).digest('hex')}));fs.writeFileSync('review-packages/'+process.platform+'-ARTIFACTS.json',JSON.stringify(files,null,2));
+          JS
+          if [ -d review-packages ]; then gh release upload "$REVIEW_TAG" review-packages/* --clobber; fi
+
