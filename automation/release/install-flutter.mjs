@@ -19,7 +19,7 @@ const [url,hash,type]=spec,file=path.join(process.env.RUNNER_TEMP,'prae-flutter.
 execFileSync('curl',['-fL','--retry','2',url,'-o',file],{stdio:'inherit'});
 if(sha(fs.readFileSync(file))!==hash)throw Error('Flutter SDK checksum mismatch');
 if(type==='tar')execFileSync('tar',['-xJf',file,'-C',process.env.RUNNER_TEMP]);
-else if(process.platform==='win32')execFileSync('tar',['-xf',file,'-C',process.env.RUNNER_TEMP]);
+else if(process.platform==='win32')execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','Expand-Archive -LiteralPath $env:PRAE_FLUTTER_ARCHIVE -DestinationPath $env:RUNNER_TEMP -Force'],{stdio:'inherit',env:{...process.env,PRAE_FLUTTER_ARCHIVE:file}});
 else execFileSync('unzip',['-q',file,'-d',process.env.RUNNER_TEMP]);
 fs.appendFileSync(process.env.GITHUB_PATH,path.join(process.env.RUNNER_TEMP,'flutter','bin')+'\n');
 fs.appendFileSync(process.env.GITHUB_ENV,'FLUTTER_ROOT='+path.join(process.env.RUNNER_TEMP,'flutter')+'\n');

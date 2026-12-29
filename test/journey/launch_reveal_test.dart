@@ -10,7 +10,13 @@ void main() {
     expect(find.byKey(const Key('farad-launch-brand')), findsOneWidget);
     await tester.tap(find.text('Planner'));
     expect(taps, 1);
-    await tester.pump(const Duration(milliseconds: 380));
+    // The first ticker frame establishes the epoch in the test clock.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    final fade = tester.widget<FadeTransition>(find.byKey(const Key('farad-launch-brand')));
+    expect(fade.opacity.value, lessThan(1));
+    expect(fade.opacity.value, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(find.byKey(const Key('farad-launch-brand')), findsNothing);
     expect(find.text('Planner'), findsOneWidget);
