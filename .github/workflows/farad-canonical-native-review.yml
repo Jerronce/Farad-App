@@ -1,4 +1,4 @@
-name: Farad member read-only 13090 guarded private signing
+name: Farad direct native 13092 guarded private signing
 on:
   workflow_dispatch:
     inputs:
@@ -7,18 +7,18 @@ on:
         type: choice
         options:
           - validate
-          - member-readonly-signed-review
+          - direct-native-signed-review
         default: validate
         required: true
       confirmation:
-        description: MEMBER_READONLY_PRIVATE_TEST_ONLY (signed mode only; parent approval required)
+        description: DIRECT_NATIVE_PRIVATE_TEST_ONLY (signed mode only; parent approval required)
         type: string
         required: false
         default: ''
 permissions:
   contents: read
 concurrency:
-  group: farad-member-readonly-13090-guarded-review
+  group: farad-member-readonly-13092-guarded-review
   cancel-in-progress: false
 env:
   GH_REPO: Jerronce/Farad-App
@@ -29,6 +29,8 @@ env:
   LEGACY_SHA: 3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d
   FLUTTER_SHA: 2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93
   PATCH_DRAFT: farad-native-2.3.1-b13090-member-readonly-verification
+  DIRECT_DRAFT: farad-native-2.3.1-b13092-direct-native-verification
+  DIRECT_OVERLAY_SHA: d9ef833c81dc6224e44a23c2e5c625e7413bc3fca04f5c60a689d4666c0ff8de
   PATCH_SHA: 80fd6e02b0088e8094350e1a6f315d60ccd1e1b3838cff2e21d9042ee6d00e64
   ANIMATION_SHA: e50834ffe8a353020fcc31f7a8cd340118c5a66f0530696783c1ef348704a1eb
   FALLBACK_SHA: 6ec1d16db38bebe02881832732d10af7fe94f711ffd75676910f221ab4a8415c
@@ -49,7 +51,7 @@ jobs:
           CONFIRM: ${{ inputs.confirmation }}
         run: |
           set -euo pipefail
-          case "$MODE" in validate) ;; member-readonly-signed-review) test "$CONFIRM" = MEMBER_READONLY_PRIVATE_TEST_ONLY ;; *) exit 1;; esac
+          case "$MODE" in validate) ;; direct-native-signed-review) test "$CONFIRM" = DIRECT_NATIVE_PRIVATE_TEST_ONLY ;; *) exit 1;; esac
           test "$PRODUCTION_SCOPE_READY" = false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -194,6 +196,56 @@ jobs:
           assert 'Duration(milliseconds: 1050)' in (root/'lib/mobile/farad_launch_update.dart').read_text()
           print('Exact member-only source, original signer and animation verified.')
           PY
+      - name: Apply exact private disabled direct native source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$DIRECT_DRAFT" --json isDraft --jq .isDraft)" = true
+          gh release download "$DIRECT_DRAFT" --pattern production-direct-native-disabled-overlay.json --dir "$RUNNER_TEMP/farad-input"
+          printf '%s  %s\n' "$DIRECT_OVERLAY_SHA" "$RUNNER_TEMP/farad-input/production-direct-native-disabled-overlay.json" | sha256sum -c -
+          cat > "$RUNNER_TEMP/farad-input/apply-direct-overlay.py" <<'PY'
+          #!/usr/bin/env python3
+          """Source-only portable direct-native overlay installer. Does not enable auth or sign."""
+          import hashlib,json,pathlib,subprocess,sys,xml.etree.ElementTree as E
+          root=pathlib.Path(sys.argv[1]).resolve(); raw=pathlib.Path(sys.argv[2]).read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='d9ef833c81dc6224e44a23c2e5c625e7413bc3fca04f5c60a689d4666c0ff8de'
+          assert subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()=='ecab73ea4be75175e79ccffdb7992845f2449491'
+          d=json.loads(raw)
+          assert d['schema']==1 and d['sourceCommit']=='9e8992298f23b6fa83085aba168475d5765a882e'
+          assert d['package']=='com.example.farad' and d['originalSigner']=='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC'
+          assert d['versionName']=='2.3.1' and d['proposedVersionCode']==13092
+          assert d['directPasskeyEnabled'] is False and d['directTotpEnabled'] is False and d['providerPublishableKeyConfigured'] is False
+          assert set(d['files'])==set(["android/app/build.gradle.kts","android/app/src/main/AndroidManifest.xml","android/app/src/main/kotlin/com/example/farad/MainActivity.kt","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberDirectAuthBridge.java","android/app/src/main/kotlin/com/example/farad/nativeauth/NativeDirectFlow.java","android/app/src/main/res/values/farad_direct_asset_statements.xml","android/app/src/test/java/com/example/farad/nativeauth/NativeDirectFlowTest.java","lib/mobile/direct_member_sign_in.dart","lib/mobile/farad_launch_update.dart","lib/mobile/local_journey.dart","lib/mobile/member_review_main.dart","lib/mobile/member_workspace.dart","lib/mobile/platform_direct_member_gateway.dart","test/canonical_review_widget_test.dart","test/farad_launch_update_test.dart","test/member_workspace_test.dart","test/platform_direct_member_gateway_test.dart"])
+          def sha256(x):return hashlib.sha256(x).hexdigest()
+          # Exactly the 13090 read-only animated base source must have been composed first.
+          for rel,v in d['files'].items():
+           p=root/rel
+           assert p.resolve().is_relative_to(root) and not p.is_symlink()
+           assert set(v)=={'before','after','content'}
+           if v['before'] is None:assert not p.exists(),rel
+           else:assert sha256(p.read_bytes())==v['before'],rel
+           assert sha256(v['content'].encode('utf-8'))==v['after'],rel
+          for rel,v in d['files'].items():
+           p=root/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(v['content'].encode('utf-8'))
+           assert sha256(p.read_bytes())==v['after'],rel
+          a='{http://schemas.android.com/apk/res/android}'
+          m=E.parse(root/'android/app/src/main/AndroidManifest.xml').getroot()
+          assert [x.attrib[a+'path'] for x in m.findall('.//activity/intent-filter/data')]==['/native/callback/android-app']
+          assert any(x.attrib[a+'name']=='asset_statements' and x.attrib[a+'resource']=='@string/farad_direct_asset_statements' for x in m.findall('application/meta-data'))
+          assert 'android.permission.REQUEST_INSTALL_PACKAGES' not in {x.attrib[a+'name'] for x in m.findall('uses-permission')}
+          assert 'android.permission.CREDENTIAL_MANAGER_SET_ORIGIN' not in {x.attrib[a+'name'] for x in m.findall('uses-permission')}
+          j=(root/'android/app/src/main/kotlin/com/example/farad/nativeauth/MemberDirectAuthBridge.java').read_text()
+          assert j.count('DIRECT_PASSKEY_ENABLED=false;')==1 and j.count('DIRECT_TOTP_ENABLED=false;')==1
+          assert j.count('PROVIDER_PUBLISHABLE_KEY="";')==1
+          assert 'ORIGINAL_SIGNER="9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC";' in j
+          assert 'Build.VERSION.SDK_INT<31' in j and 'VerifiedLink.check(activity)' in j and 'com.example.farad".equals(activity.getPackageName())' in j
+          old=(root/'android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java').read_text()
+          for f in ('MEMBER_AVATAR_ENABLED','WORKSPACE_ENABLED','ASK_ENABLED'):assert f+'=false;' in old
+          assert "FARAD_DIRECT_NATIVE_AUTH_CANDIDATE', defaultValue: false" in (root/'lib/mobile/platform_direct_member_gateway.dart').read_text()
+          print('Exact disabled 18-file native direct overlay applied and scope checked; no provider credential, activation or signing.')
+          PY
+          python3 "$RUNNER_TEMP/farad-input/apply-direct-overlay.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/farad-input/production-direct-native-disabled-overlay.json"
       - name: Install pinned official Flutter SDK
         run: |
           set -euo pipefail
@@ -202,43 +254,39 @@ jobs:
           tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
           rm "$RUNNER_TEMP/flutter.tar.xz"
           printf '%s\n' "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Analyze and test exact real Flutter source
+      - name: Analyze actual native workspace and dedicated direct credential channel tests
         run: |
           set -euo pipefail
           flutter --version
-          flutter pub get > "$RUNNER_TEMP/flutter-pub.log" 2>&1 || { echo 'Dependency setup failed; no private log uploaded.'; exit 1; }
-          flutter analyze lib/mobile/canonical_review_client.dart lib/mobile/canonical_review_main.dart lib/mobile/member_review_main.dart lib/mobile/member_session.dart lib/mobile/member_workspace.dart lib/mobile/platform_member_gateway.dart lib/mobile/workspace_actions.dart lib/mobile/ask_actions.dart lib/mobile/ask_panel.dart lib/mobile/farad_launch_update.dart test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart > "$RUNNER_TEMP/flutter-analyze.log" 2>&1 || { echo 'Analyzer failed; no private log uploaded.'; exit 1; }
+          flutter pub get > "$RUNNER_TEMP/flutter-pub.log" 2>&1 || { echo 'Dependency setup failed.'; exit 1; }
+          flutter analyze --no-pub lib/mobile/canonical_review_client.dart lib/mobile/canonical_review_main.dart lib/mobile/member_review_main.dart lib/mobile/member_session.dart lib/mobile/member_workspace.dart lib/mobile/platform_member_gateway.dart lib/mobile/workspace_actions.dart lib/mobile/ask_actions.dart lib/mobile/ask_panel.dart lib/mobile/farad_launch_update.dart lib/mobile/local_journey.dart lib/mobile/direct_member_sign_in.dart lib/mobile/platform_direct_member_gateway.dart test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart test/platform_direct_member_gateway_test.dart > "$RUNNER_TEMP/flutter-analyze.log" 2>&1 || { echo 'Analyzer failed.'; exit 1; }
           echo 'Flutter analyzer passed.'
-          flutter test test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart > "$RUNNER_TEMP/flutter-test.log" 2>&1 || { echo 'Flutter tests failed; no private log uploaded.'; exit 1; }
+          flutter test --no-pub --reporter expanded test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart test/platform_direct_member_gateway_test.dart > "$RUNNER_TEMP/flutter-test.log" 2>&1 || { echo 'Flutter test failed.'; exit 1; }
           echo 'Flutter tests passed.'
           flutter pub deps --json > "$RUNNER_TEMP/farad-dependencies.json"
           python3 - "$RUNNER_TEMP/farad-dependencies.json" <<'PY'
           import json,sys
-          p=json.load(open(sys.argv[1]))['packages']
-          assert not any(x['name'].startswith(('firebase_','cloud_firestore','google_sign_in')) for x in p)
+          assert not any(x['name'].startswith(('firebase_','cloud_firestore','google_sign_in')) for x in json.load(open(sys.argv[1]))['packages'])
           PY
-      - name: Compile actual Android Java and Kotlin, no package/signing tasks
+      - name: Compile actual Android Java/Kotlin and run synthetic JVM native credential tests (no package assembly)
         run: |
           set -euo pipefail
           test -z "${FARAD_UPLOAD_STORE_FILE:-}"
           test -z "${FARAD_UPLOAD_STORE_PASSWORD:-}"
           test -z "${FARAD_UPLOAD_KEY_PASSWORD:-}"
           test -z "${FARAD_UPLOAD_KEY_ALIAS:-}"
+          test -z "${FARAD_CANONICAL_PUBLIC_KEY:-}"
           test "${FARAD_PREVIEW_SIGNING:-false}" = false
           python3 - <<'PY'
-          import os, pathlib
-          p=pathlib.Path('android/local.properties')
-          p.write_text('sdk.dir='+os.environ['ANDROID_HOME']+'\nflutter.sdk='+os.environ['RUNNER_TEMP']+'/flutter\nflutter.versionCode=13090\nflutter.versionName=2.3.1\n')
+          import os,pathlib
+          pathlib.Path('android/local.properties').write_text('sdk.dir='+os.environ['ANDROID_HOME']+'\nflutter.sdk='+os.environ['RUNNER_TEMP']+'/flutter\nflutter.versionCode=13092\nflutter.versionName=2.3.1\n')
           PY
           DEFINES="$(python3 - <<'PY'
           import base64
-          ks=('FARAD_NATIVE_MEMBER_ENABLED','FARAD_NATIVE_MEMBER_AVATAR_ENABLED','FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED','FARAD_NATIVE_ASK_ENABLED','FARAD_CANONICAL_NATIVE_REVIEW','FARAD_DISABLED_REVIEW_SHELL')
-          enabled={'FARAD_NATIVE_MEMBER_ENABLED'}
-          print(','.join(base64.b64encode((k+'='+('true' if k in enabled else 'false')).encode()).decode() for k in ks))
+          ks=('FARAD_NATIVE_MEMBER_ENABLED','FARAD_NATIVE_MEMBER_AVATAR_ENABLED','FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED','FARAD_NATIVE_ASK_ENABLED','FARAD_CANONICAL_NATIVE_REVIEW','FARAD_DISABLED_REVIEW_SHELL','FARAD_DIRECT_NATIVE_AUTH_CANDIDATE')
+          print(','.join(base64.b64encode((k+'='+('true' if k in ('FARAD_NATIVE_MEMBER_ENABLED','FARAD_DIRECT_NATIVE_AUTH_CANDIDATE') else 'false')).encode()).decode() for k in ks))
           PY
           )"
-          # The repository intentionally omits generated Gradle wrapper files.
-          # Match Flutter's official wrapper injection from its pinned SDK, without replacing existing project properties.
           flutter precache --android > "$RUNNER_TEMP/flutter-precache.log" 2>&1 || { echo 'Official Android precache failed.'; exit 1; }
           WRAPPER="$RUNNER_TEMP/flutter/bin/cache/artifacts/gradle_wrapper"
           test -f "$WRAPPER/gradlew" && test -f "$WRAPPER/gradle/wrapper/gradle-wrapper.jar"
@@ -249,20 +297,21 @@ jobs:
           cmp -s "$WRAPPER/gradlew" android/gradlew
           cmp -s "$WRAPPER/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
           chmod u+x android/gradlew
-          echo 'Official pinned Flutter wrapper ready; existing Gradle version preserved.'
           cd android
-          TASKS=(:app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:processReleaseMainManifest)
+          TASKS=(:app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:processReleaseMainManifest :app:testReleaseUnitTest --tests com.example.farad.nativeauth.NativeDirectFlowTest)
           PROPS=("-Ptarget=$GITHUB_WORKSPACE/lib/mobile/member_review_main.dart" "-Pdart-defines=$DEFINES")
-          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" --dry-run > "$RUNNER_TEMP/gradle-task-plan.log" 2>&1 || { echo 'Gradle task plan failed; no private log uploaded.'; exit 1; }
-          # Deny final-app packaging/signing/publishing tasks. Intermediate library/resources may be packaged by AGP during compilation.
-          if grep -Eiq '(^|:)app:(assemble|bundle|packageRelease( |$)|sign|validateSigning|publish|install|upload)' "$RUNNER_TEMP/gradle-task-plan.log"; then
-            echo 'Unexpected application packaging/signing/deployment task; stopped.'
-            exit 1
+          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" --dry-run > "$RUNNER_TEMP/gradle-task-plan.log" 2>&1 || { echo 'Gradle task plan failed.'; exit 1; }
+          if grep -Eiq '(^|:)app:(assemble[^ ]*|bundleRelease|packageRelease|sign[^ ]*|validateSigning[^ ]*|publish[^ ]*|install[^ ]*|upload[^ ]*)( |$)' "$RUNNER_TEMP/gradle-task-plan.log"; then
+            echo 'Unexpected application packaging/signing/deployment task; stopped.'; exit 1
           fi
           grep -q ':app:compileReleaseKotlin' "$RUNNER_TEMP/gradle-task-plan.log"
           grep -q ':app:compileReleaseJavaWithJavac' "$RUNNER_TEMP/gradle-task-plan.log"
-          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" > "$RUNNER_TEMP/gradle-compile.log" 2>&1 || { echo 'Gradle compilation failed; no private log uploaded.'; exit 1; }
-          echo 'Android Java/Kotlin compile and manifest processing tasks passed.'
+          grep -q ':app:testReleaseUnitTest' "$RUNNER_TEMP/gradle-task-plan.log"
+          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" > "$RUNNER_TEMP/gradle-compile.log" 2>&1 || { echo 'Gradle compilation failed.'; exit 1; }
+          CRED=$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.credentials/credentials/1.5.0" -type f -name credentials-1.5.0.aar | head -1)
+          PLAY=$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.credentials/credentials-play-services-auth/1.5.0" -type f -name credentials-play-services-auth-1.5.0.aar | head -1)
+          test -f "$CRED" && test -f "$PLAY"
+          printf '%s  %s\n' 00162f3d0244a42a8b9527f3cc6fb3bf36d655960c65b979bef250e5116f1453 "$CRED" 713644485b1cb44cc4e4f1aa76a9835cdfaaf855e11739b8b25c34d3f06b5ee4 "$PLAY" | sha256sum -c -
           cd "$GITHUB_WORKSPACE"
           python3 - <<'PY'
           from pathlib import Path
@@ -272,14 +321,47 @@ jobs:
           assert len(candidates)==1
           root=E.parse(candidates[0]).getroot()
           assert root.attrib['package']=='com.example.farad'
-          assert root.attrib[a+'versionCode']=='13090' and root.attrib[a+'versionName']=='2.3.1'
+          assert root.attrib[a+'versionCode']=='13092' and root.attrib[a+'versionName']=='2.3.1'
           paths=[d.attrib[a+'path'] for d in root.findall('.//activity/intent-filter/data') if d.attrib.get(a+'host')=='farad.praetechnologies.online']
           assert sorted(paths)==['/native/callback/android-app']
+          assert any(x.attrib[a+'name']=='asset_statements' and x.attrib[a+'resource']=='@string/farad_direct_asset_statements' for x in root.findall('application/meta-data'))
+          assert 'android.permission.CREDENTIAL_MANAGER_SET_ORIGIN' not in {p.attrib[a+'name'] for p in root.findall('uses-permission')}
+          results=list(Path('build/app/test-results/testReleaseUnitTest').glob('TEST-com.example.farad.nativeauth.NativeDirectFlowTest.xml'))
+          assert len(results)==1,results
+          suite=E.parse(results[0]).getroot()
+          assert suite.attrib['tests']=='4' and suite.attrib['failures']=='0' and suite.attrib['errors']=='0', suite.attrib
+          print('4/4 direct credential native JVM synthetic tests passed.')
+          assert 'android.permission.REQUEST_INSTALL_PACKAGES' not in {p.attrib[a+'name'] for p in root.findall('uses-permission')}
           assert not list(Path('build/app').glob('**/*.apk')) and not list(Path('build/app').glob('**/*.aab'))
-          print('Merged manifest verified; no app binaries assembled.')
+          print('Original package/version and exactly one callback path verified in actual manifest; no APK/AAB assembled or signed.')
           PY
-      - name: Build private member-read-only review APK with original signer
-        if: inputs.mode == 'member-readonly-signed-review'
+      - name: Enable exact direct client only for approved private signed test
+        if: inputs.mode == 'direct-native-signed-review'
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsS --max-time 30 https://farad.praetechnologies.online/assets/identity-normal-native-read-5cd865e4476c.js -o "$RUNNER_TEMP/farad-public-provider.js"
+          printf '%s  %s\n' 5cd865e4476cabea493d9b73cd99eccf2ab237f92e311d9d0814569227457997 "$RUNNER_TEMP/farad-public-provider.js" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,os,re
+          p=Path('android/app/src/main/kotlin/com/example/farad/nativeauth/MemberDirectAuthBridge.java')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='f55f80c449a578be0baca867a14d5ef3074775a6aee3cc87901b8cade0b23760'
+          asset=Path(os.environ['RUNNER_TEMP'])/'farad-public-provider.js'
+          x=asset.read_bytes()
+          keys=set(re.findall(rb'sb_publishable_[A-Za-z0-9_-]{15,200}',x))
+          assert len(keys)==1 and b'ghilioncpsqcaixzppid.supabase.co' in x
+          key=next(iter(keys))
+          assert hashlib.sha256(key).hexdigest()=='4432ffdc010d8037c0318033d8b99be0ea948feecb4d92dceaf5a8fdbef0125c'
+          s=p.read_text()
+          for old,new in [('DIRECT_PASSKEY_ENABLED=false;','DIRECT_PASSKEY_ENABLED=true;'),('DIRECT_TOTP_ENABLED=false;','DIRECT_TOTP_ENABLED=true;'),('PROVIDER_PUBLISHABLE_KEY="";','PROVIDER_PUBLISHABLE_KEY="'+key.decode()+'";')]:
+           assert s.count(old)==1
+           s=s.replace(old,new)
+          p.write_text(s)
+          asset.unlink()
+          print('Exact public provider client binding and direct credential test gates configured; server authorization remains separate.')
+          PY
+      - name: Build private direct-native review APK with original signer
+        if: inputs.mode == 'direct-native-signed-review'
         env:
           ORIGINAL_KEYSTORE: ${{ secrets.PRAE_FARAD_ANDROID_KEYSTORE_B64 }}
           FARAD_UPLOAD_STORE_PASSWORD: ${{ secrets.PRAE_FARAD_ANDROID_STORE_PASSWORD }}
@@ -307,27 +389,27 @@ jobs:
           s=p.read_text()
           old='manifestPlaceholders["faradApplicationLabel"] = if (previewSigning) "Farad Preview" else "Farad"'
           assert s.count(old)==1
-          p.write_text(s.replace(old,'manifestPlaceholders["faradApplicationLabel"] = "Farad Read-only Test"'))
+          p.write_text(s.replace(old,'manifestPlaceholders["faradApplicationLabel"] = "Farad Native Test"'))
           PY
           mkdir -m 700 "$RUNNER_TEMP/farad-member-readonly-output"
-          ARGS=(--release --build-name 2.3.1 --build-number 13090 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=false --dart-define=FARAD_NATIVE_MEMBER_ENABLED=true --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=false --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=false --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
+          ARGS=(--release --build-name 2.3.1 --build-number 13092 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=false --dart-define=FARAD_NATIVE_MEMBER_ENABLED=true --dart-define=FARAD_DIRECT_NATIVE_AUTH_CANDIDATE=true --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=false --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=false --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
           flutter build apk "${ARGS[@]}" --target-platform android-arm,android-arm64,android-x64 > "$RUNNER_TEMP/member-readonly-build.log" 2>&1 || { echo 'Owner APK build failed; private log not uploaded.'; exit 1; }
-          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-member-readonly-output/Farad-2.3.1-b13090-Android-READONLY-TEST-SIGNED.apk"
-      - name: Verify actual private member-read-only APK (no AAB, no store)
-        if: inputs.mode == 'member-readonly-signed-review'
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-member-readonly-output/Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk"
+      - name: Verify actual private direct-native APK (no AAB, no store)
+        if: inputs.mode == 'direct-native-signed-review'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/farad-member-readonly-output"
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          APK=Farad-2.3.1-b13090-Android-READONLY-TEST-SIGNED.apk
+          APK=Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 33 "$APK" > apk-signature.txt
           grep -qi "$(printf '%s' "$ORIGINAL_CERT" | tr '[:upper:]' '[:lower:]')" apk-signature.txt
           grep -q 'Number of signers: 1' apk-signature.txt
           grep -q 'Verified using v2 scheme .*: true' apk-signature.txt
           "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
           "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-manifest.txt
-          grep -q "package: name='com.example.farad' versionCode='13090' versionName='2.3.1'" apk-manifest.txt
-          grep -q "application-label:'Farad Read-only Test'" apk-manifest.txt
+          grep -q "package: name='com.example.farad' versionCode='13092' versionName='2.3.1'" apk-manifest.txt
+          grep -q "application-label:'Farad Native Test'" apk-manifest.txt
           grep -q "arm64-v8a" apk-manifest.txt
           grep -q "armeabi-v7a" apk-manifest.txt
           ANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/apkanalyzer' | sort -V | tail -1)"
@@ -339,23 +421,25 @@ jobs:
           import json,hashlib
           a='{http://schemas.android.com/apk/res/android}'
           m=E.parse('apk-manifest.xml').getroot()
-          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13090' and m.attrib[a+'versionName']=='2.3.1'
+          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13092' and m.attrib[a+'versionName']=='2.3.1'
           sdk=m.find('uses-sdk'); assert sdk is not None and sdk.attrib[a+'minSdkVersion']=='24' and sdk.attrib[a+'targetSdkVersion']=='36'
           paths=[d.attrib[a+'path'] for d in m.findall('.//activity/intent-filter/data') if d.attrib.get(a+'host')=='farad.praetechnologies.online']
           assert sorted(paths)==['/native/callback/android-app']
-          assert all(d.attrib.get(a+'name')!='android.permission.REQUEST_INSTALL_PACKAGES' for d in m.findall('uses-permission'))
-          p=Path('Farad-2.3.1-b13090-Android-READONLY-TEST-SIGNED.apk')
-          receipt=dict(versionCode=13090,package='com.example.farad',signerSha256='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC',sourceOverlay='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296',ordinaryPatch='80fd6e02b0088e8094350e1a6f315d60ccd1e1b3838cff2e21d9042ee6d00e64',animationPatch='e50834ffe8a353020fcc31f7a8cd340118c5a66f0530696783c1ef348704a1eb',fallbackPatch='6ec1d16db38bebe02881832732d10af7fe94f711ffd75676910f221ab4a8415c',memberPatch='ff49abcc480e36424536dfad2259f02a19d14fd6059bcb9b0fbf93bbd19b863d',bridgeSha256='91309ea7d9806af6989a0209d76537947ee01a5287602f497b7865c089f27ce5',flags=dict(member=True,avatar=False,workspace=False,ask=False),readOnlyEnforcement='server-required',physicalDeviceTested=False,productionScopeReady=False,publicRelease=False,apk=dict(name=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size))
-          Path('member-readonly-artifact-verification.json').write_text(json.dumps(receipt,indent=2))
+          assert not {'android.permission.REQUEST_INSTALL_PACKAGES','android.permission.CREDENTIAL_MANAGER_SET_ORIGIN'} & {d.attrib.get(a+'name') for d in m.findall('uses-permission')}
+          assert any(x.attrib[a+'name']=='asset_statements' for x in m.findall('application/meta-data'))
+          p=Path('Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk')
+          receipt=dict(versionCode=13092,package='com.example.farad',signerSha256='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC',sourceOverlay='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296',ordinaryPatch='80fd6e02b0088e8094350e1a6f315d60ccd1e1b3838cff2e21d9042ee6d00e64',animationPatch='e50834ffe8a353020fcc31f7a8cd340118c5a66f0530696783c1ef348704a1eb',fallbackPatch='6ec1d16db38bebe02881832732d10af7fe94f711ffd75676910f221ab4a8415c',memberPatch='ff49abcc480e36424536dfad2259f02a19d14fd6059bcb9b0fbf93bbd19b863d',bridgeSha256='91309ea7d9806af6989a0209d76537947ee01a5287602f497b7865c089f27ce5',directOverlay='d9ef833c81dc6224e44a23c2e5c625e7413bc3fca04f5c60a689d4666c0ff8de',directSource='9e8992298f23b6fa83085aba168475d5765a882e',flags=dict(member=True,directPasskey=True,directTotp=True,avatar=False,workspace=False,ask=False),readOnlyEnforcement='server-required',physicalDeviceTested=False,productionScopeReady=False,publicRelease=False,apk=dict(name=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size))
+          Path('direct-native-artifact-verification.json').write_text(json.dumps(receipt,indent=2))
           PY
-      - name: Save only verified member-read-only APK and receipt to exact unpublished draft
-        if: inputs.mode == 'member-readonly-signed-review'
+      - name: Save only verified direct-native APK and receipt to exact unpublished draft
+        if: inputs.mode == 'direct-native-signed-review'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view "$PATCH_DRAFT" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$DIRECT_DRAFT" --json isDraft --jq .isDraft)" = true
           # No overwrite, release publication or broader asset upload.
-          test "$(gh release view "$PATCH_DRAFT" --json assets --jq '[.assets[].name|select(.=="Farad-2.3.1-b13090-Android-READONLY-TEST-SIGNED.apk" or .=="member-readonly-artifact-verification.json")]|length')" = 0
-          gh release upload "$PATCH_DRAFT" "$RUNNER_TEMP/farad-member-readonly-output/Farad-2.3.1-b13090-Android-READONLY-TEST-SIGNED.apk" "$RUNNER_TEMP/farad-member-readonly-output/member-readonly-artifact-verification.json"
-          test "$(gh release view "$PATCH_DRAFT" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$DIRECT_DRAFT" --json assets --jq '[.assets[].name|select(.=="Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk" or .=="direct-native-artifact-verification.json")]|length')" = 0
+          gh release upload "$DIRECT_DRAFT" "$RUNNER_TEMP/farad-member-readonly-output/Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk" "$RUNNER_TEMP/farad-member-readonly-output/direct-native-artifact-verification.json"
+          test "$(gh release view "$DIRECT_DRAFT" --json isDraft --jq .isDraft)" = true
+
