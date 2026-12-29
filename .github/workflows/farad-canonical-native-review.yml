@@ -91,6 +91,9 @@ jobs:
            content=v['content']
            if f.startswith('test/'):
             content=content.replace('package:farad_native_member_review/','package:farad_app/mobile/')
+           if f=='test/farad_launch_update_test.dart':
+            content=content.replace("import '../lib/mobile/farad_launch_update.dart';", "import 'package:farad_app/mobile/farad_launch_update.dart';")
+            content=content.replace('FaradLaunchTransition(child: route!, logo: const Icon(Icons.alt_route))','FaradLaunchTransition(logo: const Icon(Icons.alt_route), child: route!)')
            p.write_bytes(content.encode('utf-8'))
           def replace_file(f,transform):
            p=root/f
