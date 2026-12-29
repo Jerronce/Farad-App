@@ -217,6 +217,19 @@ jobs:
           print(','.join(base64.b64encode((k+'='+('true' if k in enabled else 'false')).encode()).decode() for k in ks))
           PY
           )"
+          # The repository intentionally omits generated Gradle wrapper files.
+          # Match Flutter's official wrapper injection from its pinned SDK, without replacing existing project properties.
+          flutter precache --android > "$RUNNER_TEMP/flutter-precache.log" 2>&1 || { echo 'Official Android precache failed.'; exit 1; }
+          WRAPPER="$RUNNER_TEMP/flutter/bin/cache/artifacts/gradle_wrapper"
+          test -f "$WRAPPER/gradlew" && test -f "$WRAPPER/gradle/wrapper/gradle-wrapper.jar"
+          test -f android/gradle/wrapper/gradle-wrapper.properties
+          grep -Fxq 'distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-bin.zip' android/gradle/wrapper/gradle-wrapper.properties
+          if ! test -f android/gradlew; then cp "$WRAPPER/gradlew" android/gradlew; fi
+          if ! test -f android/gradle/wrapper/gradle-wrapper.jar; then cp "$WRAPPER/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar; fi
+          cmp -s "$WRAPPER/gradlew" android/gradlew
+          cmp -s "$WRAPPER/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+          chmod u+x android/gradlew
+          echo 'Official pinned Flutter wrapper ready; existing Gradle version preserved.'
           cd android
           TASKS=(:app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:processReleaseMainManifest)
           PROPS=("-Ptarget=$GITHUB_WORKSPACE/lib/mobile/member_review_main.dart" "-Pdart-defines=$DEFINES")
