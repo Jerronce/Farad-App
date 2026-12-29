@@ -20,8 +20,8 @@ env:
   GH_REPO: Jerronce/Farad-App
   SOURCE_BASE: ecab73ea4be75175e79ccffdb7992845f2449491
   OLD_DRAFT: farad-canonical-2.3.0-b10085-review
-  INPUT_DRAFT: farad-native-2.3.1-b13087-verification
-  OVERLAY_SHA: 4556d3080763873818df1fb8cad4565bfa5f75cfac82cf7a20cf05afa0ab4e8d
+  INPUT_DRAFT: farad-native-2.3.1-b13088-final-disabled-verification
+  OVERLAY_SHA: 41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296
   LEGACY_SHA: 3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d
   FLUTTER_SHA: 2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93
   ORIGINAL_CERT: 9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC
@@ -58,9 +58,9 @@ jobs:
           test "$(gh release view "$INPUT_DRAFT" --json isDraft --jq .isDraft)" = true
           mkdir -m 700 "$RUNNER_TEMP/farad-input"
           gh release download "$OLD_DRAFT" --pattern farad-native-planning-review.patch --dir "$RUNNER_TEMP/farad-input"
-          gh release download "$INPUT_DRAFT" --pattern production-overlay.json --dir "$RUNNER_TEMP/farad-input"
+          gh release download "$INPUT_DRAFT" --pattern production-overlay-final-disabled.json --dir "$RUNNER_TEMP/farad-input"
           printf '%s  %s\n' "$LEGACY_SHA" "$RUNNER_TEMP/farad-input/farad-native-planning-review.patch" | sha256sum -c -
-          printf '%s  %s\n' "$OVERLAY_SHA" "$RUNNER_TEMP/farad-input/production-overlay.json" | sha256sum -c -
+          printf '%s  %s\n' "$OVERLAY_SHA" "$RUNNER_TEMP/farad-input/production-overlay-final-disabled.json" | sha256sum -c -
           cat > "$RUNNER_TEMP/farad-input/apply-reviewed-source.py" <<'PY'
           #!/usr/bin/env python3
           """Guarded materialization; no network, secrets, signing, or flag activation."""
@@ -68,7 +68,7 @@ jobs:
           root=pathlib.Path(sys.argv[1]).resolve()
           overlay=pathlib.Path(sys.argv[2])
           legacy=pathlib.Path(sys.argv[3])
-          expected='4556d3080763873818df1fb8cad4565bfa5f75cfac82cf7a20cf05afa0ab4e8d'
+          expected='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296'
           old='3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d'
           base='ecab73ea4be75175e79ccffdb7992845f2449491'
           assert hashlib.sha256(overlay.read_bytes()).hexdigest()==expected,'Overlay SHA mismatch'
@@ -76,7 +76,7 @@ jobs:
           assert subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()==base
           assert not subprocess.check_output(['git','-C',str(root),'status','--porcelain'],text=True).strip(),'Fresh checkout required'
           j=json.loads(overlay.read_bytes());assert j['schema']==1 and j['targetBase']==base and j['originalPatchSha256']==old
-          assert j['sourceCommit']=='15cdb7469e2d73d3a125cd323f6a4602e7d0a5aa'
+          assert j['sourceCommit']=='e718314888407fba00d7632801612d20af863689'
           allow=set(["android/app/src/main/AndroidManifest.xml","android/app/src/main/kotlin/com/example/farad/MainActivity.kt","android/app/src/main/kotlin/com/example/farad/nativeauth/AskRules.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAvatarRules.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberHandoff.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberPendingStore.java","android/app/src/main/kotlin/com/example/farad/nativeauth/MemberResponseRules.java","android/app/src/main/kotlin/com/example/farad/nativeauth/WorkspaceRules.java","android/app/src/main/res/xml/farad_member_backup_rules.xml","android/app/src/main/res/xml/farad_member_data_extraction_rules.xml","lib/mobile/ask_actions.dart","lib/mobile/ask_panel.dart","lib/mobile/farad_launch_update.dart","lib/mobile/member_review_main.dart","lib/mobile/member_session.dart","lib/mobile/member_workspace.dart","lib/mobile/platform_member_gateway.dart","lib/mobile/workspace_actions.dart","test/ask_actions_test.dart","test/ask_panel_test.dart","test/farad_launch_update_test.dart","test/member_session_test.dart","test/member_workspace_test.dart","test/workspace_actions_test.dart"])
           assert set(j['files'])==allow
           for f,v in j['files'].items():
@@ -116,7 +116,7 @@ jobs:
           print('Exact private source overlay materialized; four native gates are OFF; original package preserved.')
           
           PY
-          python3 "$RUNNER_TEMP/farad-input/apply-reviewed-source.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/farad-input/production-overlay.json" "$RUNNER_TEMP/farad-input/farad-native-planning-review.patch"
+          python3 "$RUNNER_TEMP/farad-input/apply-reviewed-source.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/farad-input/production-overlay-final-disabled.json" "$RUNNER_TEMP/farad-input/farad-native-planning-review.patch"
       - name: Install pinned official Flutter SDK
         run: |
           set -euo pipefail
@@ -177,11 +177,11 @@ jobs:
           p.write_text(s.replace(old,'if ((!androidMemberReview && !(const bool.fromEnvironment("FARAD_DISABLED_REVIEW_SHELL", defaultValue: false))) ||'))
           PY
           mkdir -m 700 "$RUNNER_TEMP/farad-output"
-          ARGS=(--release --build-name 2.3.1 --build-number 13087 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=true --dart-define=FARAD_NATIVE_MEMBER_ENABLED=false --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=false --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=false --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
+          ARGS=(--release --build-name 2.3.1 --build-number 13088 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=true --dart-define=FARAD_NATIVE_MEMBER_ENABLED=false --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=false --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=false --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
           flutter build apk "${ARGS[@]}" --target-platform android-arm,android-arm64,android-x64
-          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13087-Android-UNIVERSAL-SIGNED-DISABLED-REVIEW.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13088-Android-UNIVERSAL-SIGNED-DISABLED-REVIEW.apk"
           flutter build appbundle "${ARGS[@]}"
-          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13087-Android-SIGNED-DISABLED-REVIEW.aab"
+          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13088-Android-SIGNED-DISABLED-REVIEW.aab"
       - name: Verify APK, AAB, package, version, certificate and ABI
         if: inputs.mode == 'signed-review'
         run: |
@@ -194,7 +194,7 @@ jobs:
           grep -q 'Number of signers: 1' apk-signature.txt
           "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
           "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-manifest.txt
-          grep -q "package: name='com.example.farad' versionCode='13087' versionName='2.3.1'" apk-manifest.txt
+          grep -q "package: name='com.example.farad' versionCode='13088' versionName='2.3.1'" apk-manifest.txt
           grep -q "application-label:'Farad Signed Review'" apk-manifest.txt
           grep -q "arm64-v8a" apk-manifest.txt
           grep -q "armeabi-v7a" apk-manifest.txt
@@ -209,10 +209,10 @@ jobs:
           import xml.etree.ElementTree as E, pathlib,hashlib,json
           a='{http://schemas.android.com/apk/res/android}'
           m=E.parse('aab-manifest.xml').getroot()
-          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13087' and m.attrib[a+'versionName']=='2.3.1'
+          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13088' and m.attrib[a+'versionName']=='2.3.1'
           files=[dict(name=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size) for f in pathlib.Path('.').iterdir() if f.suffix in ('.apk','.aab')]
           assert len(files)==2
-          pathlib.Path('source-and-artifact-verification.json').write_text(json.dumps(dict(sourceCommit='15cdb7469e2d73d3a125cd323f6a4602e7d0a5aa',overlaySha='4556d3080763873818df1fb8cad4565bfa5f75cfac82cf7a20cf05afa0ab4e8d',originalSignerVerified=True,productionScopeReady=False,physicalDeviceTested=False,publicRelease=False,files=files),indent=2))
+          pathlib.Path('source-and-artifact-verification.json').write_text(json.dumps(dict(sourceCommit='e718314888407fba00d7632801612d20af863689',overlaySha='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296',originalSignerVerified=True,productionScopeReady=False,physicalDeviceTested=False,publicRelease=False,files=files),indent=2))
           PY
       - name: Save only verified output to exact existing draft (never publish)
         if: inputs.mode == 'signed-review'
