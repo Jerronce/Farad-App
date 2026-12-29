@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screen.dart';
+import 'launch_reveal.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); runApp(const FaradJourneyApp()); }
 class FaradJourneyApp extends StatefulWidget {
@@ -18,7 +19,7 @@ class _FaradJourneyAppState extends State<FaradJourneyApp> {
     title: 'Farad', debugShowCheckedModeBanner: false, themeMode: mode,
     theme: ThemeData(colorSchemeSeed: const Color(0xff087f84), useMaterial3: true, brightness: Brightness.light),
     darkTheme: ThemeData(colorSchemeSeed: const Color(0xff087f84), useMaterial3: true, brightness: Brightness.dark),
-    builder: (context, child) => Column(children: [Expanded(child: child!),
+    builder: (context, child) => FaradLaunchReveal(child: Column(children: [Expanded(child: child!),
       Material(child: SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -32,5 +33,5 @@ class _FaradJourneyAppState extends State<FaradJourneyApp> {
             }),
         ])),
       ))),
-    ]), home: const JourneyPlanner());
+    ])), home: const JourneyPlanner());
 }

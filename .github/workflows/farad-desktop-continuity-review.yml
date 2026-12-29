@@ -1,0 +1,129 @@
+name: Farad desktop 2.2.5 offline continuity candidate
+on:
+  push:
+    branches: ['review/farad-desktop-continuity-20261230']
+permissions:
+  contents: read
+jobs:
+  linux-x64:
+    if: github.repository == 'Jerronce/Farad-App'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - name: Install build and software-rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libfuse2 zsync xvfb xauth x11-utils xdotool iproute2 imagemagick libgl1-mesa-dri libegl1 dbus-x11
+          pkg-config --modversion glib-2.0
+      - run: node automation/release/install-flutter.mjs
+      - name: Build the existing offline Flutter planner
+        run: |
+          bash -n scripts/remediation/check-appimage.sh
+          node scripts/remediation/prepare-desktop.mjs linux
+          flutter pub get
+          flutter pub deps --json > "$RUNNER_TEMP/desktop-deps.json"
+          node scripts/remediation/check-desktop-deps.mjs "$RUNNER_TEMP/desktop-deps.json"
+          flutter test test/journey/launch_reveal_test.dart
+          python3 scripts/remediation/test-appimage-update.py
+          flutter create --platforms=linux --project-name farad_app .
+          sed -i -E 's/set\(BINARY_NAME "[^"]+"\)/set(BINARY_NAME "farad")/; s/set\(APPLICATION_ID "[^"]+"\)/set(APPLICATION_ID "com.example.farad")/' linux/CMakeLists.txt
+          flutter build linux --release --target lib/journey/main.dart --build-name 2.2.5 --build-number 27
+          python3 scripts/remediation/package-linux.py
+      - name: Verify exact AppImage binary dependencies and offline visible native window
+        run: |
+          export APPIMAGE_FILE="$PWD/remediation-output/Farad-2.2.5-x86_64.AppImage"
+          test -s "$APPIMAGE_FILE"
+          chmod +x "$APPIMAGE_FILE"
+          mkdir -p "$RUNNER_TEMP/appimage-inspect"
+          (cd "$RUNNER_TEMP/appimage-inspect" && "$APPIMAGE_FILE" --appimage-extract >/dev/null)
+          binary="$RUNNER_TEMP/appimage-inspect/squashfs-root/app/farad"
+          ldd "$binary" | tee remediation-output/ldd-appimage.txt
+          if grep -F 'not found' remediation-output/ldd-appimage.txt; then exit 1; fi
+          if objdump -T "$binary" | grep -F 'g_once_init_enter_pointer'; then
+            echo 'Invalid dependency: GLib symbol too new for Ubuntu 22.04'
+            exit 1
+          fi
+          # Start the exact packaged AppImage, not the unpackaged executable.
+          # unshare creates an isolated network namespace; retain normal user and X11.
+          sudo unshare --net -- runuser -u "$(id -un)" -- env HOME="$HOME" LIBGL_ALWAYS_SOFTWARE=1 APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a bash scripts/remediation/check-appimage.sh "$APPIMAGE_FILE" "$PWD/remediation-output"
+      - name: Verify exact Debian installation and offline native window
+        run: |
+          deb="$PWD/remediation-output/Farad-2.2.5-Ubuntu-amd64.deb"
+          test "$(dpkg-deb -f "$deb" Package)" = farad
+          test "$(dpkg-deb -f "$deb" Version)" = 2.2.5
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          sudo dpkg -i "$deb"
+          test "$(dpkg-query -W -f='${Version}' farad)" = 2.2.5
+          mkdir remediation-output/debian-launch
+          sudo unshare --net -- runuser -u "$(id -un)" -- env HOME="$HOME" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a bash scripts/remediation/check-appimage.sh /opt/farad/farad "$PWD/remediation-output/debian-launch"
+      - name: Verify native plan, save, clear, and exact online website link
+        run: xvfb-run -a flutter test integration_test/planner_test.dart -d linux --timeout 2m
+      - name: Write verified release candidate checksum list
+        run: (cd remediation-output && sha256sum Farad-2.2.5-x86_64.AppImage Farad-2.2.5-Ubuntu-amd64.deb Farad-2.2.5-x86_64.AppImage.zsync > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: farad-linux-2.2.5-candidate
+          path: remediation-output/
+          if-no-files-found: warn
+          retention-days: 7
+  desktop:
+    if: github.repository == 'Jerronce/Farad-App'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, target: windows}
+          - {os: macos-15, target: macos}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: node automation/release/install-flutter.mjs
+      - name: Scope only offline planner dependencies and test startup reveal
+        run: |
+          node scripts/remediation/prepare-desktop.mjs '${{ matrix.target }}'
+          flutter pub get
+          flutter pub deps --json > "$RUNNER_TEMP/desktop-deps.json"
+          node scripts/remediation/check-desktop-deps.mjs "$RUNNER_TEMP/desktop-deps.json"
+          flutter test test/journey/launch_reveal_test.dart
+      - name: Actual Windows native offline build and unsigned engineering packages
+        if: matrix.target == 'windows'
+        run: |
+          flutter build windows --release --target lib/journey/main.dart --build-name 2.2.5 --build-number 27
+          pwsh.exe -NoProfile -File scripts/remediation/package-windows.ps1
+      - name: Actual macOS native offline build, unsigned engineering archive
+        if: matrix.target == 'macos'
+        run: |
+          python3 scripts/remediation/prepare-desktop-macos.py
+          flutter build macos --release --config-only --target lib/journey/main.dart --build-name 2.2.5 --build-number 27
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos-offline CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=build/macos-offline/Build/Products/Release/Farad.app
+          test -d "$APP"
+          test "$( /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = com.example.farad
+          test "$( /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = 2.2.5
+          mkdir -p remediation-output
+          ditto -c -k --sequesterRsrc --keepParent "$APP" remediation-output/Farad-2.2.5-macOS-UNSIGNED-REVIEW.zip
+          # Build only: no Gatekeeper bypass or paid/notarized signature claim.
+          codesign -dv --verbose=2 "$APP" > remediation-output/macos-codesign.txt 2>&1 || true
+      - name: Verify bundle digests and record the actual release scope
+        if: always()
+        run: |
+          node scripts/remediation/desktop-review-receipt.mjs '${{ matrix.target }}'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: farad-desktop-2.2.5-${{ matrix.target }}-candidate
+          path: remediation-output/
+          if-no-files-found: warn
+          retention-days: 7

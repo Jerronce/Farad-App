@@ -14,7 +14,7 @@ foreach ($dll in Get-ChildItem -LiteralPath $redist.FullName -Filter '*.dll') {
 }
 $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $bundle 'farad.exe')
 if ($signature.Status -ne 'NotSigned') { throw 'Unexpected existing Windows signing identity; review before replacing' }
-Compress-Archive -LiteralPath $bundle -DestinationPath (Join-Path $output 'Farad-2.2.3-Windows-RUNTIME-INCLUDED-UNSIGNED.zip') -Force
+Compress-Archive -LiteralPath $bundle -DestinationPath (Join-Path $output 'Farad-2.2.5-Windows-RUNTIME-INCLUDED-UNSIGNED.zip') -Force
 $stage = Join-Path $env:RUNNER_TEMP 'farad-msix'
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item -Path (Join-Path $bundle '*') -Destination $stage -Recurse
@@ -37,7 +37,7 @@ $publisher = [System.Security.SecurityElement]::Escape($publisher)
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
-  <Identity Name="$identity" Publisher="$publisher" Version="2.2.3.25" ProcessorArchitecture="x64"/>
+  <Identity Name="$identity" Publisher="$publisher" Version="2.2.5.27" ProcessorArchitecture="x64"/>
   <Properties><DisplayName>Farad</DisplayName><PublisherDisplayName>Prae Autonomous Systems</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo></Properties>
   <Resources><Resource Language="en-us"/></Resources>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
@@ -48,7 +48,7 @@ $manifest = @"
 [IO.File]::WriteAllText((Join-Path $stage 'AppxManifest.xml'),$manifest,[Text.UTF8Encoding]::new($false))
 $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' | Sort-Object FullName | Select-Object -Last 1
 if (!$makeappx) { throw 'Official Windows packaging SDK unavailable' }
-$msix = Join-Path $output 'Farad-2.2.3-MSIX-UNSIGNED-IDENTITY-UNVERIFIED.msix'
+$msix = Join-Path $output 'Farad-2.2.5-MSIX-UNSIGNED-IDENTITY-UNVERIFIED.msix'
 & $makeappx.FullName pack /d $stage /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw 'MSIX structural validation failed' }
 $process = Start-Process -FilePath (Join-Path $bundle 'farad.exe') -WorkingDirectory $bundle -WindowStyle Hidden -PassThru
