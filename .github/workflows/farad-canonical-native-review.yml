@@ -1,4 +1,4 @@
-name: Farad guarded original-signature candidate
+name: Farad owner ordinary 13089 guarded signed phone rehearsal
 on:
   workflow_dispatch:
     inputs:
@@ -7,14 +7,18 @@ on:
         type: choice
         options:
           - validate
-          - signed-review
-          - production-candidate
+          - owner-signed-review
         default: validate
         required: true
+      confirmation:
+        description: OWNER_ORDINARY_PRIVATE_TEST_ONLY (signed mode only; parent approval required)
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: farad-production-original-signature-20261229
+  group: farad-owner-ordinary-13089-guarded-review
   cancel-in-progress: false
 env:
   GH_REPO: Jerronce/Farad-App
@@ -24,6 +28,9 @@ env:
   OVERLAY_SHA: 41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296
   LEGACY_SHA: 3de5664bee825368ad5256faf7a88e9408bab23197f1b9e4dfef8efbe760d00d
   FLUTTER_SHA: 2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93
+  PATCH_DRAFT: farad-native-2.3.1-b13089-owner-ordinary-verification
+  PATCH_SHA: 80fd6e02b0088e8094350e1a6f315d60ccd1e1b3838cff2e21d9042ee6d00e64
+  OWNER_PATCH_SHA: 73868d53ec1e6ce52f0c53d77cb4deb7b6c0b93c4610e80509d912899bfc9ddc
   ORIGINAL_CERT: 9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC
   PRODUCTION_SCOPE_READY: 'false'
 jobs:
@@ -37,9 +44,10 @@ jobs:
       - name: Reject unreleased production scope
         env:
           MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirmation }}
         run: |
           set -euo pipefail
-          case "$MODE" in validate|signed-review) ;; production-candidate) echo 'Production scope has NOT been reviewed.' >&2; exit 1;; *) exit 1;; esac
+          case "$MODE" in validate) ;; owner-signed-review) test "$CONFIRM" = OWNER_ORDINARY_PRIVATE_TEST_ONLY ;; *) exit 1;; esac
           test "$PRODUCTION_SCOPE_READY" = false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -56,9 +64,14 @@ jobs:
           set -euo pipefail
           test "$(gh release view "$OLD_DRAFT" --json isDraft --jq .isDraft)" = true
           test "$(gh release view "$INPUT_DRAFT" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$PATCH_DRAFT" --json isDraft --jq .isDraft)" = true
           mkdir -m 700 "$RUNNER_TEMP/farad-input"
           gh release download "$OLD_DRAFT" --pattern farad-native-planning-review.patch --dir "$RUNNER_TEMP/farad-input"
           gh release download "$INPUT_DRAFT" --pattern production-overlay-final-disabled.json --dir "$RUNNER_TEMP/farad-input"
+          gh release download "$PATCH_DRAFT" --pattern ordinary-13089-callback-scope.patch --dir "$RUNNER_TEMP/farad-input"
+          gh release download "$PATCH_DRAFT" --pattern owner-ordinary-13089-enabled.patch --dir "$RUNNER_TEMP/farad-input"
+          printf '%s  %s\n' "$OWNER_PATCH_SHA" "$RUNNER_TEMP/farad-input/owner-ordinary-13089-enabled.patch" | sha256sum -c -
+          printf '%s  %s\n' "$PATCH_SHA" "$RUNNER_TEMP/farad-input/ordinary-13089-callback-scope.patch" | sha256sum -c -
           printf '%s  %s\n' "$LEGACY_SHA" "$RUNNER_TEMP/farad-input/farad-native-planning-review.patch" | sha256sum -c -
           printf '%s  %s\n' "$OVERLAY_SHA" "$RUNNER_TEMP/farad-input/production-overlay-final-disabled.json" | sha256sum -c -
           cat > "$RUNNER_TEMP/farad-input/apply-reviewed-source.py" <<'PY'
@@ -117,6 +130,50 @@ jobs:
           
           PY
           python3 "$RUNNER_TEMP/farad-input/apply-reviewed-source.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/farad-input/production-overlay-final-disabled.json" "$RUNNER_TEMP/farad-input/farad-native-planning-review.patch"
+      - name: Apply exact ordinary-scope patch and verify both file digests
+        run: |
+          set -euo pipefail
+          M=android/app/src/main/AndroidManifest.xml
+          J=android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java
+          printf '%s  %s\n' 5c78ca155e38e39c1c7929e72ae7c7dc6e162bd76266880cbdfc4c554402678a "$M" ebcaf1cb289c4e04104cd0894ed4758410b7cf6d9d024fc4e4c284ab63a770e1 "$J" | sha256sum -c -
+          git apply --check "$RUNNER_TEMP/farad-input/ordinary-13089-callback-scope.patch" > "$RUNNER_TEMP/patch-check.log" 2>&1
+          git apply "$RUNNER_TEMP/farad-input/ordinary-13089-callback-scope.patch" > "$RUNNER_TEMP/patch-apply.log" 2>&1
+          printf '%s  %s\n' 8d698ac2375c430e56fc6deed2e9e78c05a346b621bed504c3a89f27636c7b99 "$M" 464a3467691f70fa1a9072b04321f87bf30eaa8cb8ed07723c1d3164fa2ff4a1 "$J" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          a='{http://schemas.android.com/apk/res/android}'
+          m=E.parse('android/app/src/main/AndroidManifest.xml').getroot()
+          paths=[d.attrib[a+'path'] for d in m.findall('.//activity/intent-filter/data')]
+          assert paths==['/native/callback/android-app','/native/callback/android-workspace']
+          j=Path('android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java').read_text()
+          assert 'if("/native/callback/android-ask".equals(intent.getData().getPath()))return;' in j
+          assert 'acceptAskCallback(raw)' not in j
+          for f in ('MEMBER_HANDOFF_ENABLED','MEMBER_AVATAR_ENABLED','WORKSPACE_ENABLED','ASK_ENABLED'):
+           assert j.count('private static final boolean '+f+'=false;')==1
+          assert 'EXPECTED_SIGNER_SHA256="";' in j
+          print('Ordinary callback scope and disabled source verified.')
+          PY
+      - name: Apply exact owner ordinary compile-only source gates
+        run: |
+          set -euo pipefail
+          J=android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java
+          printf '%s  %s\n' 464a3467691f70fa1a9072b04321f87bf30eaa8cb8ed07723c1d3164fa2ff4a1 "$J" | sha256sum -c -
+          git apply --check "$RUNNER_TEMP/farad-input/owner-ordinary-13089-enabled.patch" > "$RUNNER_TEMP/owner-patch-check.log" 2>&1
+          git apply "$RUNNER_TEMP/farad-input/owner-ordinary-13089-enabled.patch" > "$RUNNER_TEMP/owner-patch-apply.log" 2>&1
+          printf '%s  %s\n' 529a62e2d0880ef7ed069df2926c4e5eb6b0403378095acb9eb01de2e810ac85 "$J" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          j=Path('android/app/src/main/kotlin/com/example/farad/nativeauth/MemberAuthBridge.java').read_text()
+          for f in ('MEMBER_HANDOFF_ENABLED','MEMBER_AVATAR_ENABLED','WORKSPACE_ENABLED'):
+           assert j.count('private static final boolean '+f+'=true;')==1
+          assert j.count('private static final boolean ASK_ENABLED=false;')==1
+          assert 'EXPECTED_SIGNER_SHA256="9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC";' in j
+          assert 'if("/native/callback/android-ask".equals(intent.getData().getPath()))return;' in j and 'acceptAskCallback(raw)' not in j
+          assert 'Build.VERSION.SDK_INT<31' in j and '"com.example.farad".equals(activity.getPackageName())' in j
+          assert 'signers.length!=1' in j and 'VerifiedLink.check(activity)' in j
+          print('Exact owner ordinary compile-only gates and original signer guard verified.')
+          PY
       - name: Install pinned official Flutter SDK
         run: |
           set -euo pipefail
@@ -129,17 +186,67 @@ jobs:
         run: |
           set -euo pipefail
           flutter --version
-          flutter pub get
-          flutter analyze lib/mobile/canonical_review_client.dart lib/mobile/canonical_review_main.dart lib/mobile/member_review_main.dart lib/mobile/member_session.dart lib/mobile/member_workspace.dart lib/mobile/platform_member_gateway.dart lib/mobile/workspace_actions.dart lib/mobile/ask_actions.dart lib/mobile/ask_panel.dart lib/mobile/farad_launch_update.dart test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart
-          flutter test test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart
+          flutter pub get > "$RUNNER_TEMP/flutter-pub.log" 2>&1 || { echo 'Dependency setup failed; no private log uploaded.'; exit 1; }
+          flutter analyze lib/mobile/canonical_review_client.dart lib/mobile/canonical_review_main.dart lib/mobile/member_review_main.dart lib/mobile/member_session.dart lib/mobile/member_workspace.dart lib/mobile/platform_member_gateway.dart lib/mobile/workspace_actions.dart lib/mobile/ask_actions.dart lib/mobile/ask_panel.dart lib/mobile/farad_launch_update.dart test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart > "$RUNNER_TEMP/flutter-analyze.log" 2>&1 || { echo 'Analyzer failed; no private log uploaded.'; exit 1; }
+          echo 'Flutter analyzer passed.'
+          flutter test test/canonical_review_client_test.dart test/canonical_review_widget_test.dart test/member_session_test.dart test/member_workspace_test.dart test/workspace_actions_test.dart test/ask_actions_test.dart test/ask_panel_test.dart test/farad_launch_update_test.dart > "$RUNNER_TEMP/flutter-test.log" 2>&1 || { echo 'Flutter tests failed; no private log uploaded.'; exit 1; }
+          echo 'Flutter tests passed.'
           flutter pub deps --json > "$RUNNER_TEMP/farad-dependencies.json"
           python3 - "$RUNNER_TEMP/farad-dependencies.json" <<'PY'
           import json,sys
           p=json.load(open(sys.argv[1]))['packages']
           assert not any(x['name'].startswith(('firebase_','cloud_firestore','google_sign_in')) for x in p)
           PY
-      - name: Compile signed private review with original Android identity
-        if: inputs.mode == 'signed-review'
+      - name: Compile actual Android Java and Kotlin, no package/signing tasks
+        run: |
+          set -euo pipefail
+          test -z "${FARAD_UPLOAD_STORE_FILE:-}"
+          test -z "${FARAD_UPLOAD_STORE_PASSWORD:-}"
+          test -z "${FARAD_UPLOAD_KEY_PASSWORD:-}"
+          test -z "${FARAD_UPLOAD_KEY_ALIAS:-}"
+          test "${FARAD_PREVIEW_SIGNING:-false}" = false
+          python3 - <<'PY'
+          import os, pathlib
+          p=pathlib.Path('android/local.properties')
+          p.write_text('sdk.dir='+os.environ['ANDROID_HOME']+'\nflutter.sdk='+os.environ['RUNNER_TEMP']+'/flutter\nflutter.versionCode=13089\nflutter.versionName=2.3.1\n')
+          PY
+          DEFINES="$(python3 - <<'PY'
+          import base64
+          ks=('FARAD_NATIVE_MEMBER_ENABLED','FARAD_NATIVE_MEMBER_AVATAR_ENABLED','FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED','FARAD_NATIVE_ASK_ENABLED','FARAD_CANONICAL_NATIVE_REVIEW','FARAD_DISABLED_REVIEW_SHELL')
+          enabled={'FARAD_NATIVE_MEMBER_ENABLED','FARAD_NATIVE_MEMBER_AVATAR_ENABLED','FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED'}
+          print(','.join(base64.b64encode((k+'='+('true' if k in enabled else 'false')).encode()).decode() for k in ks))
+          PY
+          )"
+          cd android
+          TASKS=(:app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:processReleaseMainManifest)
+          PROPS=("-Ptarget=$GITHUB_WORKSPACE/lib/mobile/member_review_main.dart" "-Pdart-defines=$DEFINES")
+          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" --dry-run > "$RUNNER_TEMP/gradle-task-plan.log" 2>&1 || { echo 'Gradle task plan failed; no private log uploaded.'; exit 1; }
+          # Deny final-app packaging/signing/publishing tasks. Intermediate library/resources may be packaged by AGP during compilation.
+          if grep -Eiq '(^|:)app:(assemble|bundle|packageRelease( |$)|sign|validateSigning|publish|install|upload)' "$RUNNER_TEMP/gradle-task-plan.log"; then
+            echo 'Unexpected application packaging/signing/deployment task; stopped.'
+            exit 1
+          fi
+          grep -q ':app:compileReleaseKotlin' "$RUNNER_TEMP/gradle-task-plan.log"
+          grep -q ':app:compileReleaseJavaWithJavac' "$RUNNER_TEMP/gradle-task-plan.log"
+          ./gradlew --no-daemon --console=plain "${TASKS[@]}" "${PROPS[@]}" > "$RUNNER_TEMP/gradle-compile.log" 2>&1 || { echo 'Gradle compilation failed; no private log uploaded.'; exit 1; }
+          echo 'Android Java/Kotlin compile and manifest processing tasks passed.'
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          a='{http://schemas.android.com/apk/res/android}'
+          candidates=list(Path('build/app/intermediates').glob('**/processReleaseMainManifest/AndroidManifest.xml'))
+          assert len(candidates)==1
+          root=E.parse(candidates[0]).getroot()
+          assert root.attrib['package']=='com.example.farad'
+          assert root.attrib[a+'versionCode']=='13089' and root.attrib[a+'versionName']=='2.3.1'
+          paths=[d.attrib[a+'path'] for d in root.findall('.//activity/intent-filter/data') if d.attrib.get(a+'host')=='farad.praetechnologies.online']
+          assert sorted(paths)==['/native/callback/android-app','/native/callback/android-workspace']
+          assert not list(Path('build/app').glob('**/*.apk')) and not list(Path('build/app').glob('**/*.aab'))
+          print('Merged manifest verified; no app binaries assembled.')
+          PY
+      - name: Build private owner-only review APK with original signer
+        if: inputs.mode == 'owner-signed-review'
         env:
           ORIGINAL_KEYSTORE: ${{ secrets.PRAE_FARAD_ANDROID_KEYSTORE_B64 }}
           FARAD_UPLOAD_STORE_PASSWORD: ${{ secrets.PRAE_FARAD_ANDROID_STORE_PASSWORD }}
@@ -159,67 +266,63 @@ jobs:
           with os.fdopen(fd,'wb') as f:f.write(base64.b64decode(os.environ['ORIGINAL_KEYSTORE'],validate=True))
           PY
           unset ORIGINAL_KEYSTORE
-          keytool -exportcert -keystore "$FARAD_UPLOAD_STORE_FILE" -alias "$FARAD_UPLOAD_KEY_ALIAS" -storepass:env FARAD_UPLOAD_STORE_PASSWORD -file "$RUNNER_TEMP/original-release-cert.der"
+          keytool -exportcert -keystore "$FARAD_UPLOAD_STORE_FILE" -alias "$FARAD_UPLOAD_KEY_ALIAS" -storepass:env FARAD_UPLOAD_STORE_PASSWORD -file "$RUNNER_TEMP/original-release-cert.der" > "$RUNNER_TEMP/key-check.log" 2>&1
           test "$(sha256sum "$RUNNER_TEMP/original-release-cert.der" | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')" = "$ORIGINAL_CERT"
-          # This is an original-signature update-compatible draft, not a public app or full auth.
           python3 - <<'PY'
           from pathlib import Path
           p=Path('android/app/build.gradle.kts')
           s=p.read_text()
           old='manifestPlaceholders["faradApplicationLabel"] = if (previewSigning) "Farad Preview" else "Farad"'
           assert s.count(old)==1
-          p.write_text(s.replace(old,'manifestPlaceholders["faradApplicationLabel"] = "Farad Signed Review"'))
-          p=Path('lib/mobile/member_review_main.dart')
-          s=p.read_text()
-          old='if (!androidMemberReview ||'
-          assert s.count(old)==1
-          # Show exact real member UI in the disabled rehearsal only; this is NOT authentication.
-          p.write_text(s.replace(old,'if ((!androidMemberReview && !(const bool.fromEnvironment("FARAD_DISABLED_REVIEW_SHELL", defaultValue: false))) ||'))
+          p.write_text(s.replace(old,'manifestPlaceholders["faradApplicationLabel"] = "Farad Owner Test"'))
           PY
-          mkdir -m 700 "$RUNNER_TEMP/farad-output"
-          ARGS=(--release --build-name 2.3.1 --build-number 13088 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=true --dart-define=FARAD_NATIVE_MEMBER_ENABLED=false --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=false --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=false --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
-          flutter build apk "${ARGS[@]}" --target-platform android-arm,android-arm64,android-x64
-          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13088-Android-UNIVERSAL-SIGNED-DISABLED-REVIEW.apk"
-          flutter build appbundle "${ARGS[@]}"
-          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/farad-output/Farad-2.3.1-b13088-Android-SIGNED-DISABLED-REVIEW.aab"
-      - name: Verify APK, AAB, package, version, certificate and ABI
-        if: inputs.mode == 'signed-review'
+          mkdir -m 700 "$RUNNER_TEMP/farad-owner-output"
+          ARGS=(--release --build-name 2.3.1 --build-number 13089 --target lib/mobile/member_review_main.dart --dart-define=FARAD_DISABLED_REVIEW_SHELL=false --dart-define=FARAD_NATIVE_MEMBER_ENABLED=true --dart-define=FARAD_NATIVE_MEMBER_AVATAR_ENABLED=true --dart-define=FARAD_NATIVE_WORKSPACE_ACTIONS_ENABLED=true --dart-define=FARAD_NATIVE_ASK_ENABLED=false --dart-define=FARAD_CANONICAL_NATIVE_REVIEW=false)
+          flutter build apk "${ARGS[@]}" --target-platform android-arm,android-arm64,android-x64 > "$RUNNER_TEMP/owner-build.log" 2>&1 || { echo 'Owner APK build failed; private log not uploaded.'; exit 1; }
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/farad-owner-output/Farad-2.3.1-b13089-Android-OWNER-TEST-SIGNED.apk"
+      - name: Verify actual private owner APK (no AAB, no store)
+        if: inputs.mode == 'owner-signed-review'
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/farad-output"
+          cd "$RUNNER_TEMP/farad-owner-output"
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          APK=$(find . -name '*.apk' -type f); AAB=$(find . -name '*.aab' -type f)
+          APK=Farad-2.3.1-b13089-Android-OWNER-TEST-SIGNED.apk
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 33 "$APK" > apk-signature.txt
           grep -qi "$(printf '%s' "$ORIGINAL_CERT" | tr '[:upper:]' '[:lower:]')" apk-signature.txt
           grep -q 'Number of signers: 1' apk-signature.txt
+          grep -q 'Verified using v2 scheme .*: true' apk-signature.txt
           "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
           "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-manifest.txt
-          grep -q "package: name='com.example.farad' versionCode='13088' versionName='2.3.1'" apk-manifest.txt
-          grep -q "application-label:'Farad Signed Review'" apk-manifest.txt
+          grep -q "package: name='com.example.farad' versionCode='13089' versionName='2.3.1'" apk-manifest.txt
+          grep -q "application-label:'Farad Owner Test'" apk-manifest.txt
           grep -q "arm64-v8a" apk-manifest.txt
           grep -q "armeabi-v7a" apk-manifest.txt
-          jarsigner -verify "$AAB" > aab-signature.txt
-          grep -q 'jar verified' aab-signature.txt
-          keytool -printcert -jarfile "$AAB" > aab-certificate.txt
-          grep -qi '9A:EC:6A:D8:E1:61:A6:D9:6D:2B:95:10:8C:32:6A:25:8A:84:E9:49:1B:4B:77:18:1E:4D:AA:C0:56:2E:79:AC' aab-certificate.txt
-          curl -fsSL --retry 2 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o "$RUNNER_TEMP/bundletool.jar"
-          printf '%s  %s\n' '378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584' "$RUNNER_TEMP/bundletool.jar" | sha256sum -c -
-          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" --module=base > aab-manifest.xml
+          ANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/apkanalyzer' | sort -V | tail -1)"
+          test -x "$ANALYZER"
+          "$ANALYZER" manifest print "$APK" > apk-manifest.xml
           python3 - <<'PY'
-          import xml.etree.ElementTree as E, pathlib,hashlib,json
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          import json,hashlib
           a='{http://schemas.android.com/apk/res/android}'
-          m=E.parse('aab-manifest.xml').getroot()
-          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13088' and m.attrib[a+'versionName']=='2.3.1'
-          files=[dict(name=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size) for f in pathlib.Path('.').iterdir() if f.suffix in ('.apk','.aab')]
-          assert len(files)==2
-          pathlib.Path('source-and-artifact-verification.json').write_text(json.dumps(dict(sourceCommit='e718314888407fba00d7632801612d20af863689',overlaySha='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296',originalSignerVerified=True,productionScopeReady=False,physicalDeviceTested=False,publicRelease=False,files=files),indent=2))
+          m=E.parse('apk-manifest.xml').getroot()
+          assert m.attrib['package']=='com.example.farad' and m.attrib[a+'versionCode']=='13089' and m.attrib[a+'versionName']=='2.3.1'
+          sdk=m.find('uses-sdk'); assert sdk is not None and sdk.attrib[a+'minSdkVersion']=='24' and sdk.attrib[a+'targetSdkVersion']=='36'
+          paths=[d.attrib[a+'path'] for d in m.findall('.//activity/intent-filter/data') if d.attrib.get(a+'host')=='farad.praetechnologies.online']
+          assert sorted(paths)==['/native/callback/android-app','/native/callback/android-workspace']
+          assert all(d.attrib.get(a+'name')!='android.permission.REQUEST_INSTALL_PACKAGES' for d in m.findall('uses-permission'))
+          p=Path('Farad-2.3.1-b13089-Android-OWNER-TEST-SIGNED.apk')
+          receipt=dict(versionCode=13089,package='com.example.farad',signerSha256='9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC',sourceOverlay='41a80bbb5d8ddf9e3c8ac6023d8058c1b7ae5b0845a9d124c486133eef5d1296',ordinaryPatch='80fd6e02b0088e8094350e1a6f315d60ccd1e1b3838cff2e21d9042ee6d00e64',ownerPatch='73868d53ec1e6ce52f0c53d77cb4deb7b6c0b93c4610e80509d912899bfc9ddc',bridgeSha256='529a62e2d0880ef7ed069df2926c4e5eb6b0403378095acb9eb01de2e810ac85',flags=dict(member=True,avatar=True,workspace=True,ask=False),ownerOnlyEnforcement='server-required',physicalDeviceTested=False,productionScopeReady=False,publicRelease=False,apk=dict(name=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size))
+          Path('owner-artifact-verification.json').write_text(json.dumps(receipt,indent=2))
           PY
-      - name: Save only verified output to exact existing draft (never publish)
-        if: inputs.mode == 'signed-review'
+      - name: Save only verified owner APK and receipt to exact unpublished draft
+        if: inputs.mode == 'owner-signed-review'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view "$INPUT_DRAFT" --json isDraft --jq .isDraft)" = true
-          gh release upload "$INPUT_DRAFT" "$RUNNER_TEMP/farad-output/"* 
-          test "$(gh release view "$INPUT_DRAFT" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$PATCH_DRAFT" --json isDraft --jq .isDraft)" = true
+          # No overwrite, release publication or broader asset upload.
+          test "$(gh release view "$PATCH_DRAFT" --json assets --jq '[.assets[].name|select(.=="Farad-2.3.1-b13089-Android-OWNER-TEST-SIGNED.apk" or .=="owner-artifact-verification.json")]|length')" = 0
+          gh release upload "$PATCH_DRAFT" "$RUNNER_TEMP/farad-owner-output/Farad-2.3.1-b13089-Android-OWNER-TEST-SIGNED.apk" "$RUNNER_TEMP/farad-owner-output/owner-artifact-verification.json"
+          test "$(gh release view "$PATCH_DRAFT" --json isDraft --jq .isDraft)" = true
