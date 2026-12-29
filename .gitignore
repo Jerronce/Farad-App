@@ -24,3 +24,9 @@ netlify-dist/
 netlify-staging-dist/
 staging-dist/
 supabase-dist/
+
+# Native strict Snap generated files
+snap/local/
+snap-output/
+*.snap
+scripts/snap/__pycache__/
