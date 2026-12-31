@@ -29,6 +29,11 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)
           "$SDKMANAGER" --install 'emulator' 'platform-tools' 'system-images;android-33;google_apis;x86_64'
+          # Official emulator binary requires libpulse.so.0 even in headless/no-audio mode.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee "$RUNNER_TEMP/emulator-libraries.txt"
+          if grep -q "not found" "$RUNNER_TEMP/emulator-libraries.txt"; then echo "Missing emulator library"; exit 1; fi
           "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -accel-check
       - name: Start clean Android 13 and verify boot (no APK or account)
