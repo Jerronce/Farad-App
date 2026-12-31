@@ -1,0 +1,64 @@
+name: Farad Android 13 emulator infrastructure readiness
+on:
+  push:
+    branches: [review/farad-android13-emulator-infra-20261231]
+    paths: [.github/workflows/farad-android13-emulator-infra.yml]
+permissions:
+  contents: read
+concurrency:
+  group: farad-android13-emulator-infra
+  cancel-in-progress: false
+jobs:
+  boot-only:
+    if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/review/farad-android13-emulator-infra-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check runner virtualization and install official Android image
+        run: |
+          set -euo pipefail
+          uname -m
+          df -h "${RUNNER_TEMP}"
+          test -c /dev/kvm
+          ls -l /dev/kvm
+          # Grant this disposable runner's current user the device access needed for KVM.
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            sudo chmod u+rw /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)
+          "$SDKMANAGER" --install 'emulator' 'platform-tools' 'system-images;android-33;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - name: Start clean Android 13 and verify boot (no APK or account)
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/farad-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -1)
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name farad-infra-api33 --package 'system-images;android-33;google_apis;x86_64' --device pixel_2
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" start-server
+          "$ANDROID_HOME/emulator/emulator" -avd farad-infra-api33 -port 5554 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -partition-size 2048 -no-snapshot -wipe-data > "$RUNNER_TEMP/emu-infra.log" 2>&1 &
+          EPID=$!
+          cleanup() {
+            code=$?
+            if test "$code" -ne 0; then
+              tail -120 "$RUNNER_TEMP/emu-infra.log"
+              "$ADB" devices -l || true
+              df -h "$RUNNER_TEMP"
+            fi
+            kill "$EPID" 2>/dev/null || true
+            exit "$code"
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$EPID" || { echo 'Emulator process exited before boot.'; exit 1; }
+            if test "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then break; fi
+            sleep 3
+          done
+          test "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$("$ADB" -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r')" = 33
+          "$ADB" -s emulator-5554 shell getprop ro.product.cpu.abi
+          echo 'Android 13 emulator booted; infrastructure only, no Farad installation or test.'
