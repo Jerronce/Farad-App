@@ -45,7 +45,7 @@ env:
 jobs:
   build:
     if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/release/farad-canonical-native-20261228' && github.actor == 'Jerronce' && inputs.mode != 'quest-10086-signed-review'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.mode == 'android-public-candidate-review' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 50
     permissions:
       contents: write
@@ -537,36 +537,60 @@ jobs:
         run: |
           set -euo pipefail
           test -c /dev/kvm || { echo 'Runner does not support KVM; no device test performed.'; exit 1; }
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            sudo chmod u+rw /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)
           AVDMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -1)
           "$SDKMANAGER" --install 'emulator' 'platform-tools' 'system-images;android-33;google_apis;x86_64' > "$RUNNER_TEMP/avd-install.log" 2>&1
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           printf 'no\n' | "$AVDMANAGER" create avd --force --name farad-api33 --package 'system-images;android-33;google_apis;x86_64' --device pixel_2
-          "$ANDROID_HOME/emulator/emulator" -avd farad-api33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/emu.log" 2>&1 &
-          EPID=$!
-          trap 'kill "$EPID" 2>/dev/null || true' EXIT
           ADB="$ANDROID_HOME/platform-tools/adb"
-          timeout 240 "$ADB" wait-for-device
-          for i in $(seq 1 90); do test "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 && break; sleep 3; done
+          "$ADB" start-server
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd farad-api33 -port 5554 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -partition-size 2048 -no-snapshot -wipe-data > "$RUNNER_TEMP/emu.log" 2>&1 &
+          EPID=$!
+          cleanup_emu() {
+            code=$?
+            if test "$code" -ne 0; then
+              tail -120 "$RUNNER_TEMP/emu.log"
+              "$ADB" devices -l || true
+            fi
+            kill "$EPID" 2>/dev/null || true
+            exit "$code"
+          }
+          trap cleanup_emu EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$EPID" || { echo 'Emulator process exited before boot.'; exit 1; }
+            if test "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then break; fi
+            sleep 3
+          done
           test "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" = 33
           "$ADB" install "$RUNNER_TEMP/farad-member-readonly-output/Farad-2.3.2-b13093-Android-CANDIDATE.apk"
           "$ADB" logcat -c
           "$ADB" shell am start -W -n com.example.farad/.MainActivity
           sleep 5
           "$ADB" shell pidof com.example.farad
-          "$ADB" shell dumpsys activity activities | grep 'mResumedActivity.*com.example.farad'
+          "$ADB" shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\\.example\\.farad'
           "$ADB" shell input keyevent KEYCODE_HOME
           sleep 2
           "$ADB" shell am start -W -n com.example.farad/.MainActivity
           sleep 3
           "$ADB" shell pidof com.example.farad
-          "$ADB" shell dumpsys activity activities | grep 'mResumedActivity.*com.example.farad'
+          "$ADB" shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\\.example\\.farad'
           "$ADB" shell am force-stop com.example.farad
           "$ADB" shell am start -W -n com.example.farad/.MainActivity
           sleep 5
           "$ADB" shell pidof com.example.farad
-          "$ADB" shell dumpsys activity activities | grep 'mResumedActivity.*com.example.farad'
+          "$ADB" shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\\.example\\.farad'
           "$ADB" logcat -d -s AndroidRuntime:E > "$RUNNER_TEMP/android-crashes.log"
           if grep -q 'Process: com.example.farad' "$RUNNER_TEMP/android-crashes.log"; then echo 'Farad process crash detected.'; exit 1; fi
           echo 'Android 13 emulator install, cold start, resume and relaunch verified; no sign-in or feature certification.'
