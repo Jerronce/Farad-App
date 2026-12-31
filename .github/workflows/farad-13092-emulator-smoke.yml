@@ -1,0 +1,113 @@
+name: Farad 13092 Android emulator smoke
+on:
+  push:
+    branches: ['review/farad-android-13092-emulator-20261231']
+    paths: ['.github/workflows/farad-13092-emulator-smoke.yml']
+permissions:
+  contents: read
+concurrency:
+  group: farad-13092-emulator-smoke
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.repository == 'Jerronce/Farad-App' && github.actor == 'Jerronce'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Download exact unpublished APK and verify original identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Jerronce/Farad-App
+        run: |
+          set -euo pipefail
+          umask 077
+          tag=farad-native-2.3.1-b13092-direct-native-verification
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          mkdir -m 700 "$RUNNER_TEMP/farad-apk"
+          gh release download "$tag" --pattern Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk --dir "$RUNNER_TEMP/farad-apk"
+          apk="$RUNNER_TEMP/farad-apk/Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk"
+          echo "948a185c93bc78fbebaf1eabc5c369b1b9329cca8ec65d5150de4bdb72bd86da  $apk" | sha256sum -c -
+          sdk="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1 | xargs dirname)"
+          "$sdk/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/farad-signature.txt"
+          grep -qi '9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac' "$RUNNER_TEMP/farad-signature.txt"
+          "$sdk/aapt" dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+      - name: Boot Android 13 emulator
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          sdkmanager --install 'system-images;android-33;google_apis;x86_64' > "$RUNNER_TEMP/farad-sdk.log" 2>&1
+          echo no | avdmanager create avd --force --name farad_api33 --package 'system-images;android-33;google_apis;x86_64'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd farad_api33 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -camera-back none -camera-front none > "$RUNNER_TEMP/farad-emulator.log" 2>&1 </dev/null &
+          timeout 210 adb wait-for-device
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell wm size 720x1612
+          adb shell wm density 320
+          adb shell settings put global window_animation_scale 1
+      - name: Install and exercise cold start, resume and relaunch
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/farad-apk/Farad-2.3.1-b13092-Android-DIRECT-NATIVE-TEST-SIGNED.apk"
+          pkg=com.example.farad
+          adb install "$apk"
+          adb shell dumpsys package "$pkg" | grep -m1 'versionCode=13092'
+          adb logcat -c
+          launch() {
+            adb shell am start -W -n "$pkg/.MainActivity" | grep -q 'Status: ok'
+            sleep 15
+            adb shell pidof "$pkg" >/dev/null
+            adb shell dumpsys activity activities > "$RUNNER_TEMP/farad-activity.txt"
+            grep -E 'ResumedActivity|topResumedActivity' "$RUNNER_TEMP/farad-activity.txt" | grep -q "$pkg"
+            adb shell uiautomator dump /sdcard/farad-smoke.xml >/dev/null
+            adb pull /sdcard/farad-smoke.xml "$RUNNER_TEMP/farad-smoke.xml" >/dev/null
+            python3 - <<'PY'
+          import os,xml.etree.ElementTree as E
+          r=E.parse(os.environ['RUNNER_TEMP']+'/farad-smoke.xml')
+          nodes=[n for n in r.iter('node') if n.attrib.get('package')=='com.example.farad']
+          assert nodes, 'Farad window unavailable'
+          ui=' '.join(n.attrib.get('text','')+' '+n.attrib.get('content-desc','') for n in nodes).lower()
+          assert any(t in ui for t in ('farad','journey','sign in','sign-in','welcome','fingerprint')), 'No expected Farad accessibility content'
+          print('Farad window and expected accessible UI verified.')
+          PY
+          }
+          launch
+          adb shell input keyevent 3
+          sleep 3
+          launch
+          adb shell am force-stop "$pkg"
+          launch
+          adb shell am force-stop "$pkg"
+          adb shell svc wifi disable
+          adb shell svc data disable
+          launch
+          adb shell svc wifi enable
+          adb shell svc data enable
+          adb logcat -d -b crash > "$RUNNER_TEMP/farad-crash.txt"
+          if grep -Fq 'Process: com.example.farad' "$RUNNER_TEMP/farad-crash.txt"; then echo 'Farad crash detected'; exit 1; fi
+          echo 'Install, cold-start, background/resume, relaunch, offline startup and crash check passed. No real accounts used.'
+      - name: Verify public direct-auth readiness without account credentials
+        run: |
+          set -euo pipefail
+          host=https://farad.praetechnologies.online
+          code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/direct-status.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$host/api/farad/native-direct-auth/v1/status")"
+          echo "Unauthenticated direct status HTTP $code (no credentials)."
+          curl -fsS --max-time 20 "$host/.well-known/assetlinks.json" > "$RUNNER_TEMP/farad-dal.json"
+          python3 - <<'PY'
+          import os,json
+          a=json.load(open(os.environ['RUNNER_TEMP']+'/farad-dal.json'))
+          matches=[x for x in a if x.get('target',{}).get('package_name')=='com.example.farad' and '9AEC6AD8E161A6D96D2B95108C326A258A84E9491B4B77181E4DAAC0562E79AC' in [v.replace(':','').upper() for v in x['target'].get('sha256_cert_fingerprints',[])]]
+          assert matches, 'Original link association absent'
+          print('Native login credential association present:', any('delegate_permission/common.get_login_creds' in x['relation'] for x in matches))
+          PY
+          case "$code" in 401|403) echo 'Unauthenticated direct access denied.';; 404|503) echo 'Direct auth lane not publicly available; public release gate remains closed.';; *) echo 'Unexpected direct auth endpoint response; release blocked.'; exit 1;; esac
+      - name: Remove unpublished binary and stop emulator
+        if: always()
+        run: |
+          adb emu kill >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/farad-apk" "$RUNNER_TEMP/farad-smoke.xml" "$RUNNER_TEMP/direct-status.json"
