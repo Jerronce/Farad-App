@@ -1,11 +1,11 @@
-name: Farad isolated unsigned Quest privacy audit
+name: Farad Quest 10086 resubmission candidate
 on:
   push:
-    branches: [review/farad-quest-scene-unsigned-build]
+    branches: [review/farad-quest-b10086-20261231]
 permissions:
   contents: read
 concurrency:
-  group: quest-scene-removal-unsigned-review
+  group: quest-10086-resubmission-review
   cancel-in-progress: true
 jobs:
   unsigned-quest-only:
@@ -36,5 +36,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           apk="$RUNNER_TEMP/farad-quest/app/build/outputs/apk/release/app-release-unsigned.apk"
           node "$GITHUB_WORKSPACE/scripts/mobile/quest-manifest-privacy.cjs" --audit-apk "$apk"
+          sdk="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt | sort -V | tail -1 | xargs dirname)"
+          "$sdk/aapt" dump badging "$apk" | grep -F "package: name='com.example.farad.xr' versionCode='10086' versionName='2.2.88'"
           sha256sum "$apk"
           echo "Unsigned local audit only; no release signing or publication."
