@@ -10,7 +10,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   signed-candidate-launch:
-    if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/review/farad-android13-emulator-infra-20261231'
+    if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/review/farad-android13-emulator-infra-20261231' && github.actor == 'Jerronce'
+    # GitHub draft releases require push access even for reads. The token is
+    # available only to the fixed GET step; this workflow performs no writes.
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -40,8 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Jerronce/Farad-App/releases/505497383 --jq '.draft' | grep -Fx true
-          gh api -H 'Accept: application/octet-stream' repos/Jerronce/Farad-App/releases/assets/978650882 > "$RUNNER_TEMP/farad-candidate.apk"
+          gh api --method GET repos/Jerronce/Farad-App/releases/505497383 --jq '.draft' | grep -Fx true
+          gh api --method GET -H 'Accept: application/octet-stream' repos/Jerronce/Farad-App/releases/assets/978650882 > "$RUNNER_TEMP/farad-candidate.apk"
           printf '%s  %s\n' cb62d65c9398231b4dff173eb9f6c521a442cc4cfc488382a64e7f29810de446 "$RUNNER_TEMP/farad-candidate.apk" | sha256sum -c -
           SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$SIGNER"
