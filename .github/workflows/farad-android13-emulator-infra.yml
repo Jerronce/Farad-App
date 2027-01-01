@@ -1,4 +1,4 @@
-name: Farad Android 13 emulator infrastructure readiness
+name: Farad Android 13 signed candidate launch check
 on:
   push:
     branches: [review/farad-android13-emulator-infra-20261231]
@@ -9,10 +9,10 @@ concurrency:
   group: farad-android13-emulator-infra
   cancel-in-progress: false
 jobs:
-  boot-only:
+  signed-candidate-launch:
     if: github.repository == 'Jerronce/Farad-App' && github.ref == 'refs/heads/review/farad-android13-emulator-infra-20261231'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check runner virtualization and install official Android image
         run: |
@@ -35,7 +35,18 @@ jobs:
           # Invoke the official launcher rather than bare qemu ldd: it sets the SDK-bundled library paths itself.
           "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -accel-check
-      - name: Start clean Android 13 and verify boot (no APK or account)
+      - name: Fetch only the approved digest-pinned signed APK from its existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Jerronce/Farad-App/releases/505497383 --jq '.draft' | grep -Fx true
+          gh api -H 'Accept: application/octet-stream' repos/Jerronce/Farad-App/releases/assets/978650882 > "$RUNNER_TEMP/farad-candidate.apk"
+          printf '%s  %s\n' cb62d65c9398231b4dff173eb9f6c521a442cc4cfc488382a64e7f29810de446 "$RUNNER_TEMP/farad-candidate.apk" | sha256sum -c -
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$SIGNER"
+          "$SIGNER" verify --print-certs "$RUNNER_TEMP/farad-candidate.apk" | grep -iFx 'Signer #1 certificate SHA-256 digest: 9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac'
+      - name: Boot a clean Android 13 and test signed candidate startup (no account or transactions)
         run: |
           set -euo pipefail
           export ANDROID_AVD_HOME="$RUNNER_TEMP/farad-avd"
@@ -65,4 +76,24 @@ jobs:
           test "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
           test "$("$ADB" -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r')" = 33
           "$ADB" -s emulator-5554 shell getprop ro.product.cpu.abi
-          echo 'Android 13 emulator booted; infrastructure only, no Farad installation or test.'
+          echo 'Android 13 boot verified.'
+          "$ADB" -s emulator-5554 install --no-streaming "$RUNNER_TEMP/farad-candidate.apk" | grep -Fx Success
+          "$ADB" -s emulator-5554 shell dumpsys package com.example.farad | grep -m1 'versionCode=13093'
+          ACT=$("$ADB" -s emulator-5554 shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.example.farad | tr -d '\r' | tail -1)
+          case "$ACT" in com.example.farad/*) ;; *) echo 'Launcher did not resolve'; exit 1;; esac
+          "$ADB" -s emulator-5554 logcat -c
+          for attempt in 1 2; do
+            "$ADB" -s emulator-5554 shell am force-stop com.example.farad
+            "$ADB" -s emulator-5554 shell am start -W -n "$ACT" | tee "$RUNNER_TEMP/launch-$attempt.txt"
+            grep -Fx 'Status: ok' "$RUNNER_TEMP/launch-$attempt.txt"
+            sleep 12
+            "$ADB" -s emulator-5554 shell pidof com.example.farad >/dev/null
+            "$ADB" -s emulator-5554 shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'com.example.farad' >/dev/null
+          done
+          "$ADB" -s emulator-5554 logcat -d -b crash | grep -F 'com.example.farad' > "$RUNNER_TEMP/farad-crash-matches" || true
+          test ! -s "$RUNNER_TEMP/farad-crash-matches"
+          "$ADB" -s emulator-5554 shell input keyevent KEYCODE_HOME
+          "$ADB" -s emulator-5554 shell am start -W -n "$ACT" | grep -Fx 'Status: ok'
+          sleep 5
+          "$ADB" -s emulator-5554 shell pidof com.example.farad >/dev/null
+          echo 'PASS: signed Farad 2.3.2 build 13093 installed, twice cold-started, remained foreground, resumed, and had no recorded package crash. No account, booking, payment, screenshot, or asset upload.'
