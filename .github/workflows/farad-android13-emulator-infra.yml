@@ -49,7 +49,9 @@ jobs:
           printf '%s  %s\n' cb62d65c9398231b4dff173eb9f6c521a442cc4cfc488382a64e7f29810de446 "$RUNNER_TEMP/farad-candidate.apk" | sha256sum -c -
           SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$SIGNER"
-          "$SIGNER" verify --print-certs "$RUNNER_TEMP/farad-candidate.apk" | grep -iFx 'Signer #1 certificate SHA-256 digest: 9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac'
+          "$SIGNER" verify --verbose --print-certs --min-sdk-version 33 "$RUNNER_TEMP/farad-candidate.apk" > "$RUNNER_TEMP/cert-check.txt"
+          grep -Ei 'Verified using|Number of signers|certificate SHA-256 digest' "$RUNNER_TEMP/cert-check.txt"
+          grep -Eqi '(^|[^0-9a-f])9aec6ad8e161a6d96d2b95108c326a258a84e9491b4b77181e4daac0562e79ac([^0-9a-f]|$)' "$RUNNER_TEMP/cert-check.txt"
       - name: Boot a clean Android 13 and test signed candidate startup (no account or transactions)
         run: |
           set -euo pipefail
